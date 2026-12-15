@@ -947,6 +947,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   margin-bottom: 16px;
 }
 .back-pill {
+  flex: none;
+  white-space: nowrap;
   min-height: 40px;
   padding: 0 16px;
   display: inline-flex;
@@ -965,6 +967,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .back-pill:hover { background: #fff; transform: translateX(-2px); }
 .back-pill svg { width: 15px; height: 15px; }
 .auth-badge {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
