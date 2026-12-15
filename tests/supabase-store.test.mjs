@@ -6,7 +6,7 @@ import { createApp } from '../lib/app.mjs';
 test('createSupabaseRestStore escapes ILIKE wildcards and maps 23505 duplicates', async () => {
   const calls = [];
   const fakeFetch = async (url, init = {}) => {
-    calls.push({ url, method: init.method || 'GET', headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
+    calls.push({ url, method: init.method || 'GET', cache: init.cache, headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
     if (url.includes('/users?username=ilike.')) {
       return new Response(JSON.stringify([
         { id: 1, username: 'ana_perez', display_name: 'Ana' },
@@ -41,6 +41,8 @@ test('createSupabaseRestStore escapes ILIKE wildcards and maps 23505 duplicates'
   assert.equal(user.id, 1);
   assert.match(calls[0].url, /ana%5C_perez/i);
   assert.equal(calls[0].headers.apikey, 'sb_secret_test');
+  assert.equal(calls[0].cache, 'no-store');
+  assert.equal(calls[0].headers['Cache-Control'], 'no-store');
 
   await assert.rejects(() => store.createMunicipality('Medellín'), (err) => err.code === 'DUPLICATE');
 
@@ -73,4 +75,35 @@ test('createApp selects supabase backend when explicit credentials are provided'
   assert.equal(app.backend, 'supabase');
   await app.ready;
   await app.close();
+});
+
+test('createApp refuses silent SQLite fallback in production or partial Supabase config', () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevSecret = process.env.SUPABASE_SECRET_KEY;
+  const prevPubUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevService = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevAllow = process.env.ALLOW_LOCAL_SQLITE;
+
+  try {
+    delete process.env.SUPABASE_SECRET_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.ALLOW_LOCAL_SQLITE;
+
+    process.env.NODE_ENV = 'production';
+    delete process.env.SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    assert.throws(() => createApp({ quiet: true }), /SUPABASE_URL.*SUPABASE_SECRET_KEY/i);
+
+    process.env.NODE_ENV = 'development';
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    assert.throws(() => createApp({ quiet: true }), /SUPABASE_SECRET_KEY/i);
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = prevUrl;
+    if (prevSecret === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = prevSecret;
+    if (prevPubUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = prevPubUrl;
+    if (prevService === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = prevService;
+    if (prevAllow === undefined) delete process.env.ALLOW_LOCAL_SQLITE; else process.env.ALLOW_LOCAL_SQLITE = prevAllow;
+  }
 });
