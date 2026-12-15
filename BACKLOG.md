@@ -9,7 +9,6 @@ Tareas pequeñas y ordenadas por prioridad. **[MVP]** marca las tareas necesaria
 11. **[MVP] Aplicar permisos por rol y relación** — Restringir vistas y cambios según el PRD, incluidos datos personales y simpatizantes del líder asignado a cada coordinador. **Se prueba:** una cuenta no puede ver ni modificar datos fuera de sus permisos.
 12. **[MVP] Registrar aceptación de apoyo** — Antes de guardar, quien captura confirma la aceptación; guardar quién y cuándo la confirmó. **Se prueba:** sin marcar aceptación no se guarda el simpatizante y la confirmación queda visible en su historial.
 13. **[MVP] Crear un simpatizante** — Guardar documento y nombre obligatorios; teléfono, municipio, barrio/vereda, puesto y mesa opcionales. **Se prueba:** se guarda solo con documento, nombre y aceptación; se indican los datos opcionales pendientes.
-14. **[MVP] Consultar y probar la API electoral** — El admin global configura la conexión y comprueba su funcionamiento y la respuesta, sin acceso a simpatizantes. **Se prueba:** puede guardar una conexión y ver su resultado de prueba, pero no abrir registros de campaña.
 15. **[MVP] Consultar puesto y mesa al registrar** — Buscar por documento; mostrar el resultado único para que quien registra lo confirme. Una respuesta ambigua o sin resultado no muestra una selección. **Se prueba:** un resultado único se confirma; varios resultados no se aplican.
 16. **[MVP] Completar manualmente datos electorales** — Ante fallo, ausencia de resultado o datos parciales, dejar el registro pendiente y permitir al registrador completar municipio, barrio/vereda, puesto y mesa existentes. **Se prueba:** puede guardar el registro pendiente y completarlo; no se acepta un puesto o mesa inexistente.
 17. **[MVP] Volver a consultar la API** — Permitir que los roles autorizados vuelvan a consultar un registro pendiente o incorrecto y confirmar el resultado antes de guardarlo. **Se prueba:** la nueva respuesta no reemplaza los datos hasta confirmarla.
@@ -33,7 +32,6 @@ Tareas pequeñas y ordenadas por prioridad. **[MVP]** marca las tareas necesaria
 35. Bloquear cambios electorales después de la elección — Antes y durante el día electoral se permite actualizar; después queda solo consulta. **Se prueba:** la fecha determina si se puede editar.
 36. Mostrar resumen ejecutivo del candidato — Incluir metas, comparación territorial, cobertura y asistencia de testigos, barrido y totales automáticos. **Se prueba:** los indicadores reflejan los registros correspondientes.
 37. Descargar reportes de campaña — Candidato y jefe descargan los datos completos; coordinador solo su zona. Incluir simpatizantes, estados, territorio, testigos y asistencia. **Se prueba:** cada descarga respeta el alcance del rol.
-38. Consultar uso de la API desde admin global — Mostrar total por campaña y, por usuario, únicamente nombre de usuario y cantidad de consultas. **Se prueba:** no se muestran documentos, resultados ni detalle de simpatizantes.
 39. Usar datos ya cargados sin conexión — Permitir consulta de la información disponible previamente en el dispositivo. **Se prueba:** se puede abrir esa información sin internet y no aparece información que no se había cargado.
 40. Registrar y editar simpatizantes sin conexión — Guardar cambios locales y reservar el documento en ese dispositivo hasta sincronizar. **Se prueba:** un segundo registro local del mismo documento se bloquea.
 41. Registrar barrido y asistencia sin conexión — Guardar cambios locales para sincronizarlos al reconectar, respetando los permisos. **Se prueba:** las marcas quedan pendientes y aparecen en la campaña tras sincronizar.
@@ -46,6 +44,9 @@ _(Vacío: el Sprint 2 terminó y queda pendiente de tu prueba.)_
 
 ## Terminado
 
+- **Admin global · conexión y consumo de la API electoral**
+  14. **[MVP] Consultar y probar la API electoral** — El admin global configura la conexión y comprueba su funcionamiento y la respuesta, sin acceso a simpatizantes. **Se prueba:** puede guardar una conexión y ver su resultado de prueba, pero no abrir registros de campaña.
+  38. Consultar uso de la API desde admin global — Mostrar total por campaña y, por usuario, únicamente nombre de usuario y cantidad de consultas. **Se prueba:** no se muestran documentos, resultados ni detalle de simpatizantes.
 - **Sprint 2 · acceso, cuentas del equipo y territorios base**
   4. **[MVP] Iniciar sesión y cambiar contraseña temporal** — Aplicar inicio de sesión, unicidad de usuario y cambio obligatorio al primer acceso. **Se prueba:** un nombre de usuario repetido se rechaza y la contraseña temporal deja de servir tras cambiarla.
   5. **[MVP] Crear y administrar cuentas del equipo** — Candidato y jefe pueden crear, editar y bloquear coordinadores, líderes y testigos; el jefe puede restablecer contraseñas del equipo. **Se prueba:** cada acción funciona y una cuenta bloqueada no inicia sesión.

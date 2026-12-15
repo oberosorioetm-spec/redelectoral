@@ -5,6 +5,9 @@ let state = null;
 let campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '' };
 let activeNav = null;
 let mobileSidebarOpen = false;
+let adminUserFilter = 'all';
+let apiDraft = null;
+let apiProbeResult = null;
 let newMemberRole = 'coordinator';
 let newLocalityKind = 'barrio';
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -76,12 +79,13 @@ function getRoleNavItems() {
 
   if (role === 'global_admin') {
     const totalUsers = state?.systemOverview?.counts?.totalUsers ?? null;
+    const apiReady = Boolean(state?.apiConfig?.baseUrl);
     return [
       { id: 'dashboard', label: 'Dashboard', icon: 'spark', live: true },
       { id: 'campaign', label: 'Campaña', icon: 'globe', live: true },
       { id: 'users', label: 'Usuarios y contraseñas', icon: 'people', live: true, badge: totalUsers !== null ? String(totalUsers) : null },
-      { id: 'api-config', label: 'Conexión API', icon: 'shield', live: false, badge: 'Pronto', description: 'Configura y prueba la conexión de la API electoral y revisa la estructura que devuelve sin ver datos de simpatizantes.' },
-      { id: 'api-usage', label: 'Uso de la API', icon: 'target', live: false, badge: 'Pronto', description: 'Consulta el total de peticiones de la campaña y el conteo por usuario del equipo.' },
+      { id: 'api-config', label: 'Conexión API', icon: 'shield', live: true, badge: apiReady ? 'Lista' : null },
+      { id: 'api-usage', label: 'Uso de la API', icon: 'target', live: true },
     ];
   }
   if (role === 'candidate') {
@@ -292,6 +296,7 @@ function renderWithSidebar(mainHtml) {
     activeDrawer = null;
     mobileSidebarOpen = false;
     render();
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   document.querySelector('#sidebar-logout')?.addEventListener('click', confirmLogout);
   document.querySelector('#open-mobile-nav')?.addEventListener('click', () => {
@@ -519,6 +524,8 @@ async function login(event) {
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
     activeDrawer = null;
     activeNav = null;
+    apiDraft = null;
+    apiProbeResult = null;
     mobileSidebarOpen = false;
     state = await api('/api/state');
     render();
@@ -590,74 +597,169 @@ function renderShell({ title, description, eyebrow, step, content, campaign = st
 }
 
 /* ================= Admin Global (Dueño del sistema) ================= */
+function getAdminOverview() {
+  if (state.systemOverview) return state.systemOverview;
+  const accounts = [];
+  if (state.user) {
+    accounts.push({
+      id: state.user.id,
+      displayName: state.user.displayName,
+      username: state.user.username,
+      role: state.user.role,
+      blocked: false,
+      mustChangePassword: Boolean(state.user.mustChangePassword),
+    });
+  }
+  if (state.candidate) {
+    accounts.push({
+      id: state.candidate.id,
+      displayName: state.candidate.display_name,
+      username: state.candidate.username,
+      role: 'candidate',
+      blocked: Boolean(state.candidate.blocked),
+      mustChangePassword: Boolean(state.candidate.mustChangePassword),
+    });
+  }
+  return {
+    accounts,
+    counts: {
+      totalUsers: accounts.length,
+      activeUsers: accounts.filter((a) => !a.blocked).length,
+      blockedUsers: accounts.filter((a) => a.blocked).length,
+      municipalities: 0,
+      localities: 0,
+    },
+  };
+}
+
 function renderAdmin(error = '') {
   if (activeNav === 'campaign') return renderAdminCampaign();
   if (activeNav === 'users') return renderAdminUsers(error);
+  if (activeNav === 'api-config') return renderAdminApiConfig();
+  if (activeNav === 'api-usage') return renderAdminApiUsage();
   return renderAdminDashboard();
 }
 
 function renderAdminDashboard() {
   const candidate = state.candidate;
   const campaign = state.campaign;
-  const overview = state.systemOverview || { accounts: [], counts: { totalUsers: 1, activeUsers: 1, blockedUsers: 0, municipalities: 0, localities: 0 } };
+  const overview = getAdminOverview();
   const counts = overview.counts;
-  const hasChief = overview.accounts.some((a) => a.role === 'chief');
+  const chief = overview.accounts.find((a) => a.role === 'chief');
   const candidateLabel = !candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa';
   const scopeText = campaign
-    ? (campaign.scope_type === 'department' ? `Departamento · ${campaign.department}` : `Municipio · ${campaign.municipality}, ${campaign.department}`)
-    : 'Aún sin configurar';
+    ? (campaign.scope_type === 'department' ? `Departamento · ${campaign.department}` : `Municipio · ${campaign.municipality}`)
+    : 'Territorio sin definir';
 
-  const checklist = [
-    ['Admin global', 'Cuenta maestra lista para gestionar el sistema.', true, 'Activo'],
-    ['Cuenta de candidato', candidate ? `${candidate.display_name} (@${candidate.username})` : 'Pendiente por crear desde Usuarios y contraseñas.', Boolean(candidate && !candidate.blocked), candidateLabel],
-    ['Alcance de campaña', campaign ? `${campaign.name} · ${scopeText}` : 'El candidato configura el territorio al iniciar sesión.', Boolean(campaign), campaign ? 'Configurada' : 'Pendiente'],
-    ['Jefe de campaña', hasChief ? 'Cuenta principal del jefe habilitada.' : 'El candidato crea esta cuenta tras definir la campaña.', hasChief, hasChief ? 'Lista' : 'Pendiente'],
-    ['Conexión API electoral', 'Integración de puesto y mesa disponible en próximos sprints.', false, 'Pronto'],
+  const steps = [
+    {
+      title: '1. Cuenta del candidato',
+      detail: candidate ? `${candidate.display_name} (@${candidate.username})` : 'Crea el acceso único para iniciar la campaña.',
+      status: candidateLabel,
+      tone: !candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green',
+      actionLabel: candidate ? 'Gestionar' : 'Crear',
+      jump: 'users',
+    },
+    {
+      title: '2. Alcance de campaña',
+      detail: campaign ? `${campaign.name} · ${scopeText}` : 'El candidato define departamento o municipio al entrar.',
+      status: campaign ? 'Configurada' : 'Pendiente',
+      tone: campaign ? 'pill-green' : 'pill-amber',
+      actionLabel: 'Ver ficha',
+      jump: 'campaign',
+    },
+    {
+      title: '3. Jefe de campaña',
+      detail: chief ? `${chief.displayName} (@${chief.username})` : 'El candidato crea esta cuenta tras definir el territorio.',
+      status: chief ? (chief.blocked ? 'Bloqueada' : 'Activa') : 'Pendiente',
+      tone: !chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green',
+      actionLabel: null,
+      jump: null,
+    },
+    {
+      title: '4. Conexión API electoral',
+      detail: state.apiConfig?.baseUrl
+        ? `${state.apiConfig.httpMethod} · ${state.apiConfig.baseUrl}`
+        : 'Configura el servicio externo para consultar puesto y mesa.',
+      status: !state.apiConfig?.baseUrl
+        ? 'Pendiente'
+        : state.apiConfig.lastTestStatus === 'ok'
+          ? 'Verificada'
+          : state.apiConfig.lastTestStatus === 'error'
+            ? 'Con error'
+            : 'Configurada',
+      tone: !state.apiConfig?.baseUrl
+        ? 'pill-amber'
+        : state.apiConfig.lastTestStatus === 'error'
+          ? 'pill-red'
+          : 'pill-green',
+      actionLabel: state.apiConfig?.baseUrl ? 'Probar' : 'Configurar',
+      jump: 'api-config',
+    },
   ];
 
   renderWithSidebar(`
     ${pageIntro(
       'Panel del dueño del sistema',
-      'Supervisa el estado general de la plataforma, la campaña única y los accesos principales sin exponer datos sensibles de simpatizantes.',
+      'Vista ejecutiva de la instalación: estado de la campaña única, cuentas registradas y progreso inicial.',
       'Admin global · Dashboard',
     )}
     <div class="metrics-strip">
-      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Campaña única</span><strong style="font-size:21px">${campaign ? 'Activa' : 'Pendiente'}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Candidato</span><strong style="font-size:21px">${candidateLabel}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Usuarios del sistema</span><strong data-count="${counts.totalUsers}">${counts.totalUsers}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Municipios registrados</span><strong data-count="${counts.municipalities}">${counts.municipalities}</strong></div>
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass>
+        <span>Campaña única</span>
+        <strong>${campaign ? 'Activa' : 'Pendiente'}</strong>
+        <small>${escapeHtml(campaign ? campaign.name : 'Sin configurar')}</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass>
+        <span>Candidato</span>
+        <strong>${candidateLabel}</strong>
+        <small>${candidate ? `@${escapeHtml(candidate.username)}` : 'Pendiente de crear'}</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass>
+        <span>Usuarios totales</span>
+        <strong data-count="${counts.totalUsers}">${counts.totalUsers}</strong>
+        <small>${counts.activeUsers} activas · ${counts.blockedUsers} bloq.</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass>
+        <span>Territorios</span>
+        <strong data-count="${counts.municipalities}">${counts.municipalities}</strong>
+        <small>${counts.localities} barrios y veredas</small>
+      </div>
     </div>
 
-    <div class="dash-grid">
+    <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-        <div class="glass-card-head"><div><h2>Resumen rápido</h2><p>Accesos directos de administración del sistema.</p></div></div>
-        <div class="glass-list">
-          <div class="member-card" data-glass>
-            <div class="member-top"><strong>Campaña regional</strong><span class="pill ${campaign ? 'pill-green' : 'pill-amber'}">${campaign ? 'Configurada' : 'Pendiente'}</span></div>
-            <p class="field-hint" style="margin-top:8px">${campaign ? `${escapeHtml(campaign.name)} · ${escapeHtml(scopeText)}` : 'Esperando configuración inicial por el candidato.'}</p>
-          </div>
-          <div class="member-card" data-glass>
-            <div class="member-top"><strong>Cuentas y seguridad</strong><span class="pill pill-blue">${counts.activeUsers} activas · ${counts.blockedUsers} bloq.</span></div>
-            <p class="field-hint" style="margin-top:8px">Administra la cuenta del candidato, restablece claves y consulta el directorio de usuarios.</p>
-          </div>
+        <div class="glass-card-head">
+          <div><h2>Estado de la instalación</h2><p>Secuencia de puesta en marcha de la plataforma.</p></div>
         </div>
-        <div class="action-row">
-          <button class="button button-primary" type="button" data-admin-jump="users">${icon('people')} Usuarios y contraseñas</button>
-          <button class="button button-secondary" type="button" data-admin-jump="campaign">${icon('globe')} Ver campaña</button>
+        <div class="grouped-list">
+          ${steps.map((s) => `
+            <div class="grouped-row">
+              <div class="grouped-row-copy">
+                <strong>${escapeHtml(s.title)}</strong>
+                <span>${escapeHtml(s.detail)}</span>
+              </div>
+              <div class="grouped-row-end">
+                <span class="pill ${s.tone}">${escapeHtml(s.status)}</span>
+                ${s.actionLabel ? `<button class="button button-secondary button-sm" type="button" data-admin-jump="${s.jump}">${escapeHtml(s.actionLabel)}</button>` : ''}
+              </div>
+            </div>
+          `).join('')}
         </div>
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <div class="glass-card-head"><div><h2>Estado de la instalación</h2><p>Progreso de puesta en marcha de la plataforma.</p></div></div>
-        <div class="glass-list">
-          ${checklist.map(([title, desc, ready, status]) => `
-            <div class="member-card" data-glass>
-              <div class="member-top">
-                <div class="member-meta"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(desc)}</span></div>
-                <span class="pill ${ready ? 'pill-green' : status === 'Bloqueada' ? 'pill-red' : 'pill-amber'}">${escapeHtml(status)}</span>
-              </div>
-            </div>
-          `).join('')}
+        <div class="glass-card-head">
+          <div><h2>Ficha de operación</h2><p>Resumen de configuración y accesos directos.</p></div>
+        </div>
+        <div class="grouped-list">
+          <div class="grouped-row"><span class="kv-label">Campaña</span><strong class="kv-value">${escapeHtml(campaign?.name || 'Pendiente')}</strong></div>
+          <div class="grouped-row"><span class="kv-label">Alcance</span><strong class="kv-value">${escapeHtml(scopeText)}</strong></div>
+          <div class="grouped-row"><span class="kv-label">Tu cuenta</span><strong class="kv-value">@${escapeHtml(state.user.username)}</strong></div>
+        </div>
+        <div class="action-row">
+          <button class="button button-primary" type="button" data-admin-jump="users">${icon('people')} Usuarios y contraseñas</button>
+          <button class="button button-secondary" type="button" data-admin-jump="campaign">${icon('globe')} Ver campaña</button>
         </div>
       </section>
     </div>
@@ -673,7 +775,7 @@ function renderAdminDashboard() {
 function renderAdminCampaign() {
   const campaign = state.campaign;
   const candidate = state.candidate;
-  const overview = state.systemOverview || { accounts: [], counts: { municipalities: 0, localities: 0 } };
+  const overview = getAdminOverview();
   const chief = overview.accounts.find((a) => a.role === 'chief');
   const scopeText = campaign
     ? (campaign.scope_type === 'department' ? `Departamento de ${campaign.department}` : `${campaign.municipality}, ${campaign.department}`)
@@ -682,22 +784,22 @@ function renderAdminCampaign() {
   renderWithSidebar(`
     ${pageIntro(
       'Campaña única de la instalación',
-      'Consulta el alcance territorial configurado, sus responsables principales y la estructura geográfica registrada.',
+      'Ficha técnica del alcance territorial configurado y sus responsables principales.',
       'Admin global · Campaña',
     )}
-    <div class="dash-grid">
+    <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:1" data-glass>
         <div class="glass-card-head">
           <div><h2>${campaign ? escapeHtml(campaign.name) : 'Campaña sin configurar'}</h2><p>${campaign ? escapeHtml(scopeText) : 'Aún no se ha definido el alcance territorial.'}</p></div>
           <span class="pill ${campaign ? 'pill-green' : 'pill-amber'}">${campaign ? 'Activa' : 'Pendiente'}</span>
         </div>
         ${campaign ? `
-          <div class="glass-list">
-            <div class="member-card" data-glass><div class="member-top"><span>Tipo de alcance</span><strong>${campaign.scope_type === 'department' ? 'Departamento completo' : 'Un solo municipio'}</strong></div></div>
-            <div class="member-card" data-glass><div class="member-top"><span>Departamento</span><strong>${escapeHtml(campaign.department)}</strong></div></div>
-            ${campaign.municipality ? `<div class="member-card" data-glass><div class="member-top"><span>Municipio base</span><strong>${escapeHtml(campaign.municipality)}</strong></div></div>` : ''}
-            <div class="member-card" data-glass><div class="member-top"><span>Municipios cargados</span><strong>${overview.counts.municipalities}</strong></div></div>
-            <div class="member-card" data-glass><div class="member-top"><span>Barrios y veredas</span><strong>${overview.counts.localities}</strong></div></div>
+          <div class="grouped-list">
+            <div class="grouped-row"><span class="kv-label">Tipo de alcance</span><strong class="kv-value">${campaign.scope_type === 'department' ? 'Departamento completo' : 'Un solo municipio'}</strong></div>
+            <div class="grouped-row"><span class="kv-label">Departamento</span><strong class="kv-value">${escapeHtml(campaign.department)}</strong></div>
+            ${campaign.municipality ? `<div class="grouped-row"><span class="kv-label">Municipio base</span><strong class="kv-value">${escapeHtml(campaign.municipality)}</strong></div>` : ''}
+            <div class="grouped-row"><span class="kv-label">Municipios registrados</span><strong class="kv-value">${overview.counts.municipalities}</strong></div>
+            <div class="grouped-row"><span class="kv-label">Barrios y veredas</span><strong class="kv-value">${overview.counts.localities}</strong></div>
           </div>
         ` : `
           <div class="notice">${icon('info')}<span>Una vez creada la cuenta del candidato, esa persona configura el nombre y territorio de la única campaña al ingresar.</span></div>
@@ -706,22 +808,30 @@ function renderAdminCampaign() {
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:2" data-glass>
-        <div class="glass-card-head"><div><h2>Dirección de campaña</h2><p>Cuentas titulares asociadas a esta campaña única.</p></div></div>
-        <div class="glass-list">
-          <div class="member-card" data-glass>
-            <div class="member-top">
-              <div class="member-main"><span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span><div class="member-meta"><strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong><span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span></div></div>
-              <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
+        <div class="glass-card-head"><div><h2>Titulares de la campaña</h2><p>Responsables de administración operativa.</p></div></div>
+        <div class="grouped-list">
+          <div class="grouped-row">
+            <div class="grouped-row-main">
+              <span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span>
+              <div class="grouped-row-copy">
+                <strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong>
+                <span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span>
+              </div>
             </div>
+            <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
           </div>
-          <div class="member-card" data-glass>
-            <div class="member-top">
-              <div class="member-main"><span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span><div class="member-meta"><strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong><span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span></div></div>
-              <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
+          <div class="grouped-row">
+            <div class="grouped-row-main">
+              <span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span>
+              <div class="grouped-row-copy">
+                <strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong>
+                <span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span>
+              </div>
             </div>
+            <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
           </div>
         </div>
-        <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del sistema (PRD), el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
+        <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del PRD, el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
       </section>
     </div>
   `);
@@ -734,11 +844,16 @@ function renderAdminCampaign() {
 
 function renderAdminUsers(error = '') {
   const candidate = state.candidate;
-  const overview = state.systemOverview || { accounts: [], counts: { totalUsers: 1, activeUsers: 1, blockedUsers: 0 } };
+  const overview = getAdminOverview();
+  const filteredAccounts = overview.accounts.filter((acc) => {
+    if (adminUserFilter === 'leadership') return ['global_admin', 'candidate', 'chief'].includes(acc.role);
+    if (adminUserFilter === 'field') return ['coordinator', 'leader', 'witness'].includes(acc.role);
+    return true;
+  });
 
   const candidateCard = !candidate
     ? `<section class="glass-card anim-rise" style="--stagger:1" data-glass>
-        <div class="glass-card-head"><div><h2>Crear cuenta del candidato</h2><p>Cuenta única responsable de configurar la campaña y el jefe de campaña.</p></div></div>
+        <div class="glass-card-head"><div><h2>Crear cuenta del candidato</h2><p>Cuenta única responsable de configurar la campaña y el jefe.</p></div></div>
         <div class="notice">${icon('info')}<span>Entrega la contraseña temporal por un canal seguro; deberá cambiarla al primer acceso.</span></div>
         <form id="candidate-form"><div class="form-grid">
           <div class="field span-2"><label for="candidate-name">Nombre del candidato</label><input id="candidate-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" autocomplete="name" /></div>
@@ -747,11 +862,14 @@ function renderAdminUsers(error = '') {
         </div><p class="form-error" id="candidate-error" role="alert" hidden></p><div class="form-footer"><span class="field-hint">Solo puede existir un candidato.</span><button class="button button-primary" type="submit">Crear candidato ${icon('arrow')}</button></div></form>
       </section>`
     : `<section class="glass-card anim-rise" style="--stagger:1" data-glass>
-        <div class="glass-card-head"><div><h2>Cuenta del candidato</h2><p>Control de acceso y restablecimiento de contraseña temporal.</p></div></div>
-        <div class="member-card" data-glass>
-          <div class="member-top">
-            <div class="member-main"><span class="member-avatar ${candidate.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(candidate.display_name))}</span><div class="member-meta"><strong>${escapeHtml(candidate.display_name)}</strong><span>@${escapeHtml(candidate.username)} · Candidato</span></div></div>
-            <div class="member-badges">
+        <div class="glass-card-head"><div><h2>Cuenta del candidato</h2><p>Control de acceso y restablecimiento de clave temporal.</p></div></div>
+        <div class="grouped-list">
+          <div class="grouped-row">
+            <div class="grouped-row-main">
+              <span class="member-avatar ${candidate.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(candidate.display_name))}</span>
+              <div class="grouped-row-copy"><strong>${escapeHtml(candidate.display_name)}</strong><span>@${escapeHtml(candidate.username)} · Candidato</span></div>
+            </div>
+            <div class="grouped-row-end">
               <span class="pill ${candidate.blocked ? 'pill-red' : 'pill-green'}">${candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
               ${candidate.mustChangePassword ? '<span class="pill pill-amber">Clave temporal</span>' : ''}
             </div>
@@ -766,48 +884,58 @@ function renderAdminUsers(error = '') {
 
   const ownPasswordCard = `
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
-      <div class="glass-card-head"><div><h2>Contraseña de Admin global</h2><p>Actualiza la clave de tu propia cuenta (@${escapeHtml(state.user.username)}).</p></div></div>
-      <form id="admin-own-pass-form">
-        <div class="form-grid">
-          <div class="field span-2"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
-          <div class="field span-2"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
-        </div>
-        <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
-        <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
-      </form>
+      <details class="glass-accordion">
+        <summary>
+          <span>Mi contraseña maestra (@${escapeHtml(state.user.username)})</span>
+          <span class="pill">Cambiar</span>
+        </summary>
+        <form id="admin-own-pass-form">
+          <div class="form-grid">
+            <div class="field span-2"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
+            <div class="field span-2"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
+          </div>
+          <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
+          <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
+        </form>
+      </details>
     </section>
   `;
 
   const directoryCard = `
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
       <div class="glass-card-head">
-        <div><h2>Directorio de usuarios del sistema</h2><p>Vista organizada de todas las cuentas creadas y su estado de acceso.</p></div>
+        <div><h2>Directorio de usuarios</h2><p>Estado de acceso de todas las cuentas del sistema.</p></div>
         <span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>
       </div>
-      <div class="glass-list">
-        ${overview.accounts.map((acc, idx) => `
-          <article class="member-card anim-rise" style="--stagger:${Math.min(idx + 2, 10)}" data-glass>
-            <div class="member-top">
-              <div class="member-main">
-                <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
-                <div class="member-meta"><strong>${escapeHtml(acc.displayName)}</strong><span>@${escapeHtml(acc.username)}</span></div>
-              </div>
-              <div class="member-badges">
-                <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
-                <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
-              </div>
-            </div>
-          </article>
-        `).join('')}
+      <div class="segmented segmented-3" style="margin-bottom:14px">
+        <button type="button" class="scope-option ${adminUserFilter === 'all' ? 'selected' : ''}" data-user-filter="all">Todos (${overview.accounts.length})</button>
+        <button type="button" class="scope-option ${adminUserFilter === 'leadership' ? 'selected' : ''}" data-user-filter="leadership">Dirección</button>
+        <button type="button" class="scope-option ${adminUserFilter === 'field' ? 'selected' : ''}" data-user-filter="field">Equipo</button>
       </div>
-      <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>El candidato y el jefe de campaña crean, bloquean y restablecen las contraseñas de coordinadores, líderes y testigos.</span></div>
+      ${filteredAccounts.length === 0
+        ? `<div class="empty-state">Aún no hay cuentas en esta categoría.</div>`
+        : `<div class="grouped-list">
+            ${filteredAccounts.map((acc) => `
+              <div class="grouped-row">
+                <div class="grouped-row-main">
+                  <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
+                  <div class="grouped-row-copy"><strong>${escapeHtml(acc.displayName)}</strong><span>@${escapeHtml(acc.username)}</span></div>
+                </div>
+                <div class="grouped-row-end">
+                  <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
+                  <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>`}
+      <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Las cuentas de coordinadores, líderes y testigos se crean y restablecen desde los perfiles de Candidato y Jefe de campaña.</span></div>
     </section>
   `;
 
   renderWithSidebar(`
     ${pageIntro(
       'Usuarios y contraseñas',
-      'Gestiona la cuenta principal del candidato, actualiza tu contraseña maestra y revisa el estado de todas las cuentas.',
+      'Gestiona la cuenta principal del candidato, actualiza tu contraseña maestra y supervisa las cuentas creadas.',
       'Admin global · Seguridad y accesos',
     )}
     <div class="dash-grid">
@@ -827,6 +955,10 @@ function renderAdminUsers(error = '') {
     document.querySelector('#candidate-block')?.addEventListener('click', toggleCandidateBlock);
     document.querySelector('#reset-candidate')?.addEventListener('click', showResetForm);
   }
+  document.querySelectorAll('[data-user-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    adminUserFilter = btn.dataset.userFilter;
+    renderAdminUsers();
+  }));
   document.querySelector('#admin-own-pass-form')?.addEventListener('submit', updateOwnAdminPassword);
   if (error) {
     const target = document.querySelector('#candidate-error');
@@ -855,6 +987,273 @@ async function updateOwnAdminPassword(event) {
     errEl.hidden = false;
     errEl.textContent = error.message;
   }
+}
+
+/* ================= Admin Global: Conexión API (#14) & Uso (#38) ================= */
+function getApiDraft() {
+  const saved = state.apiConfig;
+  if (!apiDraft) {
+    apiDraft = {
+      baseUrl: saved?.baseUrl || '',
+      httpMethod: saved?.httpMethod || 'GET',
+      docParam: saved?.docParam || 'documento',
+      authType: saved?.authType || 'none',
+      authHeader: saved?.authHeader || 'X-API-Key',
+      authToken: '',
+      timeoutMs: String(saved?.timeoutMs || 6000),
+    };
+  }
+  return apiDraft;
+}
+
+function renderAdminApiConfig() {
+  const saved = state.apiConfig;
+  const draft = getApiDraft();
+  const probe = apiProbeResult || (saved?.lastTestStatus ? {
+    status: saved.lastTestStatus,
+    httpCode: saved.lastTestHttpCode,
+    message: saved.lastTestMessage,
+    responsePreview: saved.lastTestResponse || '',
+    detectedFields: (() => {
+      try {
+        const parsed = JSON.parse(saved.lastTestResponse || 'null');
+        const sample = Array.isArray(parsed) ? parsed[0] : (parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed);
+        return sample && typeof sample === 'object' ? Object.keys(sample).slice(0, 16) : [];
+      } catch { return []; }
+    })(),
+  } : null);
+
+  renderWithSidebar(`
+    ${pageIntro(
+      'Conexión de la API electoral',
+      'Configura el servicio externo de consulta de puesto y mesa y comprueba en vivo la respuesta que devuelve, sin acceder a simpatizantes.',
+      'Admin global · Integración API',
+    )}
+    <div class="dash-grid-balanced">
+      <section class="glass-card anim-rise" style="--stagger:1" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Parámetros de conexión</h2><p>La llave de autenticación se guarda únicamente en el servidor.</p></div>
+          <span class="pill ${saved?.baseUrl ? 'pill-green' : 'pill-amber'}">${saved?.baseUrl ? 'Guardada' : 'Sin configurar'}</span>
+        </div>
+        <form id="api-config-form">
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="api-url">URL del endpoint</label>
+              <input id="api-url" name="baseUrl" type="url" required placeholder="https://api.proveedor.gov.co/consulta" value="${escapeHtml(draft.baseUrl)}" />
+              <p class="field-hint">Solo URLs públicas (http:// o https://). Se bloquean direcciones locales o internas.</p>
+            </div>
+            <div class="field">
+              <span class="group-label">Método HTTP</span>
+              <div class="segmented">
+                <button type="button" class="scope-option ${draft.httpMethod === 'GET' ? 'selected' : ''}" data-api-method="GET">GET</button>
+                <button type="button" class="scope-option ${draft.httpMethod === 'POST' ? 'selected' : ''}" data-api-method="POST">POST</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="api-doc-param">Campo de documento</label>
+              <input id="api-doc-param" name="docParam" required pattern="[A-Za-z0-9._-]{1,50}" placeholder="documento" value="${escapeHtml(draft.docParam)}" />
+            </div>
+            <div class="field span-2">
+              <span class="group-label">Autenticación</span>
+              <div class="segmented segmented-3">
+                <button type="button" class="scope-option ${draft.authType === 'none' ? 'selected' : ''}" data-api-auth="none">Ninguna</button>
+                <button type="button" class="scope-option ${draft.authType === 'bearer' ? 'selected' : ''}" data-api-auth="bearer">Bearer</button>
+                <button type="button" class="scope-option ${draft.authType === 'header' ? 'selected' : ''}" data-api-auth="header">Header</button>
+              </div>
+            </div>
+            ${draft.authType === 'header' ? `
+              <div class="field span-2">
+                <label for="api-auth-header">Nombre del header</label>
+                <input id="api-auth-header" name="authHeader" required placeholder="X-API-Key" value="${escapeHtml(draft.authHeader)}" />
+              </div>` : ''}
+            ${draft.authType !== 'none' ? `
+              <div class="field span-2">
+                <label for="api-auth-token">${saved?.hasToken ? 'Nuevo token o clave (opcional)' : 'Token o clave secreta'}</label>
+                <div class="password-wrap">
+                  <input id="api-auth-token" name="authToken" type="password" ${saved?.hasToken ? '' : 'required'} autocomplete="off" placeholder="${saved?.hasToken ? 'Token guardado · déjalo vacío para conservarlo' : 'Pega la clave de acceso'}" value="${escapeHtml(draft.authToken)}" />
+                  <button class="show-password" type="button" data-toggle-password="api-auth-token">Ver</button>
+                </div>
+              </div>` : ''}
+            <div class="field span-2">
+              <label for="api-timeout">Tiempo máximo de espera (ms)</label>
+              <input id="api-timeout" name="timeoutMs" type="number" min="1000" max="15000" step="500" required value="${escapeHtml(draft.timeoutMs)}" />
+            </div>
+          </div>
+          <p class="form-error" id="api-config-error" role="alert" hidden></p>
+          <div class="form-footer">
+            <span class="field-hint">${saved?.hasToken ? 'Clave protegida activa' : 'Sin clave guardada'}</span>
+            <button class="button button-primary" type="submit">Guardar conexión</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="dash-stack">
+        <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+          <div class="glass-card-head">
+            <div><h2>Probar conexión</h2><p>Envía un documento de prueba para verificar que la API responde y ver qué campos entrega.</p></div>
+          </div>
+          ${!saved?.baseUrl
+            ? `<div class="empty-state">Guarda primero la URL y parámetros de la API para ejecutar una prueba.</div>`
+            : `<form id="api-test-form">
+                <div class="field">
+                  <label for="api-test-doc">Documento de prueba</label>
+                  <input id="api-test-doc" name="testDocument" required minlength="3" maxlength="30" placeholder="Ej. 1000000000" value="1000000000" />
+                </div>
+                <p class="form-error" id="api-test-error" role="alert" hidden></p>
+                <div class="action-row">
+                  <button class="button button-primary" type="submit">${icon('spark')} Probar conexión ahora</button>
+                </div>
+              </form>`}
+        </section>
+
+        <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+          <div class="glass-card-head">
+            <div><h2>Resultado de la prueba</h2><p>${probe ? escapeHtml(probe.message || 'Última comprobación registrada.') : 'Aquí verás la respuesta real que devuelve el proveedor.'}</p></div>
+            ${probe ? `<span class="pill ${probe.status === 'ok' ? 'pill-green' : 'pill-red'}">${probe.status === 'ok' ? `HTTP ${probe.httpCode || 200}` : (probe.httpCode ? `Error ${probe.httpCode}` : 'Sin conexión')}</span>` : ''}
+          </div>
+          ${!probe
+            ? `<div class="empty-state">Todavía no se ha ejecutado ninguna prueba de conexión.</div>`
+            : `${probe.detectedFields?.length ? `
+                <span class="group-label">Campos detectados en la respuesta</span>
+                <div class="chip-grid" style="margin-bottom:12px">${probe.detectedFields.map((f) => `<span class="glass-chip">${escapeHtml(f)}</span>`).join('')}</div>
+              ` : ''}
+              ${probe.responsePreview ? `<pre class="code-glass">${escapeHtml(probe.responsePreview)}</pre>` : ''}`}
+        </section>
+      </div>
+    </div>
+  `);
+
+  const syncDraftFromDom = () => {
+    const form = document.querySelector('#api-config-form');
+    if (!form) return;
+    apiDraft = {
+      ...getApiDraft(),
+      baseUrl: form.elements.baseUrl?.value ?? '',
+      docParam: form.elements.docParam?.value ?? 'documento',
+      authHeader: form.elements.authHeader?.value ?? getApiDraft().authHeader,
+      authToken: form.elements.authToken?.value ?? '',
+      timeoutMs: form.elements.timeoutMs?.value ?? '6000',
+    };
+  };
+
+  document.querySelectorAll('[data-api-method]').forEach((btn) => btn.addEventListener('click', () => {
+    syncDraftFromDom();
+    apiDraft.httpMethod = btn.dataset.apiMethod;
+    renderAdminApiConfig();
+  }));
+  document.querySelectorAll('[data-api-auth]').forEach((btn) => btn.addEventListener('click', () => {
+    syncDraftFromDom();
+    apiDraft.authType = btn.dataset.apiAuth;
+    renderAdminApiConfig();
+  }));
+
+  document.querySelector('#api-config-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    syncDraftFromDom();
+    const errEl = document.querySelector('#api-config-error');
+    errEl.hidden = true;
+    const submitBtn = event.currentTarget.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const payload = { ...apiDraft, timeoutMs: Number(apiDraft.timeoutMs) };
+      await api('/api/admin/api-config', { method: 'PUT', body: JSON.stringify(payload) });
+      apiDraft = null;
+      await refreshState();
+      showToast('Configuración de API guardada');
+    } catch (error) {
+      submitBtn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+
+  document.querySelector('#api-test-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#api-test-error');
+    errEl.hidden = true;
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.textContent = 'Probando…';
+    try {
+      const data = Object.fromEntries(new FormData(form));
+      const res = await api('/api/admin/api-config/test', { method: 'POST', body: JSON.stringify(data) });
+      apiProbeResult = res.result;
+      await refreshState();
+      showToast(res.result.status === 'ok' ? 'Conexión verificada' : 'La prueba reportó un error');
+    } catch (error) {
+      btn.disabled = false;
+      btn.innerHTML = `${icon('spark')} Probar conexión ahora`;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+
+  bindPasswordToggles();
+}
+
+function renderAdminApiUsage() {
+  const usage = state.apiUsage || { totalQueries: 0, byUser: [] };
+  const maxCount = Math.max(1, ...usage.byUser.map((u) => u.queryCount));
+
+  renderWithSidebar(`
+    ${pageIntro(
+      'Uso de la API electoral',
+      'Conteo de consultas realizadas por la campaña. Por privacidad, solo se muestra el usuario y la cantidad de consultas.',
+      'Admin global · Métricas de consumo',
+    )}
+    <div class="metrics-strip">
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass>
+        <span>Total de la campaña</span>
+        <strong data-count="${usage.totalQueries}">${usage.totalQueries}</strong>
+        <small>Consultas registradas</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass>
+        <span>Personas con consultas</span>
+        <strong data-count="${usage.byUser.length}">${usage.byUser.length}</strong>
+        <small>Usuarios del equipo</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass>
+        <span>Estado de conexión</span>
+        <strong style="font-size:21px">${state.apiConfig?.baseUrl ? 'Configurada' : 'Pendiente'}</strong>
+        <small>${state.apiConfig?.lastTestStatus === 'ok' ? 'Última prueba exitosa' : 'Sin verificar aún'}</small>
+      </div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass>
+        <span>Privacidad PRD</span>
+        <strong style="font-size:21px">Activa</strong>
+        <small>Sin documentos ni resultados</small>
+      </div>
+    </div>
+
+    <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+      <div class="glass-card-head">
+        <div><h2>Consultas por usuario</h2><p>Únicamente nombre de usuario y total de consultas ejecutadas.</p></div>
+        <span class="pill pill-blue">${usage.totalQueries} totales</span>
+      </div>
+      ${usage.byUser.length === 0
+        ? `<div class="empty-state">Aún no se registran consultas de equipo hacia la API electoral.</div>`
+        : `<div class="grouped-list">
+            ${usage.byUser.map((row) => {
+              const pct = Math.max(8, Math.round((row.queryCount / maxCount) * 100));
+              return `<div class="grouped-row">
+                <div class="grouped-row-main">
+                  <span class="member-avatar">${escapeHtml(initials(row.username))}</span>
+                  <div class="grouped-row-copy">
+                    <strong>@${escapeHtml(row.username)}</strong>
+                    <span>Usuario del equipo</span>
+                  </div>
+                </div>
+                <div class="grouped-row-end">
+                  <div class="usage-meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
+                  <span class="pill pill-blue">${row.queryCount} ${row.queryCount === 1 ? 'consulta' : 'consultas'}</span>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>`}
+      <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por política de privacidad del PRD, esta pantalla nunca muestra cédulas consultadas, puestos devueltos ni detalles de simpatizantes.</span></div>
+    </section>
+  `);
+  animateCounters();
 }
 
 async function createCandidate(event) {
@@ -1492,6 +1891,8 @@ async function performLogout() {
   state = { user: null, csrf: null };
   activeDrawer = null;
   activeNav = null;
+  apiDraft = null;
+  apiProbeResult = null;
   mobileSidebarOpen = false;
   history.replaceState({}, '', location.pathname);
   render();

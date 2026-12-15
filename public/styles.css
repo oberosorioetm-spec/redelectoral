@@ -530,11 +530,119 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 }
 .metric-pill:hover { transform: translateY(-2px); background: var(--glass-strong); }
 .metric-pill span { display: block; color: var(--subtle); font-size: 13px; font-weight: 590; margin-bottom: 5px; }
-.metric-pill strong { display: block; font-size: 28px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.metric-pill strong { display: block; font-size: 26px; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.metric-pill small { display: block; margin-top: 5px; color: var(--subtle); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---- Two-column Sprint 2 Dashboard Grid ---- */
+/* ---- Two-column Dashboard Grids ---- */
 .dash-grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; align-items: start; }
+.dash-grid-balanced { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); gap: 20px; align-items: start; }
 .dash-stack { display: grid; gap: 18px; }
+
+/* ---- Apple Grouped List (Clean Rows Inside Glass Card) ---- */
+.grouped-list {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .64);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.grouped-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  transition: background .18s ease;
+}
+.grouped-row + .grouped-row {
+  border-top: 1px solid var(--line);
+}
+.grouped-row:hover {
+  background: rgba(255, 255, 255, .86);
+}
+.grouped-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.grouped-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.grouped-row-copy strong {
+  font-size: 14.5px;
+  font-weight: 620;
+  color: var(--ink);
+}
+.grouped-row-copy span {
+  font-size: 13px;
+  color: var(--subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grouped-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.kv-label {
+  font-size: 13.5px;
+  color: var(--subtle);
+  font-weight: 560;
+}
+.kv-value {
+  font-size: 14.5px;
+  font-weight: 630;
+  color: var(--ink);
+  text-align: right;
+}
+
+/* ---- Compact Glass Accordion ---- */
+.glass-accordion summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 630;
+  color: var(--ink);
+}
+.glass-accordion summary::-webkit-details-marker { display: none; }
+.glass-accordion[open] summary { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+
+/* ---- API Response Viewer & Usage Meter ---- */
+.code-glass {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(11, 19, 43, .92);
+  color: #e6f2ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 280px;
+  overflow: auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 26px -14px rgba(11, 19, 43, .45);
+}
+.usage-meter {
+  width: 110px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(11, 19, 43, .08);
+  overflow: hidden;
+}
+.usage-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #339cff, #0066e6);
+  transition: width .45s var(--ease-out);
+}
 
 /* ---- Setup Layout (Sprint 1) ---- */
 .setup-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 22px; }
@@ -723,6 +831,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .member-meta span { color: var(--subtle); font-size: 13px; }
 .member-badges { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .pill {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -955,7 +1065,7 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
     transition: opacity .24s ease;
   }
   .sidebar-backdrop.is-open { opacity: 1; pointer-events: auto; }
-  .dash-grid { grid-template-columns: 1fr; }
+  .dash-grid, .dash-grid-balanced { grid-template-columns: 1fr; }
   .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .setup-layout { grid-template-columns: 1fr; }
 }
