@@ -11,6 +11,7 @@ let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number 
 let toastTimer;
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const isStaticPreview = () => location.hostname.endsWith('github.io');
 
 const icon = (name, cls = '') => {
   const paths = {
@@ -223,7 +224,7 @@ function renderHeader() {
 
 function render() {
   bindGlobalGlassSheen();
-  const welcomeMode = location.pathname === '/' && !new URLSearchParams(location.search).has('acceso') && !state?.user;
+  const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
   document.body.classList.toggle('welcome-active', welcomeMode);
   document.body.classList.toggle('has-sidebar', hasSidebar);
@@ -338,7 +339,7 @@ function renderWelcome() {
 
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
-        <a class="w-brand" href="/" aria-label="Red Electoral, inicio">
+        <a class="w-brand" href="./" aria-label="Red Electoral, inicio">
           <span class="w-brand-mark">${icon('people')}</span>
           <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización de campaña</small></span>
         </a>
@@ -347,8 +348,8 @@ function renderWelcome() {
           <a href="#organizacion">Cómo funciona</a>
         </div>
         <div class="w-nav-actions">
-          <a class="w-link-subtle" href="/?acceso=1">Iniciar sesión</a>
-          <a class="w-btn w-btn-primary w-btn-sm" href="/?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
+          <a class="w-link-subtle" href="./?acceso=1">Iniciar sesión</a>
+          <a class="w-btn w-btn-primary w-btn-sm" href="./?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
         </div>
       </nav>
     </div>
@@ -359,7 +360,7 @@ function renderWelcome() {
         <h1 id="welcome-title" data-reveal style="--delay:1">Tu campaña, <em>ordenada en cada territorio.</em></h1>
         <p class="w-hero-lead" data-reveal style="--delay:2">Centraliza cuentas, municipios, barrios y veredas en un espacio claro y seguro. Cada persona del equipo conoce su rol y avanza sin fricción.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
-          <a class="w-btn w-btn-primary" href="/?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
+          <a class="w-btn w-btn-primary" href="./?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
           <a class="w-btn w-btn-glass" href="#plataforma">Explorar la plataforma</a>
         </div>
         <div class="w-hero-meta" data-reveal style="--delay:4">
@@ -462,17 +463,17 @@ function renderWelcome() {
           <h2>Listo para organizar tu campaña.</h2>
           <p>Ingresa con tus credenciales para administrar cuentas, territorios o consultar tu asignación vigente.</p>
         </div>
-        <a class="w-btn w-btn-primary" href="/?acceso=1">Iniciar sesión ahora ${icon('arrow')}</a>
+        <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ahora ${icon('arrow')}</a>
       </div>
     </section>
 
     <footer class="w-footer">
-      <a class="w-brand" href="/" aria-label="Red Electoral, inicio">
+      <a class="w-brand" href="./" aria-label="Red Electoral, inicio">
         <span class="w-brand-mark">${icon('people')}</span>
         <span class="w-brand-text"><strong>Red Electoral</strong><small>Plataforma de campaña regional</small></span>
       </a>
       <span>Acceso privado para equipos autorizados</span>
-      <a class="w-link-subtle" href="/?acceso=1">Entrar al equipo ${icon('arrow')}</a>
+      <a class="w-link-subtle" href="./?acceso=1">Entrar al equipo ${icon('arrow')}</a>
     </footer>
   </div>`;
 
@@ -482,15 +483,19 @@ function renderWelcome() {
 
 /* ================= Clean Liquid Glass Auth Views ================= */
 function renderLogin(error = '') {
+  const staticNotice = isStaticPreview()
+    ? `<div class="notice">${icon('info')}<span>Esta es la vista pública en GitHub Pages. Para iniciar sesión con cuentas reales, ejecuta el servidor Node.js (<code>node server.mjs</code>) o publícalo en un hosting Node.</span></div>`
+    : '';
   app.innerHTML = `<section class="center-screen">
     <div class="auth-top-row anim-rise" style="--stagger:0">
-      <a class="back-pill" href="/">${icon('back')} Volver a la portada</a>
+      <a class="back-pill" href="./">${icon('back')} Volver a la portada</a>
       <span class="auth-badge">${icon('shield')} Acceso privado</span>
     </div>
     <form class="login-card anim-rise" style="--stagger:1" id="login-form" data-glass>
       <div class="lock-icon">${icon('lock')}</div>
       <h1>Inicia sesión</h1>
       <p>Ingresa con el usuario y la contraseña asignados a tu cuenta.</p>
+      ${staticNotice}
       <div class="field"><label for="username">Usuario</label><input id="username" name="username" autocomplete="username" required autofocus placeholder="Tu nombre de usuario" /></div>
       <div class="field"><label for="password">Contraseña</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña" /><button class="show-password" type="button" data-toggle-password="password">Ver</button></div></div>
       ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
@@ -1488,12 +1493,17 @@ async function performLogout() {
   activeDrawer = null;
   activeNav = null;
   mobileSidebarOpen = false;
-  history.replaceState({}, '', '/');
+  history.replaceState({}, '', location.pathname);
   render();
   showToast('Sesión cerrada');
 }
 
 refreshState().catch(() => {
+  if (isStaticPreview()) {
+    state = { user: null, csrf: null };
+    render();
+    return;
+  }
   app.innerHTML = `<section class="center-screen"><div class="login-card anim-rise" data-glass><h1>No se pudo conectar</h1><p>Comprueba que la aplicación esté abierta en tu computador y vuelve a cargar esta página.</p><button class="button button-primary" id="retry">Intentar de nuevo</button></div></section>`;
   document.querySelector('#retry').addEventListener('click', () => location.reload());
 });
