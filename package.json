@@ -1,0 +1,14 @@
+{
+  "name": "red-electoral",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Plataforma de organización territorial de campaña electoral.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
