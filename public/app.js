@@ -20,6 +20,9 @@ let territoryLocalityMuniId = null;
 let supporterFilter = 'all';
 let supporterSearch = '';
 let supporterOverlay = null; // null | { mode: 'create' | 'edit', supporterId?: number, draft: object, lookup?: object | null }
+let goalRoleFilter = 'all';
+let goalSearch = '';
+let goalEditOverlay = null; // null | { memberId: number, displayName: string, username: string, role: string, eligible: number, currentTarget: number, draftTarget: string }
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -293,44 +296,52 @@ function getRoleNavItems() {
     }
     const totalPeople = (teamCount || 0) + (state?.chief ? 1 : 0);
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const totalTeamTarget = Number(state?.chief?.goalTarget || 0) + (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
+    const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
-      { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Visualiza el avance de metas por coordinador y por líder.' },
+      { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Establece o actualiza la fecha única de elección de la campaña.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de cambios, el resumen ejecutivo y descarga reportes completos.' },
     ];
   }
   if (role === 'chief') {
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const totalTeamTarget = (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
+    const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: false, badge: 'Pronto', description: 'Registra puestos de votación y mesas por municipio para validar la captura.' },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
-      { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Define metas por coordinador y líder y consulta su avance.' },
+      { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'witnesses', label: 'Testigos y elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas, confirma asistencia y fija la fecha de elección.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de auditoría y descarga reportes completos de campaña.' },
     ];
   }
   if (role === 'coordinator') {
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const coordTarget = Number(state?.user?.goalTarget || 0);
+    const goalsPctBadge = coordTarget > 0 ? `${Math.round((eligibleSupporters / coordTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'zone', label: 'Mi municipio y líderes', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
-      { id: 'goals', label: 'Metas de zona', icon: 'target', live: false, badge: 'Pronto', description: 'Revisa el avance de simpatizantes de tu zona y de cada líder a tu cargo.' },
+      { id: 'goals', label: 'Metas de zona', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'witnesses', label: 'Testigos y barrido', icon: 'shield', live: false, badge: 'Pronto', description: 'Consulta testigos de tu municipio, confirma su asistencia y marca el barrido.' },
       { id: 'reports', label: 'Reportes de zona', icon: 'file', live: false, badge: 'Pronto', description: 'Descarga reportes de simpatizantes, estados y testigos de tu zona.' },
     ];
   }
   if (role === 'leader') {
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const myTarget = Number(state?.user?.goalTarget || 0);
+    const goalsPctBadge = myTarget > 0 ? `${Math.round((eligibleSupporters / myTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'territory', label: 'Mi territorio', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
-      { id: 'goals', label: 'Mi meta', icon: 'target', live: false, badge: 'Pronto', description: 'Visualiza tu meta asignada y el conteo actualizado de registros elegibles.' },
+      { id: 'goals', label: 'Mi meta', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: false, badge: 'Pronto', description: 'Marca o desmarca qué simpatizantes verificados ya votaron en la jornada electoral.' },
     ];
   }
@@ -458,8 +469,9 @@ function render() {
   }
 
   const mayHaveOverlay = (state.user.role === 'global_admin' && (activeNav === 'campaign' || activeNav === 'users'))
-    || (['candidate', 'chief'].includes(state.user.role) && ['team', 'territories', 'supporters'].includes(activeNav))
-    || (['coordinator', 'leader'].includes(state.user.role) && activeNav === 'supporters');
+    || (['candidate', 'chief'].includes(state.user.role) && ['team', 'territories', 'supporters', 'goals'].includes(activeNav))
+    || (state.user.role === 'coordinator' && ['supporters', 'goals'].includes(activeNav))
+    || (state.user.role === 'leader' && activeNav === 'supporters');
   if (!mayHaveOverlay) closeFocusOverlay();
 
   if (state.user.role === 'global_admin') return renderAdmin();
@@ -517,6 +529,9 @@ function renderWithSidebar(mainHtml) {
     territoryCreateMode = null;
     territoryLocalityMuniId = null;
     supporterOverlay = null;
+    goalRoleFilter = 'all';
+    goalSearch = '';
+    goalEditOverlay = null;
     mobileSidebarOpen = false;
     closeFocusOverlay();
     render();
@@ -753,6 +768,9 @@ async function login(event) {
     supporterOverlay = null;
     supporterFilter = 'all';
     supporterSearch = '';
+    goalRoleFilter = 'all';
+    goalSearch = '';
+    goalEditOverlay = null;
     disclosureState.clear();
     activeNav = null;
     apiDraft = null;
@@ -2232,11 +2250,13 @@ function renderManagementDashboard() {
     ? 'territories'
     : activeNav === 'supporters'
       ? 'supporters'
-      : activeNav === 'team'
-        ? 'team'
-        : isCandidate
-          ? 'resumen'
-          : 'team';
+      : activeNav === 'goals'
+        ? 'goals'
+        : activeNav === 'team'
+          ? 'team'
+          : isCandidate
+            ? 'resumen'
+            : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2254,16 +2274,20 @@ function renderManagementDashboard() {
       ? 'Equipo y roles'
       : currentSection === 'supporters'
         ? 'Simpatizantes'
-        : 'Territorios de campaña';
+        : currentSection === 'goals'
+          ? 'Metas de campaña'
+          : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
       ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
       : currentSection === 'supporters'
         ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
-        : campaign?.scope_type === 'municipality'
-          ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-          : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+        : currentSection === 'goals'
+          ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
+          : campaign?.scope_type === 'municipality'
+            ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+            : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2281,7 +2305,9 @@ function renderManagementDashboard() {
         </div>`
       : currentSection === 'supporters'
         ? renderSupportersMetricsHtml(supSummary)
-        : '';
+        : currentSection === 'goals'
+          ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
+          : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2306,7 +2332,9 @@ function renderManagementDashboard() {
       ? renderTeamTab({ orderedMembers, coordinators, witnesses, leaders, municipalities, localities, isCandidate, isChief })
       : currentSection === 'supporters'
         ? renderSupportersSection()
-        : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+        : currentSection === 'goals'
+          ? renderManagementGoalsSection({ coordinators, leaders })
+          : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2388,6 +2416,9 @@ function renderManagementDashboard() {
   } else if (currentSection === 'supporters') {
     syncSupportersOverlay();
     bindSupportersEvents();
+  } else if (currentSection === 'goals') {
+    syncGoalEditOverlay();
+    bindGoalsEvents();
   } else {
     closeFocusOverlay();
   }
@@ -3141,6 +3172,10 @@ function renderCoordinatorDashboard() {
     animateCounters();
     return;
   }
+  if (activeNav === 'goals') {
+    renderCoordinatorGoalsDashboard();
+    return;
+  }
 
   const assignedMunis = state.assignedMunicipalities?.length
     ? state.assignedMunicipalities
@@ -3224,6 +3259,10 @@ function renderLeaderDashboard() {
     syncSupportersOverlay();
     bindSupportersEvents();
     animateCounters();
+    return;
+  }
+  if (activeNav === 'goals') {
+    renderLeaderGoalsDashboard();
     return;
   }
 
@@ -3768,6 +3807,509 @@ function bindSupportersEvents() {
   }));
 }
 
+/* ================= Sprint 3: Metas Module (#23 & #24) ================= */
+function computeGoalStats(supportersList, rawTarget) {
+  const target = Math.max(0, Number(rawTarget || 0));
+  let verified = 0;
+  let pending = 0;
+  let invalid = 0;
+  let retired = 0;
+  for (const s of supportersList) {
+    if (s.status === 'verified') verified += 1;
+    else if (s.status === 'pending') pending += 1;
+    else if (s.status === 'invalid') invalid += 1;
+    else if (s.status === 'retired') retired += 1;
+  }
+  const eligible = verified + pending;
+  const excluded = invalid + retired;
+  const pct = target > 0 ? Math.min(999, Math.round((eligible / target) * 100)) : 0;
+  const barPct = target > 0 ? Math.min(100, Math.round((eligible / target) * 100)) : 0;
+  const remaining = Math.max(0, target - eligible);
+  const surplus = target > 0 && eligible > target ? eligible - target : 0;
+  const complete = target > 0 && eligible >= target;
+  const statusTone = target <= 0 ? 'pill-amber' : complete ? 'pill-green' : 'pill-blue';
+  const statusLabel = target <= 0 ? 'Sin meta' : complete ? 'Meta cumplida' : 'En curso';
+  return {
+    verified,
+    pending,
+    invalid,
+    retired,
+    eligible,
+    excluded,
+    target,
+    pct,
+    barPct,
+    remaining,
+    surplus,
+    complete,
+    statusTone,
+    statusLabel,
+  };
+}
+
+function getMemberSupporters(member, allSupporters, allLeaders) {
+  const uid = Number(member.id);
+  if (member.role === 'leader') {
+    return allSupporters.filter((s) => Number(s.assignedLeaderId) === uid);
+  }
+  if (member.role === 'coordinator') {
+    const childIds = new Set(
+      allLeaders.filter((l) => Number(l.coordinatorId) === uid).map((l) => Number(l.id)),
+    );
+    return allSupporters.filter(
+      (s) => Number(s.registeredByUserId) === uid || childIds.has(Number(s.assignedLeaderId)),
+    );
+  }
+  return [];
+}
+
+function renderGoalsMetricsHtml({ supSummary, coordinators, leaders }) {
+  const coordsTarget = coordinators.reduce((sum, c) => sum + Number(c.goalTarget || 0), 0);
+  const leadersTarget = leaders.reduce((sum, l) => sum + Number(l.goalTarget || 0), 0);
+  const refTarget = leadersTarget > 0 ? leadersTarget : coordsTarget;
+  const pct = refTarget > 0 ? Math.round((supSummary.eligible / refTarget) * 100) : 0;
+  const excluded = (supSummary.invalid || 0) + (supSummary.retired || 0);
+
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles reales</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>Excluye ${excluded} inv./ret.</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Meta coordinadores</span><strong data-count="${coordsTarget}">${coordsTarget}</strong><small>${coordinators.length} ${coordinators.length === 1 ? 'coordinador' : 'coordinadores'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Meta líderes</span><strong data-count="${leadersTarget}">${leadersTarget}</strong><small>${leaders.length} ${leaders.length === 1 ? 'líder' : 'líderes'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Avance global</span><strong>${pct}%</strong><small>${refTarget > 0 ? `${supSummary.eligible} de ${refTarget}` : 'Define metas abajo'}</small></div>
+  </div>`;
+}
+
+function renderGoalMemberCard(member, allSupporters, allLeaders, { canEdit = true } = {}) {
+  const memberSupporters = getMemberSupporters(member, allSupporters, allLeaders);
+  const st = computeGoalStats(memberSupporters, member.goalTarget);
+  const childLeaders = member.role === 'coordinator'
+    ? allLeaders.filter((l) => Number(l.coordinatorId) === Number(member.id))
+    : [];
+
+  const territoryLine = member.role === 'coordinator'
+    ? (member.municipalityName || 'Sin municipio asignado')
+    : `${member.coordinatorName ? `Coord: ${member.coordinatorName}` : 'Sin coordinador'}${member.localities?.length ? ` · ${member.localities.map((l) => l.name).join(', ')}` : ''}`;
+
+  const balanceText = st.target <= 0
+    ? 'Aún sin meta asignada'
+    : st.complete
+      ? (st.surplus > 0 ? `+${st.surplus} sobre la meta` : 'Meta alcanzada al 100%')
+      : `Faltan ${st.remaining} elegibles`;
+
+  const childBreakdownHtml = childLeaders.length > 0
+    ? `<div class="disclosure-detail-box disclosure-detail-wide">
+        <span>Avance de líderes a cargo (${childLeaders.length})</span>
+        <strong>${childLeaders.map((l) => {
+          const ls = computeGoalStats(getMemberSupporters(l, allSupporters, allLeaders), l.goalTarget);
+          return `${l.displayName}: ${ls.eligible}/${ls.target}`;
+        }).join(' · ')}</strong>
+      </div>`
+    : '';
+
+  return renderDisclosureCard({
+    key: `goal:${member.id}`,
+    defaultOpen: false,
+    suspended: Boolean(member.blocked),
+    avatarHtml: `<span class="member-avatar ${member.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(member.displayName))}</span>`,
+    titleHtml: `
+      <strong>${escapeHtml(member.displayName)}</strong>
+      <span class="pill pill-blue">${escapeHtml(roleLabel(member.role))}</span>
+      <span class="pill ${st.statusTone}">${escapeHtml(st.statusLabel)}</span>
+    `,
+    subtitleHtml: `
+      <span class="goal-mini-row">
+        <span class="goal-mini-track" aria-hidden="true"><span class="goal-mini-fill ${st.complete ? 'is-complete' : ''}" style="width:${st.barPct}%"></span></span>
+        <span class="goal-mini-text">${st.eligible} / ${st.target} elegibles (${st.pct}%)</span>
+      </span>
+    `,
+    bodyHtml: `
+      <div class="goal-progress-wrap">
+        <div class="goal-progress-head">
+          <div class="goal-progress-numbers">
+            <strong>${st.eligible}</strong>
+            <span>de ${st.target} simpatizantes elegibles</span>
+          </div>
+          <span class="goal-progress-pct ${st.complete ? 'is-complete' : ''}">${st.pct}%</span>
+        </div>
+        <div class="goal-progress-track" aria-hidden="true">
+          <div class="goal-progress-fill ${st.complete ? 'is-complete' : ''}" style="width:${st.barPct}%"></div>
+        </div>
+      </div>
+      <div class="disclosure-details-grid">
+        <div class="disclosure-detail-box">
+          <span>Elegibles que cuentan</span>
+          <strong>${st.eligible} (${st.verified} verificados · ${st.pending} pendientes)</strong>
+        </div>
+        <div class="disclosure-detail-box">
+          <span>Excluidos de meta</span>
+          <strong>${st.excluded} (${st.invalid} inválidos · ${st.retired} retirados)</strong>
+        </div>
+        <div class="disclosure-detail-box">
+          <span>Territorio y alcance</span>
+          <strong>${escapeHtml(territoryLine)}</strong>
+        </div>
+        <div class="disclosure-detail-box">
+          <span>Estado frente a la meta</span>
+          <strong>${escapeHtml(balanceText)}</strong>
+        </div>
+        ${childBreakdownHtml}
+      </div>
+      ${canEdit ? `
+        <div class="disclosure-actions-bar">
+          <div class="campaign-row-actions">
+            <button class="button button-primary button-sm" type="button" data-edit-goal="${member.id}" data-goal-eligible="${st.eligible}">${icon('target')} ${st.target > 0 ? 'Editar meta' : 'Definir meta'}</button>
+          </div>
+        </div>
+      ` : ''}
+    `,
+  });
+}
+
+function renderManagementGoalsSection({ coordinators, leaders }) {
+  const allSupporters = state.supporters || [];
+  const allMembers = [...coordinators, ...leaders];
+  const searchTerm = goalSearch.trim().toLocaleLowerCase('es-CO');
+
+  const counts = {
+    all: allMembers.length,
+    coordinator: coordinators.length,
+    leader: leaders.length,
+    unset: allMembers.filter((m) => Number(m.goalTarget || 0) <= 0).length,
+  };
+
+  const visible = allMembers.filter((m) => {
+    if (goalRoleFilter === 'coordinator' && m.role !== 'coordinator') return false;
+    if (goalRoleFilter === 'leader' && m.role !== 'leader') return false;
+    if (goalRoleFilter === 'unset' && Number(m.goalTarget || 0) > 0) return false;
+    if (!searchTerm) return true;
+    return [m.displayName, m.username, m.municipalityName, m.coordinatorName]
+      .filter(Boolean)
+      .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
+  });
+
+  const filters = [
+    { id: 'all', label: `Todos (${counts.all})` },
+    { id: 'coordinator', label: `Coordinadores (${counts.coordinator})` },
+    { id: 'leader', label: `Líderes (${counts.leader})` },
+    { id: 'unset', label: `Sin meta (${counts.unset})` },
+  ];
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Metas por coordinador y líder</h2>
+            <p>Solo cuentan simpatizantes verificados y pendientes; los inválidos o retirados se excluyen automáticamente.</p>
+          </div>
+          <span class="pill pill-blue">${allMembers.length} ${allMembers.length === 1 ? 'responsable' : 'responsables'}</span>
+        </div>
+
+        <div class="supporter-toolbar">
+          <div class="supporter-search">
+            <span class="supporter-search-ico">${icon('search')}</span>
+            <input id="goal-search-input" type="search" value="${escapeHtml(goalSearch)}" placeholder="Buscar coordinador o líder…" aria-label="Buscar metas del equipo" />
+          </div>
+        </div>
+
+        ${allMembers.length > 0 ? `
+          <div class="disclosure-toolbar">
+            <div class="team-filter-bar" role="tablist" aria-label="Filtrar metas por rol">
+              ${filters.map((f) => `<button type="button" class="team-filter-chip ${goalRoleFilter === f.id ? 'is-active' : ''}" data-goal-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+            </div>
+            ${visible.length > 0 ? renderBulkDisclosureButton('goal:') : ''}
+          </div>
+        ` : ''}
+
+        ${visible.length === 0
+          ? `<div class="team-list-shell">
+              <div class="team-list-empty">
+                <strong>${allMembers.length === 0 ? 'Todavía no hay coordinadores ni líderes' : 'Sin resultados con ese filtro'}</strong>
+                <p>${allMembers.length === 0 ? 'Crea coordinadores y líderes en Equipo para asignarles su meta de simpatizantes.' : 'Cambia la búsqueda o selecciona otro filtro de rol.'}</p>
+              </div>
+            </div>`
+          : `<div class="campaign-list">
+              ${visible.map((m) => renderGoalMemberCard(m, allSupporters, leaders, { canEdit: true })).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function renderCoordinatorGoalsDashboard() {
+  const allSupporters = state.supporters || [];
+  const leaders = state.leaders || [];
+  const zoneStats = computeGoalStats(allSupporters, state.user.goalTarget);
+  const leadersTarget = leaders.reduce((sum, l) => sum + Number(l.goalTarget || 0), 0);
+
+  renderWithSidebar(`
+    ${pageIntro('Metas de mi zona', 'Consulta el cumplimiento de tu zona y ajusta las metas de los líderes bajo tu supervisión.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
+    <div class="metrics-strip">
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles de zona</span><strong data-count="${zoneStats.eligible}">${zoneStats.eligible}</strong><small>Excluye ${zoneStats.excluded} inv./ret.</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mi meta asignada</span><strong data-count="${zoneStats.target}">${zoneStats.target}</strong><small>${zoneStats.target > 0 ? `${zoneStats.pct}% completado` : 'Pendiente por definir'}</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Meta de mis líderes</span><strong data-count="${leadersTarget}">${leadersTarget}</strong><small>${leaders.length} ${leaders.length === 1 ? 'líder a cargo' : 'líderes a cargo'}</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Verificados / Pend.</span><strong>${zoneStats.verified} / ${zoneStats.pending}</strong><small>Registros que suman</small></div>
+    </div>
+
+    <div class="dash-stack">
+      <section class="glass-card goal-hero-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head" style="margin-bottom:0">
+          <div>
+            <h2>Avance consolidado de zona</h2>
+            <p>Incluye tus registros directos y los de tus líderes supervisados, excluyendo inválidos y retirados.</p>
+          </div>
+          <span class="pill ${zoneStats.statusTone}">${escapeHtml(zoneStats.statusLabel)}</span>
+        </div>
+        <div class="goal-progress-wrap">
+          <div class="goal-progress-head">
+            <div class="goal-progress-numbers">
+              <strong>${zoneStats.eligible}</strong>
+              <span>de ${zoneStats.target} simpatizantes elegibles</span>
+            </div>
+            <span class="goal-progress-pct ${zoneStats.complete ? 'is-complete' : ''}">${zoneStats.pct}%</span>
+          </div>
+          <div class="goal-progress-track" aria-hidden="true">
+            <div class="goal-progress-fill ${zoneStats.complete ? 'is-complete' : ''}" style="width:${zoneStats.barPct}%"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Metas de mis líderes</h2>
+            <p>Pulsa un líder para revisar sus elegibles, excluidos y actualizar su meta.</p>
+          </div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${leaders.length} ${leaders.length === 1 ? 'líder' : 'líderes'}</span>
+            ${leaders.length > 0 ? renderBulkDisclosureButton('goal:') : ''}
+          </div>
+        </div>
+        ${leaders.length === 0
+          ? `<div class="empty-state">Aún no tienes líderes asignados bajo tu supervisión.</div>`
+          : `<div class="campaign-list">${leaders.map((l) => renderGoalMemberCard({ ...l, role: 'leader' }, allSupporters, leaders, { canEdit: true })).join('')}</div>`}
+      </section>
+    </div>
+  `);
+
+  syncGoalEditOverlay();
+  bindGoalsEvents();
+  animateCounters();
+}
+
+function renderLeaderGoalsDashboard() {
+  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
+  const target = Math.max(0, Number(state.user.goalTarget || 0));
+  const stats = computeGoalStats(state.supporters || [], target);
+  const eligibleCount = supSummary.eligible;
+  const excludedCount = (supSummary.invalid || 0) + (supSummary.retired || 0);
+  const pct = target > 0 ? Math.min(999, Math.round((eligibleCount / target) * 100)) : 0;
+  const barPct = target > 0 ? Math.min(100, Math.round((eligibleCount / target) * 100)) : 0;
+  const remaining = Math.max(0, target - eligibleCount);
+  const complete = target > 0 && eligibleCount >= target;
+
+  renderWithSidebar(`
+    ${pageIntro('Mi meta de simpatizantes', 'Seguimiento en tiempo real de tus registros válidos frente a la meta asignada.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
+    <div class="metrics-strip">
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles que suman</span><strong data-count="${eligibleCount}">${eligibleCount}</strong><small>Verificados + pendientes</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mi meta</span><strong data-count="${target}">${target}</strong><small>${target > 0 ? 'Meta vigente' : 'Sin meta asignada'}</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Cumplimiento</span><strong>${pct}%</strong><small>${complete ? 'Meta cumplida' : target > 0 ? `Faltan ${remaining}` : 'En espera de meta'}</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Excluidos</span><strong data-count="${excludedCount}">${excludedCount}</strong><small>${supSummary.invalid} inv. · ${supSummary.retired} ret.</small></div>
+    </div>
+
+    <section class="glass-card goal-hero-card anim-rise" style="max-width:780px;--stagger:2" data-glass>
+      <div class="glass-card-head" style="margin-bottom:0">
+        <div>
+          <h2>Progreso hacia tu meta</h2>
+          <p>Cada simpatizante con aceptación libre cuenta automáticamente salvo que sea marcado inválido o retirado.</p>
+        </div>
+        <span class="pill ${stats.statusTone}">${escapeHtml(target <= 0 ? 'Sin meta' : complete ? 'Meta cumplida' : 'En curso')}</span>
+      </div>
+
+      <div class="goal-progress-wrap">
+        <div class="goal-progress-head">
+          <div class="goal-progress-numbers">
+            <strong>${eligibleCount}</strong>
+            <span>de ${target} simpatizantes elegibles</span>
+          </div>
+          <span class="goal-progress-pct ${complete ? 'is-complete' : ''}">${pct}%</span>
+        </div>
+        <div class="goal-progress-track" aria-hidden="true">
+          <div class="goal-progress-fill ${complete ? 'is-complete' : ''}" style="width:${barPct}%"></div>
+        </div>
+      </div>
+
+      <div class="grouped-list">
+        <div class="grouped-row">
+          <div class="grouped-row-copy"><strong>Verificados</strong><span>Con puesto, mesa y aceptación confirmada</span></div>
+          <span class="pill pill-green">${supSummary.verified}</span>
+        </div>
+        <div class="grouped-row">
+          <div class="grouped-row-copy"><strong>Pendientes por completar</strong><span>Suman a tu meta mientras completas puesto y mesa</span></div>
+          <span class="pill pill-amber">${supSummary.pending}</span>
+        </div>
+        <div class="grouped-row">
+          <div class="grouped-row-copy"><strong>Inválidos o retirados</strong><span>Excluidos automáticamente del cálculo de meta</span></div>
+          <span class="pill">${excludedCount}</span>
+        </div>
+      </div>
+
+      <div class="action-row" style="margin-top:0">
+        <button class="button button-primary button-sm" type="button" id="leader-goal-new-supporter">${icon('plus')} Registrar simpatizante</button>
+      </div>
+    </section>
+  `);
+
+  document.querySelector('#leader-goal-new-supporter')?.addEventListener('click', () => {
+    activeNav = 'supporters';
+    openSupporterCreateOverlay();
+    render();
+  });
+  animateCounters();
+}
+
+function syncGoalEditOverlay() {
+  if (!goalEditOverlay) {
+    closeFocusOverlay();
+    return;
+  }
+  const { memberId, displayName, username, role, eligible, draftTarget } = goalEditOverlay;
+  const numVal = Math.max(0, Number(draftTarget || 0));
+  const previewPct = numVal > 0 ? Math.min(999, Math.round((eligible / numVal) * 100)) : 0;
+
+  openFocusOverlay({
+    id: `goal-edit-${memberId}`,
+    title: `Definir meta · ${displayName}`,
+    subtitle: `Asigna la meta de simpatizantes elegibles para @${username}.`,
+    badge: roleLabel(role),
+    maxWidth: 540,
+    onClose: () => {
+      goalEditOverlay = null;
+      closeFocusOverlay();
+      render();
+    },
+    bodyHtml: `
+      <form id="goal-edit-form">
+        <div class="field">
+          <label for="goal-target-input">Meta de simpatizantes / electores</label>
+          <input id="goal-target-input" name="goalTarget" type="number" min="0" max="1000000" step="1" required inputmode="numeric" value="${escapeHtml(draftTarget)}" placeholder="Ej. 100" />
+          <p class="field-hint">Solo cuentan registros verificados o pendientes; inválidos y retirados se excluyen.</p>
+          <div class="goal-presets-row">
+            <button type="button" class="goal-preset-chip" data-goal-add="25">+25</button>
+            <button type="button" class="goal-preset-chip" data-goal-add="50">+50</button>
+            <button type="button" class="goal-preset-chip" data-goal-add="100">+100</button>
+            <button type="button" class="goal-preset-chip" data-goal-set="50">Fijar 50</button>
+            <button type="button" class="goal-preset-chip" data-goal-set="100">Fijar 100</button>
+          </div>
+        </div>
+        <div class="goal-live-preview">
+          <span>Elegibles actuales: <strong>${eligible}</strong></span>
+          <span id="goal-live-pct">Cumplimiento proyectado: <strong>${previewPct}%</strong></span>
+        </div>
+        <p class="form-error" id="goal-form-error" role="alert" hidden></p>
+        <div class="form-footer">
+          <span class="field-hint">El cambio actualiza el tablero al instante.</span>
+          <div class="form-footer-actions">
+            <button class="button button-secondary" type="button" data-cancel-goal-overlay>Cancelar</button>
+            <button class="button button-primary" type="submit">Guardar meta</button>
+          </div>
+        </div>
+      </form>
+    `,
+  });
+}
+
+function bindGoalsEvents() {
+  document.querySelectorAll('[data-goal-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    goalRoleFilter = btn.dataset.goalFilter;
+    render();
+  }));
+
+  document.querySelector('#goal-search-input')?.addEventListener('input', (event) => {
+    goalSearch = event.currentTarget.value;
+    const caret = event.currentTarget.selectionStart;
+    render();
+    const restored = document.querySelector('#goal-search-input');
+    if (restored) {
+      restored.focus();
+      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
+    }
+  });
+
+  document.querySelectorAll('[data-edit-goal]').forEach((btn) => btn.addEventListener('click', () => {
+    const memberId = Number(btn.dataset.editGoal);
+    const eligible = Number(btn.dataset.goalEligible || 0);
+    const allPool = [...(state.team || []), ...(state.leaders || [])];
+    const member = allPool.find((m) => Number(m.id) === memberId);
+    if (!member) return;
+    goalEditOverlay = {
+      memberId,
+      displayName: member.displayName,
+      username: member.username,
+      role: member.role || 'leader',
+      eligible,
+      currentTarget: Number(member.goalTarget || 0),
+      draftTarget: String(Number(member.goalTarget || 0)),
+    };
+    syncGoalEditOverlay();
+    bindGoalsEvents();
+  }));
+
+  document.querySelector('[data-cancel-goal-overlay]')?.addEventListener('click', () => {
+    goalEditOverlay = null;
+    closeFocusOverlay();
+    render();
+  });
+
+  const targetInput = document.querySelector('#goal-target-input');
+  const updateGoalPreview = () => {
+    if (!targetInput || !goalEditOverlay) return;
+    goalEditOverlay.draftTarget = targetInput.value;
+    const val = Math.max(0, Number(targetInput.value || 0));
+    const pct = val > 0 ? Math.min(999, Math.round((goalEditOverlay.eligible / val) * 100)) : 0;
+    const previewEl = document.querySelector('#goal-live-pct');
+    if (previewEl) previewEl.innerHTML = `Cumplimiento proyectado: <strong>${pct}%</strong>`;
+  };
+  targetInput?.addEventListener('input', updateGoalPreview);
+
+  document.querySelectorAll('[data-goal-add]').forEach((btn) => btn.addEventListener('click', () => {
+    if (!targetInput) return;
+    const current = Math.max(0, parseInt(targetInput.value || '0', 10) || 0);
+    targetInput.value = String(Math.min(1000000, current + Number(btn.dataset.goalAdd)));
+    updateGoalPreview();
+  }));
+
+  document.querySelectorAll('[data-goal-set]').forEach((btn) => btn.addEventListener('click', () => {
+    if (!targetInput) return;
+    targetInput.value = String(Number(btn.dataset.goalSet));
+    updateGoalPreview();
+  }));
+
+  document.querySelector('#goal-edit-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!goalEditOverlay) return;
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#goal-form-error');
+    errEl.hidden = true;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const val = Number(new FormData(form).get('goalTarget'));
+      await api(`/api/goals/${goalEditOverlay.memberId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ goalTarget: val }),
+      });
+      goalEditOverlay = null;
+      closeFocusOverlay();
+      await refreshState();
+      showToast('Meta actualizada');
+    } catch (error) {
+      submitBtn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+}
+
 function renderWitnessDashboard() {
   renderWithSidebar(`
     ${pageIntro(`Hola, ${state.user.displayName}`, 'Tu cuenta de testigo electoral está activa. Las asignaciones de mesa se habilitarán en la etapa electoral.', `Testigo · ${state.campaign?.name || 'Campaña'}`)}
@@ -3958,6 +4500,9 @@ async function performLogout() {
   supporterSearch = '';
   supporterOverlay = null;
   teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+  goalRoleFilter = 'all';
+  goalSearch = '';
+  goalEditOverlay = null;
   disclosureState.clear();
   activeNav = null;
   apiDraft = null;
