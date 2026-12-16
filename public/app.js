@@ -671,7 +671,7 @@ function renderPasswordChange(error = '') {
       <h1>Elige tu contraseña</h1>
       <p>Por seguridad, cambia la contraseña temporal antes de continuar.</p>
       <div class="field"><label for="new-password">Nueva contraseña</label><div class="password-wrap"><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" required placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="new-password">Ver</button></div><p class="field-hint">Usa al menos 12 caracteres.</p></div>
-      <div class="field"><label for="confirm-password">Repite la contraseña</label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required placeholder="Escríbela de nuevo" /></div>
+      <div class="field"><label for="confirm-password">Repite la contraseña</label><div class="password-wrap"><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required placeholder="Escríbela de nuevo" /><button class="show-password" type="button" data-toggle-password="confirm-password">Ver</button></div></div>
       ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
       <button class="button button-primary" type="submit">Guardar contraseña ${icon('arrow')}</button>
     </form>
@@ -1406,7 +1406,7 @@ function renderAdminUsers() {
               <form id="admin-own-pass-form">
                 <div class="form-grid">
                   <div class="field"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
-                  <div class="field"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
+                  <div class="field"><label for="admin-confirm-pass">Confirmar contraseña</label><div class="password-wrap"><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /><button class="show-password" type="button" data-toggle-password="admin-confirm-pass">Ver</button></div></div>
                 </div>
                 <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
                 <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
