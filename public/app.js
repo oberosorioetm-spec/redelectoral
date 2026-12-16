@@ -241,7 +241,7 @@ function renderHeader() {
     : roleText;
   headerUser.hidden = false;
   headerUser.style.display = 'flex';
-  headerUser.innerHTML = `<span class="header-avatar">${escapeHtml(initials(state.user.displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(state.user.displayName)}</strong><span>${escapeHtml(subText)}</span></span><button class="text-button" id="logout-button" type="button">Salir</button>`;
+  headerUser.innerHTML = `<div class="header-user-pill"><span class="header-avatar">${escapeHtml(initials(state.user.displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(state.user.displayName)}</strong><span>${escapeHtml(subText)}</span></span><span class="header-divider" aria-hidden="true"></span><button class="text-button" id="logout-button" type="button" aria-label="Cerrar sesión">${icon('logout')}<span>Salir</span></button></div>`;
   document.querySelector('#logout-button')?.addEventListener('click', confirmLogout);
 }
 
