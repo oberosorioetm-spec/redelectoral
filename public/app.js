@@ -111,17 +111,20 @@ function getRoleNavItems() {
     ];
   }
   if (role === 'candidate') {
-    if (!state.campaign || !state.chief) {
+    if (!state.campaign) {
       return [
         { id: 'setup', label: 'Configuración inicial', icon: 'spark', live: true },
-        { id: 'territories', label: 'Territorios', icon: 'pin', live: false, badge: 'Pronto', description: 'Disponible al completar el alcance territorial y la cuenta del jefe de campaña.' },
+        { id: 'team', label: 'Equipo y roles', icon: 'people', live: false, badge: 'Pronto', description: 'Crea el jefe de campaña, coordinadores, líderes y testigos al definir el territorio.' },
+        { id: 'territories', label: 'Territorios', icon: 'pin', live: false, badge: 'Pronto', description: 'Disponible al completar el alcance territorial de la campaña.' },
         { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta y corrige los simpatizantes registrados en toda la campaña.' },
         { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Supervisa el avance de metas por coordinador y líder.' },
-        { id: 'audit', label: 'Resumen y auditoría', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el resumen ejecutivo, la auditoría de cambios y descarga reportes.' },
+        { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el resumen ejecutivo, la auditoría de cambios y descarga reportes.' },
       ];
     }
+    const totalPeople = (teamCount || 0) + (state?.chief ? 1 : 0);
     return [
-      { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
+      { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
+      { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta, verifica y corrige simpatizantes registrados en toda la campaña.' },
       { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Visualiza el avance de metas por coordinador y por líder.' },
@@ -1739,10 +1742,9 @@ function renderAdminApiUsage() {
   animateCounters();
 }
 
-/* ================= Candidate Setup (Sprint 1) ================= */
+/* ================= Candidate Setup & Dashboard ================= */
 function renderCandidate(error = '') {
   if (!state.campaign) return renderCampaignForm(error);
-  if (!state.chief) return renderChiefForm(error);
   renderManagementDashboard();
 }
 
@@ -1870,11 +1872,82 @@ async function createChief(event) {
   }
 }
 
+function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, witnesses, municipalities, localities }) {
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const chiefStatus = !chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa';
+  const chiefTone = !chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green';
+
+  return `
+    <div class="dash-grid-balanced">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Simpatizantes y electores</h2><p>Resumen consolidado del apoyo registrado en la campaña.</p></div>
+          <span class="pill pill-blue">0 totales</span>
+        </div>
+        <div class="grouped-list">
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Verificados</strong><span>Con puesto, mesa y aceptación confirmada</span></div>
+            <span class="pill pill-green">0</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Pendientes por completar</strong><span>Falta puesto, mesa o ubicación</span></div>
+            <span class="pill pill-amber">0</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Inválidos o retirados</strong><span>No cuentan para metas ni barrido</span></div>
+            <span class="pill">0</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Votantes confirmados</strong><span>Conteo del barrido en jornada electoral</span></div>
+            <span class="pill pill-blue">0</span>
+          </div>
+        </div>
+        <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Este tablero se actualizará en tiempo real apenas se habilite la captura de simpatizantes.</span></div>
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Equipo y estructura</h2><p>${escapeHtml(campaign.name)}</p></div>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="team">Gestionar equipo</button>
+        </div>
+        <div class="grouped-list">
+          <div class="grouped-row">
+            <div class="grouped-row-copy">
+              <strong>Jefe de campaña</strong>
+              <span>${chief ? `${escapeHtml(chief.display_name)} (@${escapeHtml(chief.username)})` : 'Pendiente por crear en Equipo y roles'}</span>
+            </div>
+            <span class="pill ${chiefTone}">${chiefStatus}</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Coordinadores</strong><span>${plural(coordinators.length, 'municipio asignable', 'municipios asignables')}</span></div>
+            <span class="pill pill-blue">${coordinators.length}</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Líderes en territorio</strong><span>Registran simpatizantes en barrios y veredas</span></div>
+            <span class="pill pill-blue">${leaders.length}</span>
+          </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy"><strong>Testigos y territorios</strong><span>${plural(witnesses.length, 'testigo', 'testigos')} · ${plural(municipalities.length, 'municipio', 'municipios')} · ${plural(localities.length, 'localidad', 'localidades')}</span></div>
+            <span class="pill">${witnesses.length}</span>
+          </div>
+        </div>
+        <div class="action-row">
+          ${!chief
+            ? `<button class="button button-primary button-sm" type="button" data-jump-tab="team" data-prefer-role="chief">${icon('people')} Crear jefe de campaña</button>`
+            : `<button class="button button-primary button-sm" type="button" data-jump-tab="team">${icon('people')} Equipo y roles</button>`}
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="territories">${icon('pin')} Territorios</button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 /* ================= Sprint 2: Candidate & Chief Liquid Glass Workspace ================= */
 function renderManagementDashboard() {
   const isCandidate = state.user.role === 'candidate';
   const isChief = state.user.role === 'chief';
   const campaign = state.campaign;
+  const chief = state.chief || null;
   const team = state.team || [];
   const municipalities = state.territories?.municipalities || [];
   const localities = state.territories?.localities || [];
@@ -1882,39 +1955,80 @@ function renderManagementDashboard() {
   const leaders = team.filter((m) => m.role === 'leader');
   const witnesses = team.filter((m) => m.role === 'witness');
   const scopeLabel = campaign
-    ? (campaign.scope_type === 'department' ? `Departamento · ${campaign.department}` : `Municipio · ${campaign.municipality}, ${campaign.department}`)
+    ? (campaign.municipality ? `${campaign.municipality}, ${campaign.department}` : `Todo ${campaign.department}`)
     : 'Sin territorio';
-  const currentSection = activeNav === 'territories' ? 'territories' : 'team';
+
+  const currentSection = activeNav === 'territories'
+    ? 'territories'
+    : activeNav === 'team'
+      ? 'team'
+      : isCandidate
+        ? 'resumen'
+        : 'team';
+
+  if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
+    newMemberRole = 'chief';
+  }
+  if (isCandidate && chief && newMemberRole === 'chief') {
+    newMemberRole = 'coordinator';
+  }
+
+  const totalTeamCount = team.length + (chief ? 1 : 0);
+  const introTitle = currentSection === 'resumen'
+    ? (campaign?.name || 'Resumen de campaña')
+    : currentSection === 'team'
+      ? 'Equipo y roles'
+      : 'Territorios de campaña';
+  const introSub = currentSection === 'resumen'
+    ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
+    : currentSection === 'team'
+      ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
+      : 'Registra municipios, barrios y veredas y asigna responsables por territorio.';
+
+  const metricsHtml = currentSection === 'resumen'
+    ? `<div class="metrics-strip">
+        <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Simpatizantes</span><strong data-count="0">0</strong><small>0 verificados · 0 pendientes</small></div>
+        <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Meta cumplida</span><strong>0%</strong><small>Metas por definir</small></div>
+        <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Equipo activo</span><strong data-count="${totalTeamCount}">${totalTeamCount}</strong><small>${chief ? 'Con jefe' : 'Sin jefe'} · ${coordinators.length} coord. · ${leaders.length} líd.</small></div>
+        <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Territorios</span><strong data-count="${municipalities.length}">${municipalities.length}</strong><small>${localities.length} barrios y veredas</small></div>
+      </div>`
+    : `<div class="metrics-strip">
+        <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Coordinadores</span><strong data-count="${coordinators.length}">${coordinators.length}</strong></div>
+        <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Líderes</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
+        <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
+        <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
+      </div>`;
+
+  const bodyHtml = currentSection === 'resumen'
+    ? renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, witnesses, municipalities, localities })
+    : currentSection === 'team'
+      ? renderTeamTab({ chief, team, coordinators, municipalities, localities, isCandidate, isChief })
+      : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
-    ${pageIntro(
-      currentSection === 'team' ? 'Equipo y cuentas' : 'Territorios de campaña',
-      currentSection === 'team'
-        ? 'Crea, edita, bloquea o restablece contraseñas del equipo desde la barra lateral.'
-        : 'Registra municipios, barrios y veredas y asigna responsables por territorio.',
-      `${roleLabel(state.user.role)} · ${scopeLabel}`,
-    )}
-    <div class="metrics-strip">
-      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Coordinadores</span><strong data-count="${coordinators.length}">${coordinators.length}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Líderes</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
-      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
-    </div>
-    ${currentSection === 'team'
-      ? renderTeamTab({ team, coordinators, municipalities, localities, isCandidate, isChief })
-      : renderTerritoriesTab({ campaign, municipalities, localities, coordinators })}
+    ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
+    ${metricsHtml}
+    ${bodyHtml}
   `);
 
+  document.querySelectorAll('[data-jump-tab]').forEach((btn) => btn.addEventListener('click', () => {
+    activeNav = btn.dataset.jumpTab;
+    if (btn.dataset.preferRole) newMemberRole = btn.dataset.preferRole;
+    activeDrawer = null;
+    render();
+  }));
   if (currentSection === 'team') bindTeamTabEvents();
-  else bindTerritoriesTabEvents();
+  else if (currentSection === 'territories') bindTerritoriesTabEvents();
   bindPasswordToggles();
   animateCounters();
 }
 
-function renderTeamTab({ team, coordinators, municipalities, localities, isCandidate, isChief }) {
-  const roleExtraField = newMemberRole === 'coordinator'
+function renderTeamTab({ chief, team, coordinators, municipalities, localities, isCandidate, isChief }) {
+  const canCreateChief = isCandidate && !chief;
+  const effectiveRole = (newMemberRole === 'chief' && !canCreateChief) ? 'coordinator' : newMemberRole;
+  const roleExtraField = effectiveRole === 'coordinator'
     ? `<div class="field span-2"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
-    : newMemberRole === 'leader'
+    : effectiveRole === 'leader'
       ? `<div class="field span-2"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
 
@@ -1924,21 +2038,40 @@ function renderTeamTab({ team, coordinators, municipalities, localities, isCandi
     ['witness', 'Testigos', team.filter((m) => m.role === 'witness')],
   ];
 
+  const chiefCardHtml = isCandidate && chief
+    ? `<div class="grouped-list" style="margin-bottom:14px">
+        <div class="grouped-row">
+          <div class="grouped-row-main">
+            <span class="member-avatar ${chief.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(chief.display_name))}</span>
+            <div class="grouped-row-copy">
+              <strong>${escapeHtml(chief.display_name)}</strong>
+              <span>@${escapeHtml(chief.username)} · Jefe de campaña</span>
+            </div>
+          </div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">Jefe de campaña</span>
+            <span class="pill ${chief.blocked ? 'pill-red' : chief.mustChangePassword ? 'pill-amber' : 'pill-green'}">${chief.blocked ? 'Bloqueada' : chief.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
+          </div>
+        </div>
+      </div>`
+    : '';
+
   return `<div class="dash-grid">
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-      <div class="glass-card-head"><div><h2>Nueva cuenta</h2><p>Crea coordinadores, líderes o testigos con contraseña temporal.</p></div></div>
+      <div class="glass-card-head"><div><h2>Nueva cuenta</h2><p>${canCreateChief ? 'Crea el jefe de campaña, coordinadores, líderes o testigos.' : 'Crea coordinadores, líderes o testigos con contraseña temporal.'}</p></div></div>
       <form id="create-member-form">
         <div class="form-grid">
           <div class="field span-2">
             <label for="m-role">Rol</label>
             <select id="m-role" name="role">
-              <option value="coordinator" ${newMemberRole === 'coordinator' ? 'selected' : ''}>Coordinador</option>
-              <option value="leader" ${newMemberRole === 'leader' ? 'selected' : ''}>Líder</option>
-              <option value="witness" ${newMemberRole === 'witness' ? 'selected' : ''}>Testigo</option>
+              ${canCreateChief ? `<option value="chief" ${effectiveRole === 'chief' ? 'selected' : ''}>Jefe de campaña</option>` : ''}
+              <option value="coordinator" ${effectiveRole === 'coordinator' ? 'selected' : ''}>Coordinador</option>
+              <option value="leader" ${effectiveRole === 'leader' ? 'selected' : ''}>Líder</option>
+              <option value="witness" ${effectiveRole === 'witness' ? 'selected' : ''}>Testigo</option>
             </select>
           </div>
           <div class="field span-2"><label for="m-name">Nombre completo</label><input id="m-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" /></div>
-          <div class="field span-2"><label for="m-user">Usuario único</label><input id="m-user" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Ej. marta.coord" /></div>
+          <div class="field span-2"><label for="m-user">Usuario único</label><input id="m-user" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="${effectiveRole === 'chief' ? 'Ej. jefe.campana' : 'Ej. marta.coord'}" /></div>
           ${roleExtraField}
           <div class="field span-2"><label for="m-pass">Contraseña temporal</label><div class="password-wrap"><input id="m-pass" name="temporaryPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="m-pass">Ver</button></div></div>
         </div>
@@ -1952,10 +2085,11 @@ function renderTeamTab({ team, coordinators, municipalities, localities, isCandi
 
     <section class="glass-card anim-rise" style="--stagger:4" data-glass>
       <details class="glass-accordion" open>
-        ${accordionHead('Equipo de campaña', `<span class="pill pill-blue">${team.length} cuentas</span>`)}
+        ${accordionHead('Equipo de campaña', `<span class="pill pill-blue">${team.length + (chief ? 1 : 0)} cuentas</span>`)}
         <div class="accordion-body">
-          ${team.length === 0
-            ? `<div class="empty-state">Todavía no hay cuentas en el equipo. Crea el primer coordinador, líder o testigo.</div>`
+          ${chiefCardHtml}
+          ${team.length === 0 && !chief
+            ? `<div class="empty-state">Todavía no hay cuentas en el equipo. Crea el jefe de campaña, coordinadores, líderes o testigos desde el formulario izquierdo.</div>`
             : `<div class="glass-list">
                 ${roleGroups.map(([, title, members]) => `
                   <details class="glass-accordion nested-accordion" ${members.length ? 'open' : ''}>
@@ -2065,14 +2199,25 @@ function bindTeamTabEvents() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
-    data.role = newMemberRole;
+    const role = data.role || newMemberRole;
+    data.role = role;
     const errEl = document.querySelector('#team-form-error');
     errEl.hidden = true;
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
     try {
-      await api('/api/team', { method: 'POST', body: JSON.stringify(data) });
-      await refreshState();
-      showToast('Cuenta creada');
+      if (role === 'chief') {
+        await api('/api/candidate/chief', { method: 'POST', body: JSON.stringify(data) });
+        newMemberRole = 'coordinator';
+        await refreshState();
+        showToast('Cuenta del jefe de campaña creada');
+      } else {
+        await api('/api/team', { method: 'POST', body: JSON.stringify(data) });
+        await refreshState();
+        showToast('Cuenta creada');
+      }
     } catch (error) {
+      btn.disabled = false;
       errEl.hidden = false;
       errEl.textContent = error.message;
     }
