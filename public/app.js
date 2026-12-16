@@ -1984,6 +1984,7 @@ function renderManagementDashboard() {
   }
 
   const totalTeamCount = team.length + (chief ? 1 : 0);
+  const totalGoalTarget = Number(chief?.goalTarget || 0) + team.reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
   const introTitle = currentSection === 'resumen'
     ? (campaign?.name || 'Resumen de campaña')
     : currentSection === 'team'
@@ -1998,7 +1999,7 @@ function renderManagementDashboard() {
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
         <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Simpatizantes</span><strong data-count="0">0</strong><small>0 verificados · 0 pendientes</small></div>
-        <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Meta cumplida</span><strong>0%</strong><small>Metas por definir</small></div>
+        <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Meta de campaña</span><strong data-count="${totalGoalTarget}">${totalGoalTarget}</strong><small>Simpatizantes esperados</small></div>
         <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Equipo activo</span><strong data-count="${totalTeamCount}">${totalTeamCount}</strong><small>${chief ? 'Con jefe' : 'Sin jefe'} · ${coordinators.length} coord. · ${leaders.length} líd.</small></div>
         <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Territorios</span><strong data-count="${municipalities.length}">${municipalities.length}</strong><small>${localities.length} barrios y veredas</small></div>
       </div>`
@@ -2038,32 +2039,29 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
   const canCreateChief = isCandidate && !chief;
   const effectiveRole = (newMemberRole === 'chief' && !canCreateChief) ? 'coordinator' : newMemberRole;
   const roleExtraField = effectiveRole === 'coordinator'
-    ? `<div class="field"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
+    ? `<div class="field span-2"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
     : effectiveRole === 'leader'
-      ? `<div class="field"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
+      ? `<div class="field span-2"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
 
   const totalMembers = team.length + (isCandidate && chief ? 1 : 0);
 
-  const chiefCardHtml = isCandidate && chief
-    ? `<article class="member-card anim-rise" style="--stagger:1" data-glass>
-        <div class="member-top">
-          <div class="member-main">
-            <span class="member-avatar ${chief.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(chief.display_name))}</span>
-            <div class="member-meta"><strong>${escapeHtml(chief.display_name)}</strong><span>@${escapeHtml(chief.username)}</span></div>
-          </div>
-          <div class="member-badges">
-            <span class="pill pill-blue">Jefe de campaña</span>
-            <span class="pill ${chief.blocked ? 'pill-red' : chief.mustChangePassword ? 'pill-amber' : 'pill-green'}">${chief.blocked ? 'Bloqueada' : chief.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
-          </div>
-        </div>
-        <div class="member-sub">
-          <span class="member-territory">${icon('shield')} Administración operativa general de campaña</span>
-        </div>
-      </article>`
-    : '';
+  const chiefMember = isCandidate && chief
+    ? {
+        id: chief.id,
+        displayName: chief.display_name,
+        username: chief.username,
+        role: 'chief',
+        documentNumber: chief.documentNumber,
+        phone: chief.phone,
+        goalTarget: chief.goalTarget,
+        blocked: chief.blocked,
+        mustChangePassword: chief.mustChangePassword,
+      }
+    : null;
 
   const orderedMembers = [
+    ...(chiefMember ? [chiefMember] : []),
     ...team.filter((m) => m.role === 'coordinator'),
     ...team.filter((m) => m.role === 'leader'),
     ...team.filter((m) => m.role === 'witness'),
@@ -2072,8 +2070,8 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
   const createFormHtml = teamCreateOpen
     ? `<section class="glass-card anim-rise" id="team-create-card" data-glass>
         <div class="glass-card-head">
-          <div><h2>Nuevo integrante</h2><p>${canCreateChief ? 'Completa todos los datos para crear jefe de campaña, coordinador, líder o testigo.' : 'Completa todos los datos para crear coordinador, líder o testigo.'}</p></div>
-          <span class="pill pill-blue">Nuevo</span>
+          <div><h2>Nuevo integrante</h2><p>Al crearlo se generarán automáticamente su usuario y contraseña temporal de primer ingreso.</p></div>
+          <span class="pill pill-blue">Credenciales automáticas</span>
         </div>
         <form id="create-member-form">
           <div class="form-grid">
@@ -2087,14 +2085,18 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
               </select>
             </div>
             <div class="field"><label for="m-name">Nombre completo</label><input id="m-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" /></div>
-            <div class="field"><label for="m-user">Usuario único</label><input id="m-user" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="${effectiveRole === 'chief' ? 'Ej. jefe.campana' : 'Ej. marta.coord'}" /></div>
+            <div class="field"><label for="m-doc">Número de documento</label><input id="m-doc" name="documentNumber" required maxlength="30" inputmode="numeric" placeholder="Ej. 1020304050" /></div>
+            <div class="field"><label for="m-phone">Teléfono</label><input id="m-phone" name="phone" type="tel" required maxlength="25" inputmode="tel" placeholder="Ej. 3001234567" /></div>
+            <div class="field ${roleExtraField ? '' : 'span-2'}"><label for="m-goal">Meta de simpatizantes / electores</label><input id="m-goal" name="goalTarget" type="number" min="0" max="1000000" step="1" required placeholder="Ej. 50" /></div>
             ${roleExtraField}
-            <div class="field ${roleExtraField ? 'span-2' : ''}"><label for="m-pass">Contraseña temporal</label><div class="password-wrap"><input id="m-pass" name="temporaryPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="m-pass">Ver</button></div></div>
           </div>
           <p class="form-error" id="team-form-error" role="alert" hidden></p>
-          <div class="inline-drawer-actions">
-            <button class="button button-secondary button-sm" type="button" data-cancel-team-create>Cancelar</button>
-            <button class="button button-primary button-sm" type="submit">Crear integrante</button>
+          <div class="form-footer" style="margin-top:16px;padding-top:14px">
+            <span class="field-hint">${icon('shield')} Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="button button-secondary button-sm" type="button" data-cancel-team-create>Cancelar</button>
+              <button class="button button-primary button-sm" type="submit">Crear integrante</button>
+            </div>
           </div>
         </form>
       </section>`
@@ -2104,7 +2106,7 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
     ${createFormHtml}
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <div class="glass-card-head">
-        <div><h2>Equipo de campaña</h2><p>Integrantes creados en la campaña en orden jerárquico.</p></div>
+        <div><h2>Equipo de campaña</h2><p>Integrantes creados con su documento, teléfono, meta y credenciales de acceso.</p></div>
         <div class="grouped-row-end">
           <span class="pill ${totalMembers ? 'pill-blue' : 'pill-amber'}">${totalMembers} ${totalMembers === 1 ? 'cuenta' : 'cuentas'}</span>
           ${totalMembers > 0 || teamCreateOpen ? `<button class="button button-primary button-sm" type="button" id="toggle-create-member">${icon('plus')} ${teamCreateOpen ? 'Cerrar' : 'Nuevo integrante'}</button>` : ''}
@@ -2116,8 +2118,7 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
           ${!teamCreateOpen ? `<div class="action-row"><button class="button button-primary button-sm" type="button" id="open-create-member">${icon('plus')} Nuevo integrante</button></div>` : ''}
         `
         : `<div class="glass-list">
-            ${chiefCardHtml}
-            ${orderedMembers.map((m, idx) => renderMemberCard(m, idx + (chief ? 1 : 0), { coordinators, localities, isCandidate, isChief })).join('')}
+            ${orderedMembers.map((m, idx) => renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChief })).join('')}
           </div>`}
     </section>
   </div>`;
@@ -2131,7 +2132,9 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
       : '<span class="pill pill-green">Activa</span>';
 
   let territoryText = 'Sin territorio asignado';
-  if (m.role === 'coordinator') {
+  if (m.role === 'chief') {
+    territoryText = 'Administración operativa general de campaña';
+  } else if (m.role === 'coordinator') {
     territoryText = m.municipalityName ? `Municipio: ${escapeHtml(m.municipalityName)}` : 'Municipio pendiente';
   } else if (m.role === 'leader') {
     const sup = m.coordinatorName ? `Coord: ${escapeHtml(m.coordinatorName)}` : 'Sin coordinador';
@@ -2141,13 +2144,22 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
     territoryText = 'Mesa por asignar en etapa de testigos';
   }
 
+  const infoParts = [
+    m.documentNumber ? `Doc: ${m.documentNumber}` : null,
+    m.phone ? `Tel: ${m.phone}` : null,
+    `Meta: ${Number(m.goalTarget || 0)} simpatizantes`,
+  ].filter(Boolean);
+
   let drawerHtml = '';
   if (activeDrawer?.id === m.id && activeDrawer.type === 'edit') {
     drawerHtml = `<form class="inline-drawer" data-edit-form="${m.id}">
       <div class="form-grid">
         <div class="field"><label>Nombre</label><input name="displayName" required maxlength="80" value="${escapeHtml(m.displayName)}" /></div>
         <div class="field"><label>Usuario</label><input name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" value="${escapeHtml(m.username)}" /></div>
-        ${m.role === 'leader' ? `<div class="field span-2"><label>Coordinador supervisor</label><select name="coordinatorId"><option value="">Sin coordinador</option>${coordinators.map((c) => `<option value="${c.id}" ${c.id === m.coordinatorId ? 'selected' : ''}>${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>` : ''}
+        <div class="field"><label>Documento</label><input name="documentNumber" maxlength="30" inputmode="numeric" value="${escapeHtml(m.documentNumber || '')}" placeholder="Sin registrar" /></div>
+        <div class="field"><label>Teléfono</label><input name="phone" type="tel" maxlength="25" inputmode="tel" value="${escapeHtml(m.phone || '')}" placeholder="Sin registrar" /></div>
+        <div class="field ${m.role === 'leader' ? '' : 'span-2'}"><label>Meta de simpatizantes</label><input name="goalTarget" type="number" min="0" max="1000000" step="1" value="${Number(m.goalTarget || 0)}" /></div>
+        ${m.role === 'leader' ? `<div class="field"><label>Coordinador supervisor</label><select name="coordinatorId"><option value="">Sin coordinador</option>${coordinators.map((c) => `<option value="${c.id}" ${c.id === m.coordinatorId ? 'selected' : ''}>${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>` : ''}
       </div>
       <div class="inline-drawer-actions">
         <button class="button button-quiet button-sm" type="button" data-close-drawer>Cancelar</button>
@@ -2156,7 +2168,7 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
     </form>`;
   } else if (activeDrawer?.id === m.id && activeDrawer.type === 'reset') {
     drawerHtml = `<form class="inline-drawer" data-reset-form="${m.id}">
-      <div class="field"><label>Nueva contraseña temporal</label><div class="password-wrap"><input id="reset-pass-${m.id}" name="temporaryPassword" type="password" required minlength="12" maxlength="128" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="reset-pass-${m.id}">Ver</button></div></div>
+      <div class="field"><label>Nueva contraseña temporal (déjala vacía para generar automáticamente)</label><div class="password-wrap"><input id="reset-pass-${m.id}" name="temporaryPassword" type="password" minlength="12" maxlength="128" placeholder="Automática o escribe 12+ caracteres" /><button class="show-password" type="button" data-toggle-password="reset-pass-${m.id}">Ver</button></div></div>
       <div class="inline-drawer-actions">
         <button class="button button-quiet button-sm" type="button" data-close-drawer>Cancelar</button>
         <button class="button button-primary button-sm" type="submit">Restablecer clave</button>
@@ -2184,7 +2196,10 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
     <div class="member-top">
       <div class="member-main">
         <span class="member-avatar ${m.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(m.displayName))}</span>
-        <div class="member-meta"><strong>${escapeHtml(m.displayName)}</strong><span>@${escapeHtml(m.username)}</span></div>
+        <div class="member-meta">
+          <strong>${escapeHtml(m.displayName)}</strong>
+          <span>@${escapeHtml(m.username)} · ${escapeHtml(infoParts.join(' · '))}</span>
+        </div>
       </div>
       <div class="member-badges">
         <span class="pill pill-blue">${escapeHtml(roleLabel(m.role))}</span>
@@ -2192,11 +2207,11 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
       </div>
     </div>
     <div class="member-sub">
-      <span class="member-territory">${icon('pin')} ${territoryText}</span>
+      <span class="member-territory">${icon(m.role === 'chief' ? 'shield' : 'pin')} ${territoryText}</span>
       <div class="member-actions">
         <button class="button button-secondary button-sm" type="button" data-open-drawer="edit:${m.id}">Editar</button>
         ${isCandidate && m.role === 'leader' ? `<button class="button button-secondary button-sm" type="button" data-open-drawer="localities:${m.id}">Territorios</button>` : ''}
-        ${isChief ? `<button class="button button-secondary button-sm" type="button" data-open-drawer="reset:${m.id}">Restablecer clave</button>` : ''}
+        <button class="button button-secondary button-sm" type="button" data-open-drawer="reset:${m.id}">Restablecer clave</button>
         <button class="button ${m.blocked ? 'button-secondary' : 'button-danger'} button-sm" type="button" data-toggle-block="${m.id}" data-blocked="${m.blocked}">${m.blocked ? 'Desbloquear' : 'Bloquear'}</button>
       </div>
     </div>
@@ -2234,16 +2249,36 @@ function bindTeamTabEvents() {
     btn.disabled = true;
     try {
       if (role === 'chief') {
-        await api('/api/candidate/chief', { method: 'POST', body: JSON.stringify(data) });
+        const res = await api('/api/candidate/chief', { method: 'POST', body: JSON.stringify(data) });
         newMemberRole = 'coordinator';
         teamCreateOpen = false;
         await refreshState();
-        showToast('Cuenta del jefe de campaña creada');
+        showCredentialsModal({
+          title: 'Jefe de campaña creado',
+          subtitle: 'Comparte estas credenciales con el jefe de campaña. Al ingresar deberá cambiar su contraseña temporal.',
+          displayName: res.chief.display_name,
+          username: res.chief.username,
+          password: res.temporaryPassword,
+          role: 'chief',
+          documentNumber: res.chief.documentNumber,
+          phone: res.chief.phone,
+          goalTarget: res.chief.goalTarget,
+        });
       } else {
-        await api('/api/team', { method: 'POST', body: JSON.stringify(data) });
+        const res = await api('/api/team', { method: 'POST', body: JSON.stringify(data) });
         teamCreateOpen = false;
         await refreshState();
-        showToast('Cuenta creada');
+        showCredentialsModal({
+          title: 'Integrante creado',
+          subtitle: 'Usuario y contraseña temporal generados automáticamente para su primer ingreso.',
+          displayName: res.member.displayName,
+          username: res.member.username,
+          password: res.temporaryPassword,
+          role: res.member.role,
+          documentNumber: res.member.documentNumber,
+          phone: res.member.phone,
+          goalTarget: res.member.goalTarget,
+        });
       }
     } catch (error) {
       btn.disabled = false;
@@ -2289,12 +2324,23 @@ function bindTeamTabEvents() {
   document.querySelectorAll('[data-reset-form]').forEach((form) => form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const id = Number(form.dataset.resetForm);
-    const data = Object.fromEntries(new FormData(form));
+    const raw = Object.fromEntries(new FormData(form));
+    const payload = { temporaryPassword: (raw.temporaryPassword || '').trim() || undefined };
     try {
-      await api(`/api/team/${id}/reset-password`, { method: 'POST', body: JSON.stringify(data) });
+      const res = await api(`/api/team/${id}/reset-password`, { method: 'POST', body: JSON.stringify(payload) });
       activeDrawer = null;
       await refreshState();
-      showToast('Contraseña temporal restablecida');
+      showCredentialsModal({
+        title: 'Contraseña temporal restablecida',
+        subtitle: 'Comparte esta clave privada; deberá cambiarla al iniciar sesión.',
+        displayName: res.member.displayName,
+        username: res.member.username,
+        password: res.temporaryPassword,
+        role: res.member.role,
+        documentNumber: res.member.documentNumber,
+        phone: res.member.phone,
+        goalTarget: res.member.goalTarget,
+      });
     } catch (error) { showToast(error.message); }
   }));
 
@@ -2577,7 +2623,7 @@ function bindPasswordToggles() {
 }
 
 /* ================= Confirmation Modals ================= */
-function showCredentialsModal({ title, subtitle, displayName, username, password, role }) {
+function showCredentialsModal({ title, subtitle, displayName, username, password, role, documentNumber = null, phone = null, goalTarget = null }) {
   document.querySelector('#credentials-modal')?.remove();
   const modal = document.createElement('div');
   modal.id = 'credentials-modal';
@@ -2593,6 +2639,9 @@ function showCredentialsModal({ title, subtitle, displayName, username, password
       <div class="grouped-list" style="margin-bottom:16px">
         <div class="grouped-row"><span class="kv-label">Nombre</span><strong class="kv-value">${escapeHtml(displayName)}</strong></div>
         <div class="grouped-row"><span class="kv-label">Rol</span><strong class="kv-value">${escapeHtml(roleLabel(role))}</strong></div>
+        ${documentNumber ? `<div class="grouped-row"><span class="kv-label">Documento</span><strong class="kv-value">${escapeHtml(documentNumber)}</strong></div>` : ''}
+        ${phone ? `<div class="grouped-row"><span class="kv-label">Teléfono</span><strong class="kv-value">${escapeHtml(phone)}</strong></div>` : ''}
+        ${goalTarget !== null && goalTarget !== undefined ? `<div class="grouped-row"><span class="kv-label">Meta</span><strong class="kv-value">${Number(goalTarget)} simpatizantes</strong></div>` : ''}
         <div class="grouped-row"><span class="kv-label">Usuario</span><strong class="kv-value">${escapeHtml(username)}</strong></div>
         <div class="grouped-row"><span class="kv-label">Contraseña temporal</span><strong class="kv-value" style="font-family:ui-monospace,monospace">${escapeHtml(password)}</strong></div>
       </div>

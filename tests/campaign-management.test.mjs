@@ -163,7 +163,7 @@ test('Global admin lists, creates with auto-candidate, edits, manages per-campai
     });
     assert.equal(blockedAttempt.status, 403);
 
-    // Reactivate first campaign -> candidate can log in again
+    // Reactivate first campaign -> candidate can log in again and create chief/team with doc, phone, goal and auto credentials
     const reactivated = await admin.req('POST', `/api/admin/campaigns/${id1}/suspend`, { suspended: false });
     assert.equal(reactivated.status, 200);
     assert.equal(reactivated.data.campaign.status, 'active');
@@ -173,12 +173,61 @@ test('Global admin lists, creates with auto-candidate, edits, manages per-campai
       password: 'CandidatePass123!',
     })).status, 200);
 
+    // Candidate creates coordinator on campaign 1 without supplying username/password -> auto-generated & profile visible
+    const camp3 = await admin.req('POST', '/api/admin/campaigns', {
+      name: 'Campaña Cotorra',
+      candidateName: 'Ober Osorio',
+      candidateDocument: '78901234',
+      candidatePhone: '3004445566',
+      scopeType: 'municipality',
+      department: 'Córdoba',
+      municipality: 'Cotorra',
+    });
+    assert.equal(camp3.status, 201);
+    const cand3 = new Client(env.baseUrl);
+    assert.equal((await cand3.req('POST', '/api/login', {
+      username: camp3.data.candidateAccount.username,
+      password: camp3.data.candidateAccount.temporaryPassword,
+    })).status, 200);
+    assert.equal((await cand3.req('POST', '/api/change-password', { password: 'OberRealPass123!', confirmPassword: 'OberRealPass123!' })).status, 200);
+
+    const autoChief = await cand3.req('POST', '/api/candidate/chief', {
+      displayName: 'Luisa Jefe',
+      documentNumber: '45678912',
+      phone: '3112223344',
+      goalTarget: 150,
+    });
+    assert.equal(autoChief.status, 201);
+    assert.ok(autoChief.data.chief.username);
+    assert.ok(autoChief.data.temporaryPassword.length >= 12);
+    assert.equal(autoChief.data.chief.documentNumber, '45678912');
+    assert.equal(autoChief.data.chief.phone, '3112223344');
+    assert.equal(autoChief.data.chief.goalTarget, 150);
+
+    const autoCoord = await cand3.req('POST', '/api/team', {
+      role: 'coordinator',
+      displayName: 'Pedro Coordinador',
+      documentNumber: '11223344',
+      phone: '3209998877',
+      goalTarget: 80,
+    });
+    assert.equal(autoCoord.status, 201);
+    assert.ok(autoCoord.data.member.username);
+    assert.ok(autoCoord.data.temporaryPassword.length >= 12);
+    assert.equal(autoCoord.data.member.documentNumber, '11223344');
+    assert.equal(autoCoord.data.member.phone, '3209998877');
+    assert.equal(autoCoord.data.member.goalTarget, 80);
+
+    const cand3State = await cand3.req('GET', '/api/state');
+    assert.equal(cand3State.data.chief.documentNumber, '45678912');
+    assert.equal(cand3State.data.team[0].phone, '3209998877');
+    assert.equal(cand3State.data.team[0].goalTarget, 80);
+
     // Delete second campaign also deletes its candidate
     const id2 = created2.data.campaign.id;
     const deleted = await admin.req('DELETE', `/api/admin/campaigns/${id2}`);
     assert.equal(deleted.status, 200);
-    assert.equal(deleted.data.campaigns.length, 1);
-    assert.equal(deleted.data.campaigns[0].id, id1);
+    assert.equal(deleted.data.campaigns.length, 2);
     const afterDeleteState = await admin.req('GET', '/api/state');
     assert.equal(afterDeleteState.data.systemOverview.accounts.filter((a) => a.campaignId === id2).length, 0);
   } finally {
