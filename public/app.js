@@ -23,6 +23,8 @@ let supporterOverlay = null; // null | { mode: 'create' | 'edit', supporterId?: 
 let goalRoleFilter = 'all';
 let goalSearch = '';
 let goalEditOverlay = null; // null | { memberId: number, displayName: string, username: string, role: string, eligible: number, currentTarget: number, draftTarget: string }
+let auditEntityFilter = 'all';
+let auditSearch = '';
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -299,6 +301,7 @@ function getRoleNavItems() {
     const totalTeamTarget = Number(state?.chief?.goalTarget || 0) + (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     const electionBadge = getElectionNavBadge(state.campaign);
+    const auditCount = (state?.auditLogs || []).length;
     return [
       { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
@@ -306,7 +309,7 @@ function getRoleNavItems() {
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: true, badge: electionBadge },
-      { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de cambios, el resumen ejecutivo y descarga reportes completos.' },
+      { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
   }
   if (role === 'chief') {
@@ -314,6 +317,7 @@ function getRoleNavItems() {
     const totalTeamTarget = (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     const electionBadge = getElectionNavBadge(state.campaign);
+    const auditCount = (state?.auditLogs || []).length;
     return [
       { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
@@ -322,7 +326,7 @@ function getRoleNavItems() {
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: true, badge: electionBadge },
       { id: 'witnesses', label: 'Testigos', icon: 'shield', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas y confirma su asistencia el día electoral.' },
-      { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de auditoría y descarga reportes completos de campaña.' },
+      { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
   }
   if (role === 'coordinator') {
@@ -334,7 +338,7 @@ function getRoleNavItems() {
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas de zona', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'witnesses', label: 'Testigos y barrido', icon: 'shield', live: false, badge: 'Pronto', description: 'Consulta testigos de tu municipio, confirma su asistencia y marca el barrido.' },
-      { id: 'reports', label: 'Reportes de zona', icon: 'file', live: false, badge: 'Pronto', description: 'Descarga reportes de simpatizantes, estados y testigos de tu zona.' },
+      { id: 'reports', label: 'Reportes de zona', icon: 'file', live: true, badge: String(eligibleSupporters) },
     ];
   }
   if (role === 'leader') {
@@ -535,6 +539,8 @@ function renderWithSidebar(mainHtml) {
     goalRoleFilter = 'all';
     goalSearch = '';
     goalEditOverlay = null;
+    auditEntityFilter = 'all';
+    auditSearch = '';
     mobileSidebarOpen = false;
     closeFocusOverlay();
     render();
@@ -774,6 +780,8 @@ async function login(event) {
     goalRoleFilter = 'all';
     goalSearch = '';
     goalEditOverlay = null;
+    auditEntityFilter = 'all';
+    auditSearch = '';
     disclosureState.clear();
     activeNav = null;
     apiDraft = null;
@@ -2265,11 +2273,13 @@ function renderManagementDashboard() {
         ? 'goals'
         : activeNav === 'election-date'
           ? 'election-date'
-          : activeNav === 'team'
-            ? 'team'
-            : isCandidate
-              ? 'resumen'
-              : 'team';
+          : activeNav === 'audit'
+            ? 'audit'
+            : activeNav === 'team'
+              ? 'team'
+              : isCandidate
+                ? 'resumen'
+                : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2291,7 +2301,9 @@ function renderManagementDashboard() {
           ? 'Metas de campaña'
           : currentSection === 'election-date'
             ? 'Fecha de elección'
-            : 'Territorios de campaña';
+            : currentSection === 'audit'
+              ? 'Auditoría y reportes'
+              : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
@@ -2302,9 +2314,11 @@ function renderManagementDashboard() {
           ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
           : currentSection === 'election-date'
             ? 'Configura o actualiza la fecha única de elección de toda la campaña.'
-            : campaign?.scope_type === 'municipality'
-              ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-              : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+            : currentSection === 'audit'
+              ? 'Resumen ejecutivo por territorio, descargas CSV de campaña y trazabilidad de cambios con autor y fecha.'
+              : campaign?.scope_type === 'municipality'
+                ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+                : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2326,7 +2340,9 @@ function renderManagementDashboard() {
           ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
           : currentSection === 'election-date'
             ? renderElectionDateMetricsHtml(campaign)
-            : '';
+            : currentSection === 'audit'
+              ? renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities })
+              : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2355,7 +2371,9 @@ function renderManagementDashboard() {
           ? renderManagementGoalsSection({ coordinators, leaders })
           : currentSection === 'election-date'
             ? renderElectionDateSection({ campaign, scopeLabel })
-            : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+            : currentSection === 'audit'
+              ? renderAuditReportsSection({ municipalities, localities, coordinators, leaders })
+              : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2443,6 +2461,9 @@ function renderManagementDashboard() {
   } else if (currentSection === 'election-date') {
     closeFocusOverlay();
     bindElectionDateEvents();
+  } else if (currentSection === 'audit') {
+    closeFocusOverlay();
+    bindAuditReportsEvents();
   } else {
     closeFocusOverlay();
   }
@@ -3198,6 +3219,10 @@ function renderCoordinatorDashboard() {
   }
   if (activeNav === 'goals') {
     renderCoordinatorGoalsDashboard();
+    return;
+  }
+  if (activeNav === 'reports') {
+    renderCoordinatorReportsDashboard();
     return;
   }
 
@@ -4334,6 +4359,332 @@ function bindGoalsEvents() {
   });
 }
 
+/* ================= Sprint 4: Auditoría y Reportes (#26, #36, #37) ================= */
+function auditEntityMeta(entityType) {
+  if (entityType === 'supporter') return { label: 'Simpatizante', tone: 'pill-blue' };
+  if (entityType === 'goal') return { label: 'Meta', tone: 'pill-green' };
+  if (entityType === 'team') return { label: 'Equipo', tone: '' };
+  if (entityType === 'territory') return { label: 'Territorio', tone: 'pill-blue' };
+  if (entityType === 'election_date') return { label: 'Elección', tone: 'pill-amber' };
+  return { label: 'Sistema', tone: '' };
+}
+
+function formatDateTimeCo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+async function downloadCsvReport(scope, button = null) {
+  if (button) button.disabled = true;
+  try {
+    const res = await fetch(`/api/reports/export?scope=${encodeURIComponent(scope)}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'text/csv' },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'No se pudo generar el reporte.');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `redelectoral-${scope}-${stamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Reporte CSV descargado');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function renderReportDownloadCards({ isCoordinator = false }) {
+  const cards = [
+    {
+      scope: 'supporters',
+      title: isCoordinator ? 'Simpatizantes de mi zona' : 'Simpatizantes completo',
+      desc: isCoordinator
+        ? 'Incluye solo registros de tus líderes supervisados o capturados por ti, con puesto, mesa, estado y aceptación.'
+        : 'Listado completo de campaña con documento, contacto, territorio, puesto, mesa, estado y líder asignado.',
+      badge: 'CSV',
+    },
+    {
+      scope: 'goals',
+      title: isCoordinator ? 'Metas de mis líderes' : 'Cumplimiento de metas',
+      desc: isCoordinator
+        ? 'Metas, elegibles válidos, excluidos y porcentaje de tus líderes a cargo.'
+        : 'Comparativo de metas definidas, elegibles, excluidos y porcentaje por coordinador y líder.',
+      badge: 'CSV',
+    },
+    {
+      scope: 'territories',
+      title: isCoordinator ? 'Territorios de mi zona' : 'Resumen territorial',
+      desc: isCoordinator
+        ? 'Municipios asignados a tu coordinación, barrios/veredas y cobertura de simpatizantes.'
+        : 'Desglose por municipio con barrios/veredas, coordinadores, líderes y simpatizantes elegibles.',
+      badge: 'CSV',
+    },
+  ];
+
+  return `
+    <div class="report-cards-grid">
+      ${cards.map((card) => `
+        <article class="report-card">
+          <div>
+            <div class="report-card-head">
+              <span class="report-card-ico">${icon('file')}</span>
+              <span class="pill pill-blue">${card.badge}</span>
+            </div>
+            <h3>${escapeHtml(card.title)}</h3>
+            <p>${escapeHtml(card.desc)}</p>
+          </div>
+          <button class="button button-primary button-sm" type="button" data-download-report="${card.scope}">${icon('file')} Descargar CSV</button>
+        </article>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities }) {
+  const leadersTarget = leaders.reduce((sum, l) => sum + Number(l.goalTarget || 0), 0);
+  const coordsTarget = coordinators.reduce((sum, c) => sum + Number(c.goalTarget || 0), 0);
+  const refTarget = leadersTarget > 0 ? leadersTarget : coordsTarget;
+  const pct = refTarget > 0 ? Math.round((supSummary.eligible / refTarget) * 100) : 0;
+  const auditCount = (state.auditLogs || []).length;
+
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles reales</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>${supSummary.verified} verif. · ${supSummary.pending} pend.</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Cumplimiento global</span><strong>${pct}%</strong><small>${refTarget > 0 ? `vs ${refTarget} en meta` : 'Define metas en Metas'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Cobertura territorial</span><strong data-count="${municipalities.length}">${municipalities.length}</strong><small>${localities.length} barrios y veredas</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Eventos de auditoría</span><strong data-count="${auditCount}">${auditCount}</strong><small>Cambios registrados</small></div>
+  </div>`;
+}
+
+function renderAuditReportsSection({ municipalities, localities, coordinators, leaders }) {
+  const supporters = state.supporters || [];
+  const logs = state.auditLogs || [];
+  const searchTerm = auditSearch.trim().toLocaleLowerCase('es-CO');
+
+  const counts = {
+    all: logs.length,
+    supporter: logs.filter((l) => l.entityType === 'supporter').length,
+    goal: logs.filter((l) => l.entityType === 'goal').length,
+    team: logs.filter((l) => l.entityType === 'team').length,
+    territory: logs.filter((l) => l.entityType === 'territory').length,
+    election_date: logs.filter((l) => l.entityType === 'election_date').length,
+  };
+
+  const visibleLogs = logs.filter((l) => {
+    if (auditEntityFilter !== 'all' && l.entityType !== auditEntityFilter) return false;
+    if (!searchTerm) return true;
+    return [l.summary, l.details, l.actorName, roleLabel(l.actorRole)]
+      .filter(Boolean)
+      .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
+  });
+
+  const filterChips = [
+    { id: 'all', label: `Todos (${counts.all})` },
+    { id: 'supporter', label: `Simpatizantes (${counts.supporter})` },
+    { id: 'goal', label: `Metas (${counts.goal})` },
+    { id: 'team', label: `Equipo (${counts.team})` },
+    { id: 'territory', label: `Territorios (${counts.territory})` },
+    { id: 'election_date', label: `Elección (${counts.election_date})` },
+  ];
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Descarga de reportes de campaña</h2>
+            <p>Exporta en CSV compatible con Excel los datos completos de simpatizantes, metas y territorio.</p>
+          </div>
+          <span class="pill pill-green">Excel / UTF-8</span>
+        </div>
+        ${renderReportDownloadCards({ isCoordinator: false })}
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Comparación territorial</h2>
+            <p>Pulsa un municipio para revisar sus registros elegibles, verificados, pendientes y líderes activos.</p>
+          </div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${municipalities.length} ${municipalities.length === 1 ? 'municipio' : 'municipios'}</span>
+            ${municipalities.length > 0 ? renderBulkDisclosureButton('territory-cmp:') : ''}
+          </div>
+        </div>
+        ${municipalities.length === 0
+          ? `<div class="empty-state">Registra municipios en Territorios para comparar su cobertura.</div>`
+          : `<div class="campaign-list">
+              ${municipalities.map((m) => {
+                const mid = Number(m.id);
+                const muniSups = supporters.filter((s) => Number(s.municipalityId) === mid);
+                const ver = muniSups.filter((s) => s.status === 'verified').length;
+                const pen = muniSups.filter((s) => s.status === 'pending').length;
+                const exc = muniSups.filter((s) => s.status === 'invalid' || s.status === 'retired').length;
+                const elig = ver + pen;
+                const verPct = elig > 0 ? Math.round((ver / elig) * 100) : 0;
+                const mLocs = localities.filter((l) => Number(l.municipalityId) === mid);
+                const mCoords = coordinators.filter((c) => (c.municipalityIds || []).includes(mid) || Number(c.municipalityId) === mid);
+                const mCoordIds = new Set(mCoords.map((c) => Number(c.id)));
+                const mLeaders = leaders.filter((l) => mCoordIds.has(Number(l.coordinatorId)) || (l.localities || []).some((loc) => Number(loc.municipalityId) === mid));
+
+                return renderDisclosureCard({
+                  key: `territory-cmp:${mid}`,
+                  defaultOpen: false,
+                  avatarHtml: `<span class="member-avatar">${escapeHtml(initials(m.name))}</span>`,
+                  titleHtml: `
+                    <strong>${escapeHtml(m.name)}</strong>
+                    <span class="pill pill-blue">${elig} elegibles</span>
+                    <span class="pill ${verPct >= 75 ? 'pill-green' : 'pill-amber'}">${verPct}% verificados</span>
+                  `,
+                  subtitleHtml: `${mLocs.length} barrios/veredas · ${mLeaders.length} líderes · ${ver} verificados · ${pen} pendientes`,
+                  bodyHtml: `
+                    <div class="disclosure-details-grid">
+                      <div class="disclosure-detail-box">
+                        <span>Simpatizantes que suman</span>
+                        <strong>${elig} (${ver} verificados · ${pen} pendientes)</strong>
+                      </div>
+                      <div class="disclosure-detail-box">
+                        <span>Excluidos y estructura</span>
+                        <strong>${exc} excluidos · ${mCoords.length} coord. · ${mLeaders.length} líderes</strong>
+                      </div>
+                    </div>
+                  `,
+                });
+              }).join('')}
+            </div>`}
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:4" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Auditoría de cambios</h2>
+            <p>Trazabilidad automática de quién modificó cuentas, metas, territorios, simpatizantes o fecha electoral.</p>
+          </div>
+          <span class="pill pill-blue">${logs.length} ${logs.length === 1 ? 'evento' : 'eventos'}</span>
+        </div>
+
+        <div class="supporter-toolbar">
+          <div class="supporter-search">
+            <span class="supporter-search-ico">${icon('search')}</span>
+            <input id="audit-search-input" type="search" value="${escapeHtml(auditSearch)}" placeholder="Buscar por autor, acción o detalle…" aria-label="Buscar eventos de auditoría" />
+          </div>
+        </div>
+
+        ${logs.length > 0 ? `
+          <div class="disclosure-toolbar">
+            <div class="team-filter-bar" role="tablist" aria-label="Filtrar auditoría por categoría">
+              ${filterChips.map((f) => `<button type="button" class="team-filter-chip ${auditEntityFilter === f.id ? 'is-active' : ''}" data-audit-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+            </div>
+            ${visibleLogs.length > 0 ? renderBulkDisclosureButton('audit:') : ''}
+          </div>
+        ` : ''}
+
+        ${visibleLogs.length === 0
+          ? `<div class="empty-state">${logs.length === 0 ? 'Aún no hay cambios registrados en la auditoría de esta campaña.' : 'Sin eventos que coincidan con ese filtro.'}</div>`
+          : `<div class="campaign-list">
+              ${visibleLogs.map((log) => {
+                const em = auditEntityMeta(log.entityType);
+                const when = formatDateTimeCo(log.createdAt);
+                return renderDisclosureCard({
+                  key: `audit:${log.id}`,
+                  defaultOpen: false,
+                  avatarHtml: `<span class="member-avatar">${escapeHtml(initials(log.actorName))}</span>`,
+                  titleHtml: `
+                    <strong>${escapeHtml(log.summary)}</strong>
+                    <span class="pill ${em.tone}">${escapeHtml(em.label)}</span>
+                  `,
+                  subtitleHtml: `${escapeHtml(log.actorName)} (${escapeHtml(roleLabel(log.actorRole))})${when ? ` · ${escapeHtml(when)}` : ''}`,
+                  bodyHtml: `
+                    <div class="disclosure-details-grid">
+                      <div class="disclosure-detail-box">
+                        <span>Autor del cambio</span>
+                        <strong>${escapeHtml(log.actorName)} · ${escapeHtml(roleLabel(log.actorRole))}</strong>
+                      </div>
+                      <div class="disclosure-detail-box">
+                        <span>Fecha y hora</span>
+                        <strong>${escapeHtml(when || log.createdAt)}</strong>
+                      </div>
+                      <div class="disclosure-detail-box disclosure-detail-wide">
+                        <span>Detalle registrado</span>
+                        <strong>${escapeHtml(log.details || log.summary)}</strong>
+                      </div>
+                    </div>
+                  `,
+                });
+              }).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function bindAuditReportsEvents() {
+  document.querySelectorAll('[data-download-report]').forEach((btn) => btn.addEventListener('click', () => {
+    downloadCsvReport(btn.dataset.downloadReport, btn);
+  }));
+  document.querySelectorAll('[data-audit-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    auditEntityFilter = btn.dataset.auditFilter;
+    render();
+  }));
+  document.querySelector('#audit-search-input')?.addEventListener('input', (event) => {
+    auditSearch = event.currentTarget.value;
+    const caret = event.currentTarget.selectionStart;
+    render();
+    const restored = document.querySelector('#audit-search-input');
+    if (restored) {
+      restored.focus();
+      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
+    }
+  });
+}
+
+function renderCoordinatorReportsDashboard() {
+  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
+  const assignedMunis = state.assignedMunicipalities?.length
+    ? state.assignedMunicipalities
+    : (state.assignedMunicipality ? [state.assignedMunicipality] : []);
+  const leaders = state.leaders || [];
+
+  renderWithSidebar(`
+    ${pageIntro('Reportes de mi zona', 'Descarga en CSV únicamente los simpatizantes, metas y territorios pertenecientes a tu coordinación.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
+    <div class="metrics-strip">
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles de zona</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>${supSummary.verified} verif. · ${supSummary.pending} pend.</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Excluidos</span><strong data-count="${supSummary.invalid + supSummary.retired}">${supSummary.invalid + supSummary.retired}</strong><small>${supSummary.invalid} inv. · ${supSummary.retired} ret.</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Líderes a cargo</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Municipios asignados</span><strong data-count="${assignedMunis.length}">${assignedMunis.length}</strong></div>
+    </div>
+    <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+      <div class="glass-card-head">
+        <div>
+          <h2>Exportar reportes de zona</h2>
+          <p>Cada descarga respeta el alcance estricto de tus municipios y líderes supervisados.</p>
+        </div>
+        <span class="pill pill-green">Excel / UTF-8</span>
+      </div>
+      ${renderReportDownloadCards({ isCoordinator: true })}
+    </section>
+  `);
+  bindAuditReportsEvents();
+  animateCounters();
+}
+
 /* ================= Sprint 4: Fecha de elección (#25) ================= */
 function getElectionDateMeta(isoDate) {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate))) {
@@ -4692,6 +5043,8 @@ async function performLogout() {
   goalRoleFilter = 'all';
   goalSearch = '';
   goalEditOverlay = null;
+  auditEntityFilter = 'all';
+  auditSearch = '';
   disclosureState.clear();
   activeNav = null;
   apiDraft = null;
