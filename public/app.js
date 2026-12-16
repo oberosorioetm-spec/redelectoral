@@ -1,4 +1,5 @@
 const app = document.querySelector('#app');
+const overlayRoot = document.querySelector('#form-overlay-root');
 const headerUser = document.querySelector('#header-user');
 const toast = document.querySelector('#toast');
 let state = null;
@@ -12,11 +13,83 @@ let apiDraft = null;
 let apiProbeResult = null;
 let newMemberRole = 'coordinator';
 let teamCreateOpen = false;
+let teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+let territoryCreateMode = null; // null | 'municipality' | 'locality'
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
 let adminCampaignDrawer = null; // null | { mode: 'create' | 'edit', campaignId?: number, name: string, scopeType: 'department' | 'municipality', department: string, municipality: string, customMunicipality: string, useCustomMuni: boolean }
+let activeOverlayClose = null;
+let overlayKeyBound = false;
 let toastTimer;
+
+function closeFocusOverlay() {
+  if (overlayRoot) overlayRoot.innerHTML = '';
+  document.body.classList.remove('overlay-open');
+  activeOverlayClose = null;
+}
+
+function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onClose, maxWidth = 680 }) {
+  if (!overlayRoot) return;
+  activeOverlayClose = typeof onClose === 'function' ? onClose : closeFocusOverlay;
+
+  if (!overlayKeyBound) {
+    overlayKeyBound = true;
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.body.classList.contains('overlay-open') && activeOverlayClose) {
+        activeOverlayClose();
+      }
+    });
+  }
+
+  const headHtml = `
+    <div class="form-overlay-head">
+      <div>
+        <h2>${escapeHtml(title)}</h2>
+        ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}
+      </div>
+      <div class="grouped-row-end">
+        ${badge ? `<span class="pill pill-blue">${escapeHtml(badge)}</span>` : ''}
+        <button class="form-overlay-close" type="button" id="form-overlay-close-btn" aria-label="Cerrar formulario">&times;</button>
+      </div>
+    </div>
+  `;
+
+  const existingBackdrop = overlayRoot.querySelector('.form-overlay-backdrop');
+  const isSameOverlay = existingBackdrop && existingBackdrop.dataset.overlayId === String(id);
+
+  if (isSameOverlay) {
+    const card = existingBackdrop.querySelector('.form-overlay-card');
+    if (card) {
+      card.style.maxWidth = `min(${maxWidth}px, 100%)`;
+      card.innerHTML = `${headHtml}${bodyHtml}`;
+    }
+  } else {
+    overlayRoot.innerHTML = `
+      <div class="form-overlay-backdrop" data-overlay-id="${escapeHtml(String(id))}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+        <div class="form-overlay-card" style="max-width:min(${maxWidth}px, 100%)">
+          ${headHtml}
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+    const backdrop = overlayRoot.querySelector('.form-overlay-backdrop');
+    backdrop?.addEventListener('click', (event) => {
+      if (event.target === backdrop && activeOverlayClose) activeOverlayClose();
+    });
+  }
+
+  document.body.classList.add('overlay-open');
+  overlayRoot.querySelector('#form-overlay-close-btn')?.addEventListener('click', () => {
+    if (activeOverlayClose) activeOverlayClose();
+  });
+  bindPasswordToggles();
+
+  if (!isSameOverlay) {
+    const firstField = overlayRoot.querySelector('.form-overlay-card input:not([disabled]), .form-overlay-card select:not([disabled])');
+    firstField?.focus();
+  }
+}
 
 const getColombiaCatalog = () => window.COLOMBIA_DIVIPOLA || {};
 const getColombiaDepartments = () => Object.keys(getColombiaCatalog());
@@ -265,8 +338,14 @@ function render() {
   document.body.classList.toggle('has-sidebar', hasSidebar);
   document.querySelector('.topbar').hidden = welcomeMode;
   renderHeader();
-  if (!state?.user) return welcomeMode ? renderWelcome() : renderLogin();
-  if (state.user.mustChangePassword) return renderPasswordChange();
+  if (!state?.user) {
+    closeFocusOverlay();
+    return welcomeMode ? renderWelcome() : renderLogin();
+  }
+  if (state.user.mustChangePassword) {
+    closeFocusOverlay();
+    return renderPasswordChange();
+  }
 
   const navItems = getRoleNavItems();
   if (!navItems.some((item) => item.id === activeNav)) {
@@ -274,8 +353,13 @@ function render() {
   }
   const currentItem = navItems.find((item) => item.id === activeNav) || navItems[0];
   if (currentItem && !currentItem.live) {
+    closeFocusOverlay();
     return renderComingSoon(currentItem);
   }
+
+  const mayHaveOverlay = (state.user.role === 'global_admin' && (activeNav === 'campaign' || activeNav === 'users'))
+    || (['candidate', 'chief'].includes(state.user.role) && (activeNav === 'team' || activeNav === 'territories'));
+  if (!mayHaveOverlay) closeFocusOverlay();
 
   if (state.user.role === 'global_admin') return renderAdmin();
   if (state.user.role === 'candidate') return renderCandidate();
@@ -328,7 +412,9 @@ function renderWithSidebar(mainHtml) {
     adminCampaignDrawer = null;
     adminUserAction = null;
     teamCreateOpen = false;
+    territoryCreateMode = null;
     mobileSidebarOpen = false;
+    closeFocusOverlay();
     render();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
@@ -803,25 +889,7 @@ function renderAdminDashboard() {
 
 let outsideClickBound = false;
 function bindCampaignDrawerOutsideClick() {
-  if (outsideClickBound) return;
   outsideClickBound = true;
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element) || !target.isConnected) return;
-    if (adminCampaignDrawer && state?.user?.role === 'global_admin' && activeNav === 'campaign') {
-      if (!target.closest('#admin-campaign-create-card, .campaign-item.is-editing, #toggle-create-campaign, #open-create-campaign, [data-edit-campaign], .modal-backdrop, [data-nav], select, option')) {
-        adminCampaignDrawer = null;
-        render();
-        return;
-      }
-    }
-    if (teamCreateOpen && ['candidate', 'chief'].includes(state?.user?.role) && (activeNav === 'team' || (state.user.role === 'chief' && !activeNav))) {
-      if (!target.closest('#team-create-card, #toggle-create-member, #open-create-member, [data-jump-tab], .modal-backdrop, [data-nav], select, option')) {
-        teamCreateOpen = false;
-        renderManagementDashboard();
-      }
-    }
-  });
 }
 
 function buildAdminCampaignDraft(campaign = null) {
@@ -921,7 +989,24 @@ function renderAdminCampaign() {
 
   const campaignListHtml = campaigns.length === 0
     ? `
-      <div class="notice">${icon('info')}<span>Aún no hay campañas creadas. Haz clic en Crear campaña para registrar la información de la campaña y su candidato.</span></div>
+      <div class="role-guide-grid">
+        <article class="role-guide-card">
+          <div class="role-guide-top"><strong>1. Territorio DIVIPOLA</strong><span class="pill pill-blue">Alcance</span></div>
+          <p>Selecciona departamento y municipio o cobertura departamental completa.</p>
+        </article>
+        <article class="role-guide-card">
+          <div class="role-guide-top"><strong>2. Candidato automático</strong><span class="pill pill-green">Acceso</span></div>
+          <p>Al registrar la campaña se crea al instante el usuario y la clave temporal del candidato.</p>
+        </article>
+        <article class="role-guide-card">
+          <div class="role-guide-top"><strong>3. Equipo organizado</strong><span class="pill">Jerarquía</span></div>
+          <p>Las cuentas de jefe, coordinadores, líderes y testigos quedan agrupadas bajo su campaña.</p>
+        </article>
+        <article class="role-guide-card">
+          <div class="role-guide-top"><strong>4. Control de estado</strong><span class="pill">Gestión</span></div>
+          <p>Desde esta lista podrás editar datos, suspender temporalmente o eliminar campañas.</p>
+        </article>
+      </div>
       <div class="action-row">
         <button class="button button-primary" type="button" id="open-create-campaign">${icon('plus')} Crear campaña</button>
       </div>
@@ -962,7 +1047,6 @@ function renderAdminCampaign() {
                   <button class="button button-danger button-sm" type="button" data-delete-campaign="${cid}">${icon('trash')} Eliminar</button>
                 </div>
               </div>
-              ${isEditing ? `<div class="inline-drawer">${renderAdminCampaignEditorForm(adminCampaignDrawer, 'edit-campaign-form', 'Guardar cambios')}</div>` : ''}
             </article>
           `;
         }).join('')}
@@ -975,31 +1059,40 @@ function renderAdminCampaign() {
       'Admin global · Campañas',
     )}
 
-    ${adminCampaignDrawer?.mode === 'create' ? `
-      <section class="glass-card anim-rise" id="admin-campaign-create-card" style="--stagger:0;margin-bottom:18px" data-glass>
-        <div class="glass-card-head">
-          <div><h2>Nueva campaña</h2><p>Completa los datos de la campaña y del candidato.</p></div>
-          <span class="pill pill-blue">Nueva</span>
-        </div>
-        ${renderAdminCampaignEditorForm(adminCampaignDrawer, 'create-campaign-form', 'Crear campaña')}
-      </section>
-    ` : ''}
-
     <section class="glass-card anim-rise" style="--stagger:1" data-glass>
       <div class="glass-card-head">
         <div><h2>Lista de campañas</h2><p>Edita la información, suspende temporalmente o elimina una campaña desde el lado derecho.</p></div>
         <div class="grouped-row-end">
           <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
-          ${campaigns.length > 0 ? `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} ${adminCampaignDrawer?.mode === 'create' ? 'Cerrar' : 'Nueva campaña'}</button>` : ''}
+          ${campaigns.length > 0 ? `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} Nueva campaña</button>` : ''}
         </div>
       </div>
       ${campaignListHtml}
     </section>
   `);
 
-  bindCampaignDrawerOutsideClick();
+  if (adminCampaignDrawer) {
+    const isEdit = adminCampaignDrawer.mode === 'edit';
+    const formId = isEdit ? 'edit-campaign-form' : 'create-campaign-form';
+    openFocusOverlay({
+      id: isEdit ? `campaign-edit-${adminCampaignDrawer.campaignId}` : 'campaign-create',
+      title: isEdit ? 'Editar campaña' : 'Nueva campaña',
+      subtitle: 'Completa los datos de la campaña y del candidato.',
+      badge: isEdit ? 'Edición' : 'Nueva',
+      bodyHtml: renderAdminCampaignEditorForm(adminCampaignDrawer, formId, isEdit ? 'Guardar cambios' : 'Crear campaña'),
+      maxWidth: 680,
+      onClose: () => {
+        adminCampaignDrawer = null;
+        closeFocusOverlay();
+        render();
+      },
+    });
+  } else {
+    closeFocusOverlay();
+  }
+
   const openCreate = () => {
-    adminCampaignDrawer = adminCampaignDrawer?.mode === 'create' ? null : buildAdminCampaignDraft(null);
+    adminCampaignDrawer = buildAdminCampaignDraft(null);
     render();
   };
   document.querySelector('#toggle-create-campaign')?.addEventListener('click', openCreate);
@@ -1007,6 +1100,7 @@ function renderAdminCampaign() {
 
   document.querySelectorAll('[data-cancel-campaign-drawer]').forEach((btn) => btn.addEventListener('click', () => {
     adminCampaignDrawer = null;
+    closeFocusOverlay();
     render();
   }));
 
@@ -1265,43 +1359,8 @@ function renderAdminUsers() {
               <div class="accordion-body">
                 <div class="action-row" style="margin-top:0;margin-bottom:14px;justify-content:space-between">
                   <span class="field-hint">Usuarios y credenciales vinculados exclusivamente a esta campaña.</span>
-                  <button class="button button-primary button-sm" type="button" data-open-camp-user="${cid}">${icon('plus')} ${isCreating ? 'Cerrar' : 'Agregar usuario'}</button>
+                  <button class="button button-primary button-sm" type="button" data-open-camp-user="${cid}">${icon('plus')} Agregar usuario</button>
                 </div>
-                ${isCreating ? `
-                  <form class="inline-drawer" data-create-camp-user-form="${cid}" style="margin-bottom:16px">
-                    <div class="form-grid">
-                      <div class="field">
-                        <label for="camp-user-name-${cid}">Nombre completo</label>
-                        <input id="camp-user-name-${cid}" name="displayName" required maxlength="80" placeholder="Nombre y apellido" />
-                      </div>
-                      <div class="field">
-                        <label for="camp-user-role-${cid}">Rol en esta campaña</label>
-                        <select id="camp-user-role-${cid}" name="role" required>
-                          <option value="chief">Jefe de campaña</option>
-                          <option value="coordinator">Coordinador</option>
-                          <option value="leader">Líder</option>
-                          <option value="witness">Testigo</option>
-                        </select>
-                      </div>
-                      <div class="field">
-                        <label for="camp-user-username-${cid}">Usuario (opcional)</label>
-                        <input id="camp-user-username-${cid}" name="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Auto si se deja vacío" />
-                      </div>
-                      <div class="field">
-                        <label for="camp-user-pass-${cid}">Contraseña temporal (opcional)</label>
-                        <div class="password-wrap">
-                          <input id="camp-user-pass-${cid}" name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Auto si se deja vacía" />
-                          <button class="show-password" type="button" data-toggle-password="camp-user-pass-${cid}">Ver</button>
-                        </div>
-                      </div>
-                    </div>
-                    <p class="form-error" id="camp-user-err-${cid}" role="alert" hidden></p>
-                    <div class="inline-drawer-actions">
-                      <button class="button button-quiet button-sm" type="button" data-cancel-admin-user-action>Cancelar</button>
-                      <button class="button button-primary button-sm" type="submit">Crear usuario y clave</button>
-                    </div>
-                  </form>
-                ` : ''}
                 ${accounts.length === 0
                   ? `<div class="empty-state">No hay usuarios que coincidan con este filtro en "${escapeHtml(c.name)}".</div>`
                   : `<div class="grouped-list">${accounts.map(renderAdminAccountRow).join('')}</div>`}
@@ -1350,28 +1409,89 @@ function renderAdminUsers() {
     </div>
   `);
 
+  const targetCampaign = adminUserAction?.type === 'create'
+    ? campaigns.find((c) => Number(c.id || 1) === Number(adminUserAction.campaignId))
+    : null;
+
+  if (targetCampaign) {
+    const cid = Number(targetCampaign.id || 1);
+    openFocusOverlay({
+      id: `camp-user-create-${cid}`,
+      title: 'Agregar usuario a campaña',
+      subtitle: `Se creará vinculado directamente a "${targetCampaign.name}" con clave temporal de primer ingreso.`,
+      badge: targetCampaign.name,
+      maxWidth: 640,
+      onClose: () => {
+        adminUserAction = null;
+        closeFocusOverlay();
+        renderAdminUsers();
+      },
+      bodyHtml: `
+        <form data-create-camp-user-form="${cid}">
+          <div class="form-grid">
+            <div class="field">
+              <label for="camp-user-name-${cid}">Nombre completo</label>
+              <input id="camp-user-name-${cid}" name="displayName" required maxlength="80" placeholder="Nombre y apellido" />
+            </div>
+            <div class="field">
+              <label for="camp-user-role-${cid}">Rol en esta campaña</label>
+              <select id="camp-user-role-${cid}" name="role" required>
+                <option value="chief">Jefe de campaña</option>
+                <option value="coordinator">Coordinador</option>
+                <option value="leader">Líder</option>
+                <option value="witness">Testigo</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="camp-user-username-${cid}">Usuario (opcional)</label>
+              <input id="camp-user-username-${cid}" name="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Auto si se deja vacío" />
+            </div>
+            <div class="field">
+              <label for="camp-user-pass-${cid}">Contraseña temporal (opcional)</label>
+              <div class="password-wrap">
+                <input id="camp-user-pass-${cid}" name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Auto si se deja vacía" />
+                <button class="show-password" type="button" data-toggle-password="camp-user-pass-${cid}">Ver</button>
+              </div>
+            </div>
+          </div>
+          <p class="form-error" id="camp-user-err-${cid}" role="alert" hidden></p>
+          <div class="inline-drawer-actions">
+            <button class="button button-secondary" type="button" data-cancel-admin-user-action>Cancelar</button>
+            <button class="button button-primary" type="submit">Crear usuario y clave</button>
+          </div>
+        </form>
+      `,
+    });
+  } else {
+    closeFocusOverlay();
+  }
+
   document.querySelector('#admin-user-campaign-filter')?.addEventListener('change', (event) => {
     adminUserCampaignFilter = event.currentTarget.value;
     adminUserAction = null;
+    closeFocusOverlay();
     renderAdminUsers();
   });
   document.querySelector('#admin-user-filter')?.addEventListener('change', (event) => {
     adminUserFilter = event.currentTarget.value;
     adminUserAction = null;
+    closeFocusOverlay();
     renderAdminUsers();
   });
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.adminJump;
     adminUserAction = null;
+    closeFocusOverlay();
     render();
   }));
   document.querySelectorAll('[data-cancel-admin-user-action]').forEach((btn) => btn.addEventListener('click', () => {
     adminUserAction = null;
+    closeFocusOverlay();
     renderAdminUsers();
   }));
   document.querySelectorAll('[data-open-camp-user]').forEach((btn) => btn.addEventListener('click', () => {
     const cid = Number(btn.dataset.openCampUser);
-    adminUserAction = adminUserAction?.type === 'create' && adminUserAction.campaignId === cid ? null : { type: 'create', campaignId: cid };
+    adminUserAction = { type: 'create', campaignId: cid };
     renderAdminUsers();
   }));
   document.querySelectorAll('[data-admin-reset-user]').forEach((btn) => btn.addEventListener('click', () => {
@@ -2025,17 +2145,61 @@ function renderManagementDashboard() {
   document.querySelectorAll('[data-jump-tab]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.jumpTab;
     teamCreateOpen = Boolean(btn.dataset.preferRole);
+    territoryCreateMode = null;
     if (btn.dataset.preferRole) newMemberRole = btn.dataset.preferRole;
+    teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
     activeDrawer = null;
     render();
   }));
-  if (currentSection === 'team') bindTeamTabEvents();
-  else if (currentSection === 'territories') bindTerritoriesTabEvents();
+  if (currentSection === 'team') {
+    if (teamCreateOpen) {
+      openFocusOverlay({
+        id: 'team-member-create',
+        title: 'Nuevo integrante',
+        subtitle: 'Completa su documento, teléfono y meta para generar su usuario y contraseña temporal automáticamente.',
+        badge: 'Nuevo',
+        maxWidth: 680,
+        onClose: () => {
+          teamCreateOpen = false;
+          closeFocusOverlay();
+          renderManagementDashboard();
+        },
+        bodyHtml: renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municipalities }),
+      });
+    } else {
+      closeFocusOverlay();
+    }
+    bindTeamTabEvents();
+  } else if (currentSection === 'territories') {
+    if (territoryCreateMode) {
+      openFocusOverlay({
+        id: `territory-create-${territoryCreateMode}`,
+        title: territoryCreateMode === 'municipality' ? 'Agregar municipio' : 'Agregar barrio o vereda',
+        subtitle: territoryCreateMode === 'municipality'
+          ? `Habilita un nuevo municipio dentro de ${campaign.department}.`
+          : 'Registra ubicaciones disponibles para asignar a líderes territoriales.',
+        badge: territoryCreateMode === 'municipality' ? 'Municipio' : 'Ubicación',
+        maxWidth: 560,
+        onClose: () => {
+          territoryCreateMode = null;
+          muniCustomMode = false;
+          closeFocusOverlay();
+          renderManagementDashboard();
+        },
+        bodyHtml: renderTerritoryOverlayForm({ campaign, municipalities, mode: territoryCreateMode }),
+      });
+    } else {
+      closeFocusOverlay();
+    }
+    bindTerritoriesTabEvents();
+  } else {
+    closeFocusOverlay();
+  }
   bindPasswordToggles();
   animateCounters();
 }
 
-function renderTeamTab({ chief, team, coordinators, municipalities, localities, isCandidate, isChief }) {
+function renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municipalities }) {
   const canCreateChief = isCandidate && !chief;
   const effectiveRole = (newMemberRole === 'chief' && !canCreateChief) ? 'coordinator' : newMemberRole;
   const roleExtraField = effectiveRole === 'coordinator'
@@ -2044,6 +2208,38 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
       ? `<div class="field span-2"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
 
+  return `
+    <form id="create-member-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="m-role">Rol en campaña</label>
+          <select id="m-role" name="role">
+            ${canCreateChief ? `<option value="chief" ${effectiveRole === 'chief' ? 'selected' : ''}>Jefe de campaña</option>` : ''}
+            <option value="coordinator" ${effectiveRole === 'coordinator' ? 'selected' : ''}>Coordinador</option>
+            <option value="leader" ${effectiveRole === 'leader' ? 'selected' : ''}>Líder</option>
+            <option value="witness" ${effectiveRole === 'witness' ? 'selected' : ''}>Testigo</option>
+          </select>
+        </div>
+        <div class="field"><label for="m-name">Nombre completo</label><input id="m-name" name="displayName" required maxlength="80" value="${escapeHtml(teamMemberDraft.displayName)}" placeholder="Nombre y apellido" /></div>
+        <div class="field"><label for="m-doc">Número de documento</label><input id="m-doc" name="documentNumber" required maxlength="30" inputmode="numeric" value="${escapeHtml(teamMemberDraft.documentNumber)}" placeholder="Ej. 1020304050" /></div>
+        <div class="field"><label for="m-phone">Teléfono</label><input id="m-phone" name="phone" type="tel" required maxlength="25" inputmode="tel" value="${escapeHtml(teamMemberDraft.phone)}" placeholder="Ej. 3001234567" /></div>
+        <div class="field ${roleExtraField ? '' : 'span-2'}"><label for="m-goal">Meta de simpatizantes / electores</label><input id="m-goal" name="goalTarget" type="number" min="0" max="1000000" step="1" required value="${escapeHtml(teamMemberDraft.goalTarget)}" placeholder="Ej. 50" /></div>
+        ${roleExtraField}
+      </div>
+      <p class="form-error" id="team-form-error" role="alert" hidden></p>
+      <div class="form-footer" style="margin-top:16px;padding-top:14px">
+        <span class="field-hint">Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="button button-secondary" type="button" data-cancel-team-create>Cancelar</button>
+          <button class="button button-primary" type="submit">Crear integrante</button>
+        </div>
+      </div>
+    </form>
+  `;
+}
+
+function renderTeamTab({ chief, team, coordinators, municipalities, localities, isCandidate, isChief }) {
+  const canCreateChief = isCandidate && !chief;
   const totalMembers = team.length + (isCandidate && chief ? 1 : 0);
 
   const chiefMember = isCandidate && chief
@@ -2067,55 +2263,69 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
     ...team.filter((m) => m.role === 'witness'),
   ];
 
-  const createFormHtml = teamCreateOpen
-    ? `<section class="glass-card anim-rise" id="team-create-card" data-glass>
-        <div class="glass-card-head">
-          <div><h2>Nuevo integrante</h2><p>Al crearlo se generarán automáticamente su usuario y contraseña temporal de primer ingreso.</p></div>
-          <span class="pill pill-blue">Credenciales automáticas</span>
-        </div>
-        <form id="create-member-form">
-          <div class="form-grid">
-            <div class="field">
-              <label for="m-role">Rol en campaña</label>
-              <select id="m-role" name="role">
-                ${canCreateChief ? `<option value="chief" ${effectiveRole === 'chief' ? 'selected' : ''}>Jefe de campaña</option>` : ''}
-                <option value="coordinator" ${effectiveRole === 'coordinator' ? 'selected' : ''}>Coordinador</option>
-                <option value="leader" ${effectiveRole === 'leader' ? 'selected' : ''}>Líder</option>
-                <option value="witness" ${effectiveRole === 'witness' ? 'selected' : ''}>Testigo</option>
-              </select>
-            </div>
-            <div class="field"><label for="m-name">Nombre completo</label><input id="m-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" /></div>
-            <div class="field"><label for="m-doc">Número de documento</label><input id="m-doc" name="documentNumber" required maxlength="30" inputmode="numeric" placeholder="Ej. 1020304050" /></div>
-            <div class="field"><label for="m-phone">Teléfono</label><input id="m-phone" name="phone" type="tel" required maxlength="25" inputmode="tel" placeholder="Ej. 3001234567" /></div>
-            <div class="field ${roleExtraField ? '' : 'span-2'}"><label for="m-goal">Meta de simpatizantes / electores</label><input id="m-goal" name="goalTarget" type="number" min="0" max="1000000" step="1" required placeholder="Ej. 50" /></div>
-            ${roleExtraField}
-          </div>
-          <p class="form-error" id="team-form-error" role="alert" hidden></p>
-          <div class="form-footer" style="margin-top:16px;padding-top:14px">
-            <span class="field-hint">Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="button button-secondary button-sm" type="button" data-cancel-team-create>Cancelar</button>
-              <button class="button button-primary button-sm" type="submit">Crear integrante</button>
-            </div>
-          </div>
-        </form>
-      </section>`
-    : '';
+  const roleGuideCards = [
+    {
+      role: 'chief',
+      title: 'Jefe de campaña',
+      badge: canCreateChief ? 'Disponible' : 'Opcional',
+      desc: 'Dirige la operación diaria, supervisa metas territoriales y coordina al equipo completo.',
+      canCreate: canCreateChief,
+      btnLabel: 'Crear jefe',
+    },
+    {
+      role: 'coordinator',
+      title: 'Coordinador',
+      badge: 'Municipal',
+      desc: 'Administra un municipio asignado y agrupa a los líderes encargados de los barrios.',
+      canCreate: true,
+      btnLabel: 'Crear coordinador',
+    },
+    {
+      role: 'leader',
+      title: 'Líder',
+      badge: 'Territorial',
+      desc: 'Registra simpatizantes en sus barrios o veredas asignadas según su meta.',
+      canCreate: true,
+      btnLabel: 'Crear líder',
+    },
+    {
+      role: 'witness',
+      title: 'Testigo',
+      badge: 'Mesa',
+      desc: 'Reporta presencia, novedad y cierre de votación en mesas asignadas.',
+      canCreate: true,
+      btnLabel: 'Crear testigo',
+    },
+  ];
 
   return `<div class="dash-stack">
-    ${createFormHtml}
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <div class="glass-card-head">
         <div><h2>Equipo de campaña</h2><p>Integrantes creados con su documento, teléfono, meta y credenciales de acceso.</p></div>
         <div class="grouped-row-end">
           <span class="pill ${totalMembers ? 'pill-blue' : 'pill-amber'}">${totalMembers} ${totalMembers === 1 ? 'cuenta' : 'cuentas'}</span>
-          ${totalMembers > 0 || teamCreateOpen ? `<button class="button button-primary button-sm" type="button" id="toggle-create-member">${icon('plus')} ${teamCreateOpen ? 'Cerrar' : 'Nuevo integrante'}</button>` : ''}
+          <button class="button button-primary button-sm" type="button" id="toggle-create-member">${icon('plus')} Nuevo integrante</button>
         </div>
       </div>
       ${totalMembers === 0
         ? `
-          <div class="notice">${icon('info')}<span>Todavía no hay integrantes creados en el equipo. Pulsa el botón para registrar el jefe de campaña, coordinadores, líderes o testigos.</span></div>
-          ${!teamCreateOpen ? `<div class="action-row"><button class="button button-primary button-sm" type="button" id="open-create-member">${icon('plus')} Nuevo integrante</button></div>` : ''}
+          <div class="role-guide-grid">
+            ${roleGuideCards.map((card) => `
+              <article class="role-guide-card">
+                <div class="role-guide-top">
+                  <strong>${escapeHtml(card.title)}</strong>
+                  <span class="pill pill-blue">${escapeHtml(card.badge)}</span>
+                </div>
+                <p>${escapeHtml(card.desc)}</p>
+                <div class="role-guide-foot">
+                  <span class="field-hint">Clave temporal automática</span>
+                  ${card.canCreate
+                    ? `<button class="button button-secondary button-sm" type="button" data-quick-role="${card.role}">${icon('plus')} ${escapeHtml(card.btnLabel)}</button>`
+                    : `<span class="pill pill-green">Gestionado</span>`}
+                </div>
+              </article>
+            `).join('')}
+          </div>
         `
         : `<div class="glass-list">
             ${orderedMembers.map((m, idx) => renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChief })).join('')}
@@ -2220,19 +2430,34 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
 }
 
 function bindTeamTabEvents() {
-  bindCampaignDrawerOutsideClick();
-  const toggleCreate = () => {
-    teamCreateOpen = !teamCreateOpen;
+  const openCreate = (preferRole = null) => {
+    if (preferRole) newMemberRole = preferRole;
+    teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+    teamCreateOpen = true;
     renderManagementDashboard();
   };
-  document.querySelector('#toggle-create-member')?.addEventListener('click', toggleCreate);
-  document.querySelector('#open-create-member')?.addEventListener('click', toggleCreate);
+  document.querySelector('#toggle-create-member')?.addEventListener('click', () => openCreate());
+  document.querySelector('#open-create-member')?.addEventListener('click', () => openCreate());
+  document.querySelectorAll('[data-quick-role]').forEach((btn) => btn.addEventListener('click', () => {
+    openCreate(btn.dataset.quickRole);
+  }));
   document.querySelector('[data-cancel-team-create]')?.addEventListener('click', () => {
     teamCreateOpen = false;
+    closeFocusOverlay();
     renderManagementDashboard();
   });
 
   document.querySelector('#m-role')?.addEventListener('change', (event) => {
+    const form = document.querySelector('#create-member-form');
+    if (form) {
+      const fd = new FormData(form);
+      teamMemberDraft = {
+        displayName: String(fd.get('displayName') || ''),
+        documentNumber: String(fd.get('documentNumber') || ''),
+        phone: String(fd.get('phone') || ''),
+        goalTarget: String(fd.get('goalTarget') || ''),
+      };
+    }
     newMemberRole = event.currentTarget.value;
     renderManagementDashboard();
   });
@@ -2252,6 +2477,8 @@ function bindTeamTabEvents() {
         const res = await api('/api/candidate/chief', { method: 'POST', body: JSON.stringify(data) });
         newMemberRole = 'coordinator';
         teamCreateOpen = false;
+        teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+        closeFocusOverlay();
         await refreshState();
         showCredentialsModal({
           title: 'Jefe de campaña creado',
@@ -2267,6 +2494,8 @@ function bindTeamTabEvents() {
       } else {
         const res = await api('/api/team', { method: 'POST', body: JSON.stringify(data) });
         teamCreateOpen = false;
+        teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+        closeFocusOverlay();
         await refreshState();
         showCredentialsModal({
           title: 'Integrante creado',
@@ -2362,106 +2591,160 @@ function bindTeamTabEvents() {
   });
 }
 
+function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
+  if (mode === 'municipality') {
+    const isDept = campaign?.scope_type === 'department';
+    const catalogMunis = isDept ? getColombiaMunicipalities(campaign?.department) : [];
+    const existingNames = new Set(municipalities.map((m) => m.name.trim().toLocaleLowerCase('es-CO')));
+    const availableMunis = catalogMunis.filter((m) => !existingNames.has(m.toLocaleLowerCase('es-CO')));
+    const showCatalogSelect = availableMunis.length > 0 && !muniCustomMode;
+
+    return `
+      <form id="add-muni-form">
+        ${catalogMunis.length > 0
+          ? `<div class="field">
+              <label for="muni-select">Municipio</label>
+              <select id="muni-select" name="selectedName" ${showCatalogSelect ? 'required' : ''}>
+                <option value="">Selecciona un municipio…</option>
+                ${availableMunis.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}
+                <option value="__other__" ${muniCustomMode ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>
+              </select>
+            </div>`
+          : ''}
+        ${!showCatalogSelect
+          ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>`
+          : ''}
+        <p class="form-error" id="muni-error" role="alert" hidden></p>
+        <div class="inline-drawer-actions">
+          <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar municipio</button>
+        </div>
+      </form>
+    `;
+  }
+
+  return `
+    <form id="add-locality-form">
+      <div class="form-grid">
+        <div class="field span-2"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
+        <div class="field span-2">
+          <label for="loc-kind">Tipo de ubicación</label>
+          <select id="loc-kind" name="kind">
+            <option value="barrio" ${newLocalityKind === 'barrio' ? 'selected' : ''}>Barrio</option>
+            <option value="vereda" ${newLocalityKind === 'vereda' ? 'selected' : ''}>Vereda</option>
+          </select>
+        </div>
+        <div class="field span-2"><label for="loc-name">Nombre</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
+      </div>
+      <p class="form-error" id="loc-error" role="alert" hidden></p>
+      <div class="inline-drawer-actions">
+        <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
+        <button class="button button-primary" type="submit">Agregar ubicación</button>
+      </div>
+    </form>
+  `;
+}
+
 function renderTerritoriesTab({ campaign, municipalities, localities, coordinators }) {
   const isDept = campaign?.scope_type === 'department';
-  const catalogMunis = isDept ? getColombiaMunicipalities(campaign?.department) : [];
-  const existingNames = new Set(municipalities.map((m) => m.name.trim().toLocaleLowerCase('es-CO')));
-  const availableMunis = catalogMunis.filter((m) => !existingNames.has(m.toLocaleLowerCase('es-CO')));
-  const showCatalogSelect = availableMunis.length > 0 && !muniCustomMode;
 
-  return `<div class="dash-grid">
-    <div class="dash-stack">
-      ${isDept ? `<section class="glass-card anim-rise" style="--stagger:3" data-glass>
-        <div class="glass-card-head"><div><h2>Agregar municipio</h2><p>Dentro de ${escapeHtml(campaign.department)}.</p></div></div>
-        <form id="add-muni-form">
-          ${catalogMunis.length > 0
-            ? `<div class="field">
-                <label for="muni-select">Municipio</label>
-                <select id="muni-select" name="selectedName" ${showCatalogSelect ? 'required' : ''}>
-                  <option value="">Selecciona un municipio…</option>
-                  ${availableMunis.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}
-                  <option value="__other__" ${muniCustomMode ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>
-                </select>
-              </div>`
-            : ''}
-          ${!showCatalogSelect
-            ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>`
-            : ''}
-          <p class="form-error" id="muni-error" role="alert" hidden></p>
-          <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Guardar municipio</button></div>
-        </form>
-      </section>` : ''}
+  return `<div class="dash-stack">
+    <div class="dash-grid dash-grid-balanced">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Municipios habilitados</h2><p>Cobertura activa dentro de ${escapeHtml(campaign?.department || 'la campaña')}.</p></div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${municipalities.length}</span>
+            ${isDept ? `<button class="button button-primary button-sm" type="button" id="open-add-muni">${icon('plus')} Agregar municipio</button>` : ''}
+          </div>
+        </div>
+        ${municipalities.length === 0
+          ? `<div class="empty-state">Todavía no hay municipios registrados en esta campaña.</div>`
+          : `<div class="grouped-list">
+              ${municipalities.map((m) => {
+                const locs = localities.filter((l) => l.municipalityId === m.id);
+                const coordCount = coordinators.filter((c) => c.municipalityId === m.id).length;
+                return `<div class="grouped-row">
+                  <div class="grouped-row-main">
+                    <span class="member-avatar">${escapeHtml(initials(m.name))}</span>
+                    <div class="grouped-row-copy">
+                      <strong>${escapeHtml(m.name)}</strong>
+                      <span>${locs.length} ${locs.length === 1 ? 'barrio/vereda' : 'barrios/veredas'} · ${coordCount} ${coordCount === 1 ? 'coordinador' : 'coordinadores'}</span>
+                    </div>
+                  </div>
+                  <span class="pill pill-blue">${locs.length} ubicaciones</span>
+                </div>`;
+              }).join('')}
+            </div>`}
+      </section>
 
-      <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <div class="glass-card-head"><div><h2>Agregar barrio o vereda</h2><p>Ubicaciones disponibles para asignar a líderes.</p></div></div>
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Barrios y veredas</h2><p>Ubicaciones disponibles para asignar a líderes.</p></div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${localities.length}</span>
+            <button class="button button-primary button-sm" type="button" id="open-add-locality" ${municipalities.length === 0 ? 'disabled' : ''}>${icon('plus')} Agregar barrio o vereda</button>
+          </div>
+        </div>
         ${municipalities.length === 0
           ? `<div class="empty-state">Registra primero un municipio para agregar barrios o veredas.</div>`
-          : `<form id="add-locality-form">
-              <div class="form-grid">
-                <div class="field span-2"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
-                <div class="field span-2">
-                  <label for="loc-kind">Tipo de ubicación</label>
-                  <select id="loc-kind" name="kind">
-                    <option value="barrio" ${newLocalityKind === 'barrio' ? 'selected' : ''}>Barrio</option>
-                    <option value="vereda" ${newLocalityKind === 'vereda' ? 'selected' : ''}>Vereda</option>
+          : localities.length === 0
+            ? `<div class="empty-state">Aún no hay barrios o veredas registrados. Pulsa Agregar barrio o vereda para comenzar.</div>`
+            : `<div class="glass-list">${municipalities.map((m) => {
+                const locs = localities.filter((l) => l.municipalityId === m.id);
+                if (!locs.length) return '';
+                return `<details class="glass-accordion nested-accordion" open>
+                  ${accordionHead(m.name, `<span class="pill">${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>`)}
+                  <div class="accordion-body">
+                    <div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>
+                  </div>
+                </details>`;
+              }).join('')}</div>`}
+      </section>
+    </div>
+
+    <section class="glass-card anim-rise" style="--stagger:4" data-glass>
+      <div class="glass-card-head">
+        <div><h2>Municipios asignados a coordinadores</h2><p>Vincula cada coordinador con el municipio donde organiza líderes y metas.</p></div>
+        <span class="pill pill-blue">${coordinators.length} ${coordinators.length === 1 ? 'coordinador' : 'coordinadores'}</span>
+      </div>
+      ${coordinators.length === 0
+        ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
+        : `<div class="glass-list">${coordinators.map((c) => `
+            <div class="member-card" data-glass>
+              <div class="member-top">
+                <div class="member-main"><span class="member-avatar">${escapeHtml(initials(c.displayName))}</span><div class="member-meta"><strong>${escapeHtml(c.displayName)}</strong><span>@${escapeHtml(c.username)}</span></div></div>
+                <div class="field" style="min-width:220px">
+                  <select aria-label="Municipio para ${escapeHtml(c.displayName)}" data-assign-coord-muni="${c.id}">
+                    <option value="">Sin municipio</option>
+                    ${municipalities.map((m) => `<option value="${m.id}" ${m.id === c.municipalityId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
                   </select>
                 </div>
-                <div class="field span-2"><label for="loc-name">Nombre</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
               </div>
-              <p class="form-error" id="loc-error" role="alert" hidden></p>
-              <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Agregar ubicación</button></div>
-            </form>`}
-      </section>
-    </div>
-
-    <div class="dash-stack">
-      <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <details class="glass-accordion" open>
-          ${accordionHead('Municipios asignados a coordinadores', `<span class="pill pill-blue">${coordinators.length}</span>`)}
-          <div class="accordion-body">
-            ${coordinators.length === 0
-              ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
-              : `<div class="glass-list">${coordinators.map((c) => `
-                  <div class="member-card" data-glass>
-                    <div class="member-top">
-                      <div class="member-main"><span class="member-avatar">${escapeHtml(initials(c.displayName))}</span><div class="member-meta"><strong>${escapeHtml(c.displayName)}</strong><span>@${escapeHtml(c.username)}</span></div></div>
-                      <div class="field" style="min-width:200px">
-                        <select aria-label="Municipio para ${escapeHtml(c.displayName)}" data-assign-coord-muni="${c.id}">
-                          <option value="">Sin municipio</option>
-                          ${municipalities.map((m) => `<option value="${m.id}" ${m.id === c.municipalityId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-                        </select>
-                      </div>
-                    </div>
-                  </div>`).join('')}</div>`}
-          </div>
-        </details>
-      </section>
-
-      <section class="glass-card anim-rise" style="--stagger:5" data-glass>
-        <details class="glass-accordion" open>
-          ${accordionHead('Territorio registrado', `<span class="pill pill-blue">${municipalities.length} municipios</span>`)}
-          <div class="accordion-body">
-            ${municipalities.length === 0
-              ? `<div class="empty-state">Todavía no hay municipios registrados.</div>`
-              : `<div class="glass-list">${municipalities.map((m) => {
-                  const locs = localities.filter((l) => l.municipalityId === m.id);
-                  return `<details class="glass-accordion nested-accordion">
-                    ${accordionHead(m.name, `<span class="pill">${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>`)}
-                    <div class="accordion-body">
-                      ${locs.length
-                        ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>`
-                        : `<p class="field-hint">Sin barrios ni veredas registrados aún.</p>`}
-                    </div>
-                  </details>`;
-                }).join('')}</div>`}
-          </div>
-        </details>
-      </section>
-    </div>
+            </div>`).join('')}</div>`}
+    </section>
   </div>`;
 }
 
 function bindTerritoriesTabEvents() {
+  document.querySelector('#open-add-muni')?.addEventListener('click', () => {
+    muniCustomMode = false;
+    territoryCreateMode = 'municipality';
+    renderManagementDashboard();
+  });
+
+  document.querySelector('#open-add-locality')?.addEventListener('click', () => {
+    territoryCreateMode = 'locality';
+    renderManagementDashboard();
+  });
+
+  document.querySelector('[data-cancel-territory-create]')?.addEventListener('click', () => {
+    territoryCreateMode = null;
+    muniCustomMode = false;
+    closeFocusOverlay();
+    renderManagementDashboard();
+  });
+
   document.querySelector('#muni-select')?.addEventListener('change', (event) => {
     muniCustomMode = event.currentTarget.value === '__other__';
     if (muniCustomMode) renderManagementDashboard();
@@ -2481,6 +2764,8 @@ function bindTerritoriesTabEvents() {
     try {
       await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify({ name }) });
       muniCustomMode = false;
+      territoryCreateMode = null;
+      closeFocusOverlay();
       await refreshState();
       showToast('Municipio registrado');
     } catch (error) {
@@ -2498,6 +2783,8 @@ function bindTerritoriesTabEvents() {
     errEl.hidden = true;
     try {
       await api('/api/territories/localities', { method: 'POST', body: JSON.stringify(data) });
+      territoryCreateMode = null;
+      closeFocusOverlay();
       await refreshState();
       showToast('Ubicación agregada');
     } catch (error) {
@@ -2774,10 +3061,14 @@ async function performLogout() {
   activeDrawer = null;
   adminCampaignDrawer = null;
   adminUserAction = null;
+  teamCreateOpen = false;
+  territoryCreateMode = null;
+  teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
   activeNav = null;
   apiDraft = null;
   apiProbeResult = null;
   mobileSidebarOpen = false;
+  closeFocusOverlay();
   history.replaceState({}, '', location.pathname);
   render();
   showToast('Sesión cerrada');
