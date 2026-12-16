@@ -391,11 +391,36 @@ test('#6, #7, #8 Territories, coordinator municipality assignment, and leader lo
     assert.equal(l1State.data.assignedLocalities.length, 2);
     assert.equal(l1State.data.supervisor.username, 'coord.uno');
 
-    // #7 Candidate can change coordinator's municipality
+    // #7 Candidate can change coordinator's municipality AND assign multiple municipalities in department campaigns
     const candReassign = await candidate.req('PUT', `/api/coordinators/${coord2Id}/municipality`, {
-      municipalityId: m2.data.municipality.id,
+      municipalityIds: [m1.data.municipality.id, m2.data.municipality.id],
     });
     assert.equal(candReassign.status, 200);
+    assert.deepEqual(
+      [...candReassign.data.member.municipalityIds].sort((a, b) => a - b),
+      [m1.data.municipality.id, m2.data.municipality.id].sort((a, b) => a - b),
+    );
+    assert.equal(candReassign.data.member.assignedMunicipalities.length, 2);
+
+    const c2State = await coord2.req('GET', '/api/state');
+    assert.equal(c2State.data.assignedMunicipalities.length, 2);
+    assert.equal(c2State.data.localities.some((l) => l.id === loc1.data.locality.id), true);
+    assert.equal(c2State.data.localities.some((l) => l.id === locOtherMuni.data.locality.id), true);
+
+    // Leader under multi-municipality coordinator can receive localities from both municipalities
+    const l2Res = await candidate.req('POST', '/api/team', {
+      displayName: 'Líder Multi',
+      username: 'lider.multi',
+      role: 'leader',
+      coordinatorId: coord2Id,
+      temporaryPassword: 'LiderMultiPass123!',
+    });
+    assert.equal(l2Res.status, 201);
+    const multiLocAssign = await coord2.req('PUT', `/api/leaders/${l2Res.data.member.id}/localities`, {
+      localityIds: [loc1.data.locality.id, locOtherMuni.data.locality.id],
+    });
+    assert.equal(multiLocAssign.status, 200);
+    assert.equal(multiLocAssign.data.localities.length, 2);
   } finally {
     await env.cleanup();
   }
@@ -428,6 +453,22 @@ test('#6 Municipality-scoped campaign auto-registers its single municipality and
     // Adding a second municipality is rejected for municipality-scoped campaigns
     const extraMuni = await candidate.req('POST', '/api/territories/municipalities', { name: 'Marinilla' });
     assert.equal(extraMuni.status, 400);
+
+    // Coordinator created in municipality campaign is linked to that campaign's municipality and cannot be assigned multiple municipalities
+    const rionegroMuniId = stateRes.data.territories.municipalities[0].id;
+    const muniCoord = await candidate.req('POST', '/api/team', {
+      displayName: 'Coord Rionegro',
+      username: 'coord.rionegro',
+      role: 'coordinator',
+      temporaryPassword: 'CoordRionegro123!',
+    });
+    assert.equal(muniCoord.status, 201);
+    assert.equal(muniCoord.data.member.municipalityId, rionegroMuniId);
+
+    const multiAssignReject = await candidate.req('PUT', `/api/coordinators/${muniCoord.data.member.id}/municipality`, {
+      municipalityIds: [rionegroMuniId, rionegroMuniId + 99],
+    });
+    assert.equal(multiAssignReject.status, 400);
   } finally {
     await env.cleanup();
   }

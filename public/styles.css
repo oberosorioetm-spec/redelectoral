@@ -1151,6 +1151,59 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   color: var(--subtle);
 }
 
+/* ---- Organized Territory Views ---- */
+.territory-group-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.territory-group-box {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .74);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(11, 19, 43, .08);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.territory-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.territory-group-head strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.territory-muni-card {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .96), inset 0 0 0 1px rgba(11, 19, 43, .08);
+  display: grid;
+  gap: 14px;
+}
+.territory-muni-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.coord-muni-form {
+  display: grid;
+  gap: 12px;
+}
+.coord-muni-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 /* ---- Team & Territory Grouped Lists ---- */
 .glass-list { display: grid; gap: 12px; }
 .member-card {
@@ -1452,7 +1505,7 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .complete-actions .button { width: 100%; }
   .campaign-row-actions { width: 100%; margin-left: 0; }
   .team-list-cols { display: none; }
-  .metrics-strip-3, .role-guide-grid { grid-template-columns: 1fr; }
+  .metrics-strip-3, .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
   .form-overlay-card { padding: 22px 18px; border-radius: 24px; }
   .glass-card, .login-card { padding: 22px; border-radius: 24px; }
 }

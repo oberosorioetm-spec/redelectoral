@@ -16,6 +16,7 @@ let teamRoleFilter = 'all';
 let teamCreateOpen = false;
 let teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
 let territoryCreateMode = null; // null | 'municipality' | 'locality'
+let territoryLocalityMuniId = null;
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -419,6 +420,7 @@ function renderWithSidebar(mainHtml) {
     adminUserAction = null;
     teamCreateOpen = false;
     territoryCreateMode = null;
+    territoryLocalityMuniId = null;
     mobileSidebarOpen = false;
     closeFocusOverlay();
     render();
@@ -2139,7 +2141,9 @@ function renderManagementDashboard() {
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
       ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
-      : 'Registra municipios, barrios y veredas y asigna responsables por territorio.';
+      : campaign?.scope_type === 'municipality'
+        ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+        : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2148,12 +2152,14 @@ function renderManagementDashboard() {
         <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Equipo activo</span><strong data-count="${totalTeamCount}">${totalTeamCount}</strong><small>${chief ? 'Con jefe' : 'Sin jefe'} · ${coordinators.length} coord. · ${leaders.length} líd.</small></div>
         <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Territorios</span><strong data-count="${municipalities.length}">${municipalities.length}</strong><small>${localities.length} barrios y veredas</small></div>
       </div>`
-    : `<div class="metrics-strip">
-        <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Coordinadores</span><strong data-count="${coordinators.length}">${coordinators.length}</strong></div>
-        <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Líderes</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
-        <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
-        <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
-      </div>`;
+    : currentSection === 'team'
+      ? `<div class="metrics-strip">
+          <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Coordinadores</span><strong data-count="${coordinators.length}">${coordinators.length}</strong></div>
+          <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Líderes</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
+          <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
+          <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
+        </div>`
+      : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2210,7 +2216,7 @@ function renderManagementDashboard() {
           closeFocusOverlay();
           renderManagementDashboard();
         },
-        bodyHtml: renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municipalities }),
+        bodyHtml: renderTeamCreateOverlayForm({ campaign, isCandidate, chief, coordinators, municipalities }),
       });
     } else if (activeMember && ['edit', 'reset', 'localities'].includes(activeDrawer?.type)) {
       const overlayMeta = {
@@ -2239,16 +2245,17 @@ function renderManagementDashboard() {
         title: territoryCreateMode === 'municipality' ? 'Agregar municipio' : 'Agregar barrio o vereda',
         subtitle: territoryCreateMode === 'municipality'
           ? `Habilita un nuevo municipio dentro de ${campaign.department}.`
-          : 'Registra ubicaciones disponibles para asignar a líderes territoriales.',
+          : `Registra una ubicación dentro de ${campaign?.scope_type === 'municipality' ? campaign.municipality : 'un municipio de la campaña'}.`,
         badge: territoryCreateMode === 'municipality' ? 'Municipio' : 'Ubicación',
         maxWidth: 680,
         onClose: () => {
           territoryCreateMode = null;
+          territoryLocalityMuniId = null;
           muniCustomMode = false;
           closeFocusOverlay();
           renderManagementDashboard();
         },
-        bodyHtml: renderTerritoryOverlayForm({ campaign, municipalities, mode: territoryCreateMode }),
+        bodyHtml: renderTerritoryOverlayForm({ campaign, municipalities, mode: territoryCreateMode, preselectedMuniId: territoryLocalityMuniId }),
       });
     } else {
       closeFocusOverlay();
@@ -2261,11 +2268,12 @@ function renderManagementDashboard() {
   animateCounters();
 }
 
-function renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municipalities }) {
+function renderTeamCreateOverlayForm({ campaign, isCandidate, chief, coordinators, municipalities }) {
   const canCreateChief = isCandidate && !chief;
   const effectiveRole = (newMemberRole === 'chief' && !canCreateChief) ? 'coordinator' : newMemberRole;
-  const roleExtraField = effectiveRole === 'coordinator'
-    ? `<div class="field"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
+  const isDeptCampaign = campaign?.scope_type === 'department';
+  const roleExtraField = effectiveRole === 'coordinator' && isDeptCampaign
+    ? `<div class="field"><label for="m-muni">Municipio inicial (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después en Territorios</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
     : effectiveRole === 'leader'
       ? `<div class="field"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
@@ -2402,15 +2410,17 @@ function renderTeamMemberActionOverlayForm(m, type, { coordinators, localities, 
   }
   if (type === 'localities' && isCandidate) {
     const sup = coordinators.find((c) => c.id === m.coordinatorId);
-    const allowedLocs = sup?.municipalityId ? localities.filter((l) => l.municipalityId === sup.municipalityId) : [];
+    const supMuniIds = new Set(sup?.municipalityIds?.length ? sup.municipalityIds : (sup?.municipalityId ? [sup.municipalityId] : []));
+    const allowedLocs = supMuniIds.size ? localities.filter((l) => supMuniIds.has(l.municipalityId)) : [];
     const selectedIds = new Set((m.localities || []).map((l) => l.id));
+    const supMunisLabel = sup?.municipalityName || 'sus municipios';
     return `<form data-leader-loc-form="${m.id}">
-      ${!sup?.municipalityId
-        ? `<div class="notice">${icon('info')}<span>Asigna primero un coordinador con municipio para elegir barrios o veredas.</span></div>`
+      ${!supMuniIds.size
+        ? `<div class="notice">${icon('info')}<span>Asigna primero un municipio al coordinador supervisor para elegir barrios o veredas.</span></div>`
         : allowedLocs.length === 0
-          ? `<div class="notice">${icon('info')}<span>No hay barrios o veredas registrados en ${escapeHtml(sup.municipalityName)}.</span></div>`
-          : `<span class="group-label">Barrios y veredas en ${escapeHtml(sup.municipalityName)}</span>
-             <div class="chip-grid">${allowedLocs.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></label>`).join('')}</div>`}
+          ? `<div class="notice">${icon('info')}<span>No hay barrios o veredas registrados en ${escapeHtml(supMunisLabel)}.</span></div>`
+          : `<span class="group-label">Barrios y veredas en ${escapeHtml(supMunisLabel)}</span>
+             <div class="chip-grid">${allowedLocs.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(supMuniIds.size > 1 ? `${l.kind} · ${l.municipalityName}` : l.kind)}</small></label>`).join('')}</div>`}
       <div class="form-footer">
         <span class="field-hint">Los barrios o veredas seleccionados determinan la cobertura del líder.</span>
         <div class="form-footer-actions">
@@ -2434,7 +2444,10 @@ function renderMemberListRow(m, { isCandidate }) {
   if (m.role === 'chief') {
     territoryText = 'Administración operativa general de campaña';
   } else if (m.role === 'coordinator') {
-    territoryText = m.municipalityName ? `Municipio: ${m.municipalityName}` : 'Municipio pendiente';
+    const muniCount = m.assignedMunicipalities?.length || (m.municipalityId ? 1 : 0);
+    territoryText = m.municipalityName
+      ? `${muniCount > 1 ? 'Municipios' : 'Municipio'}: ${m.municipalityName}`
+      : 'Municipio pendiente';
   } else if (m.role === 'leader') {
     const sup = m.coordinatorName ? `Coord: ${m.coordinatorName}` : 'Sin coordinador';
     const locs = m.localities?.length ? ` · ${m.localities.map((l) => l.name).join(', ')}` : ' · Sin barrios/veredas';
@@ -2665,7 +2678,7 @@ function bindTeamTabEvents(orderedMembers = []) {
   });
 }
 
-function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
+function renderTerritoryOverlayForm({ campaign, municipalities, mode, preselectedMuniId = null }) {
   if (mode === 'municipality') {
     const isDept = campaign?.scope_type === 'department';
     const catalogMunis = isDept ? getColombiaMunicipalities(campaign?.department) : [];
@@ -2700,10 +2713,20 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
     `;
   }
 
+  const isSoleMunicipality = campaign?.scope_type === 'municipality' && municipalities.length === 1;
+  const soleMuni = isSoleMunicipality ? municipalities[0] : null;
+  const targetMuniId = Number(preselectedMuniId || soleMuni?.id || municipalities[0]?.id || 0);
+
   return `
     <form id="add-locality-form">
       <div class="form-grid">
-        <div class="field"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
+        ${isSoleMunicipality
+          ? `<div class="field">
+              <label>Municipio de la campaña</label>
+              <input type="hidden" name="municipalityId" value="${soleMuni.id}" />
+              <div class="team-cred-chip" style="min-height:46px;padding:0 14px;width:100%;border-radius:14px">${escapeHtml(soleMuni.name)} · ${escapeHtml(campaign.department)}</div>
+            </div>`
+          : `<div class="field"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}" ${Number(m.id) === targetMuniId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></div>`}
         <div class="field">
           <label for="loc-kind">Tipo de ubicación</label>
           <select id="loc-kind" name="kind">
@@ -2711,11 +2734,11 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
             <option value="vereda" ${newLocalityKind === 'vereda' ? 'selected' : ''}>Vereda</option>
           </select>
         </div>
-        <div class="field span-2"><label for="loc-name">Nombre</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
+        <div class="field span-2"><label for="loc-name">Nombre del barrio o vereda</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
       </div>
       <p class="form-error" id="loc-error" role="alert" hidden></p>
       <div class="form-footer">
-        <span class="field-hint">Podrás vincular esta ubicación a los líderes del municipio correspondiente.</span>
+        <span class="field-hint">Quedará asignado al municipio seleccionado para distribuirlo entre líderes.</span>
         <div class="form-footer-actions">
           <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
           <button class="button button-primary" type="submit">Agregar ubicación</button>
@@ -2728,80 +2751,137 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
 function renderTerritoriesTab({ campaign, municipalities, localities, coordinators }) {
   const isDept = campaign?.scope_type === 'department';
 
-  return `<div class="dash-stack">
-    <div class="dash-grid dash-grid-balanced">
-      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+  if (!isDept) {
+    const soleMuni = municipalities[0] || { id: null, name: campaign?.municipality || 'Municipio' };
+    const muniLocs = soleMuni.id
+      ? localities.filter((l) => l.municipalityId === soleMuni.id)
+      : localities;
+    const barrios = muniLocs.filter((l) => l.kind === 'barrio');
+    const veredas = muniLocs.filter((l) => l.kind === 'vereda');
+
+    return `<div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:1" data-glass>
         <div class="glass-card-head">
-          <div><h2>Municipios habilitados</h2><p>Cobertura activa dentro de ${escapeHtml(campaign?.department || 'la campaña')}.</p></div>
+          <div>
+            <h2>Barrios y veredas · ${escapeHtml(soleMuni.name)}</h2>
+            <p>Cobertura exclusiva de ${escapeHtml(soleMuni.name)}, ${escapeHtml(campaign?.department || '')}. Los coordinadores trabajan dentro de este municipio.</p>
+          </div>
           <div class="grouped-row-end">
-            <span class="pill pill-blue">${municipalities.length}</span>
-            ${isDept ? `<button class="button button-primary button-sm" type="button" id="open-add-muni">${icon('plus')} Agregar municipio</button>` : ''}
+            <span class="pill pill-blue">${muniLocs.length} ${muniLocs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>
+            <button class="button button-primary button-sm" type="button" id="open-add-locality" ${municipalities.length === 0 ? 'disabled' : ''}>${icon('plus')} Agregar barrio o vereda</button>
           </div>
         </div>
-        ${municipalities.length === 0
-          ? `<div class="empty-state">Todavía no hay municipios registrados en esta campaña.</div>`
-          : `<div class="grouped-list">
-              ${municipalities.map((m) => {
-                const locs = localities.filter((l) => l.municipalityId === m.id);
-                const coordCount = coordinators.filter((c) => c.municipalityId === m.id).length;
-                return `<div class="grouped-row">
+
+        ${muniLocs.length === 0
+          ? `<div class="team-list-shell">
+              <div class="team-list-empty">
+                <strong>Aún no hay barrios o veredas en ${escapeHtml(soleMuni.name)}</strong>
+                <p>Pulsa <strong>+ Agregar barrio o vereda</strong> para registrar las zonas disponibles y asignarlas a tus líderes.</p>
+              </div>
+            </div>`
+          : `<div class="territory-group-grid">
+              <div class="territory-group-box">
+                <div class="territory-group-head">
+                  <strong>Barrios</strong>
+                  <span class="pill pill-blue">${barrios.length}</span>
+                </div>
+                ${barrios.length
+                  ? `<div class="chip-grid">${barrios.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>Barrio</small></span>`).join('')}</div>`
+                  : `<p class="field-hint">Sin barrios registrados aún en ${escapeHtml(soleMuni.name)}.</p>`}
+              </div>
+              <div class="territory-group-box">
+                <div class="territory-group-head">
+                  <strong>Veredas</strong>
+                  <span class="pill pill-green">${veredas.length}</span>
+                </div>
+                ${veredas.length
+                  ? `<div class="chip-grid">${veredas.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>Vereda</small></span>`).join('')}</div>`
+                  : `<p class="field-hint">Sin veredas registradas aún en ${escapeHtml(soleMuni.name)}.</p>`}
+              </div>
+            </div>`}
+      </section>
+    </div>`;
+  }
+
+  return `<div class="dash-stack">
+    <section class="glass-card anim-rise" style="--stagger:1" data-glass>
+      <div class="glass-card-head">
+        <div>
+          <h2>Municipios y sus ubicaciones</h2>
+          <p>Cada barrio o vereda aparece agrupado bajo el municipio creado en ${escapeHtml(campaign?.department || 'la campaña')}.</p>
+        </div>
+        <div class="grouped-row-end">
+          <button class="button button-secondary button-sm" type="button" id="open-add-locality" ${municipalities.length === 0 ? 'disabled' : ''}>${icon('plus')} Agregar barrio o vereda</button>
+          <button class="button button-primary button-sm" type="button" id="open-add-muni">${icon('plus')} Agregar municipio</button>
+        </div>
+      </div>
+
+      ${municipalities.length === 0
+        ? `<div class="team-list-shell">
+            <div class="team-list-empty">
+              <strong>Aún no hay municipios habilitados en ${escapeHtml(campaign?.department || 'esta campaña')}</strong>
+              <p>Agrega al menos un municipio para registrar sus barrios o veredas y asignarlo a coordinadores.</p>
+            </div>
+          </div>`
+        : `<div class="campaign-list">
+            ${municipalities.map((m) => {
+              const locs = localities.filter((l) => l.municipalityId === m.id);
+              const assignedCoords = coordinators.filter((c) => (c.municipalityIds || []).includes(m.id) || c.municipalityId === m.id);
+              return `<article class="territory-muni-card">
+                <div class="territory-muni-head">
                   <div class="grouped-row-main">
                     <span class="member-avatar">${escapeHtml(initials(m.name))}</span>
                     <div class="grouped-row-copy">
                       <strong>${escapeHtml(m.name)}</strong>
-                      <span>${locs.length} ${locs.length === 1 ? 'barrio/vereda' : 'barrios/veredas'} · ${coordCount} ${coordCount === 1 ? 'coordinador' : 'coordinadores'}</span>
+                      <span>${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'} · ${assignedCoords.length} ${assignedCoords.length === 1 ? 'coordinador' : 'coordinadores'}</span>
                     </div>
                   </div>
-                  <span class="pill pill-blue">${locs.length} ubicaciones</span>
-                </div>`;
-              }).join('')}
-            </div>`}
-      </section>
-
-      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-        <div class="glass-card-head">
-          <div><h2>Barrios y veredas</h2><p>Ubicaciones disponibles para asignar a líderes.</p></div>
-          <div class="grouped-row-end">
-            <span class="pill pill-blue">${localities.length}</span>
-            <button class="button button-primary button-sm" type="button" id="open-add-locality" ${municipalities.length === 0 ? 'disabled' : ''}>${icon('plus')} Agregar barrio o vereda</button>
-          </div>
-        </div>
-        ${municipalities.length === 0
-          ? `<div class="empty-state">Registra primero un municipio para agregar barrios o veredas.</div>`
-          : localities.length === 0
-            ? `<div class="empty-state">Aún no hay barrios o veredas registrados. Pulsa Agregar barrio o vereda para comenzar.</div>`
-            : `<div class="glass-list">${municipalities.map((m) => {
-                const locs = localities.filter((l) => l.municipalityId === m.id);
-                if (!locs.length) return '';
-                return `<details class="glass-accordion nested-accordion" open>
-                  ${accordionHead(m.name, `<span class="pill">${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>`)}
-                  <div class="accordion-body">
-                    <div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>
+                  <div class="grouped-row-end">
+                    <span class="pill pill-blue">${locs.length} barrios/veredas</span>
+                    <button class="button button-secondary button-sm" type="button" data-add-loc-muni="${m.id}">${icon('plus')} Agregar barrio/vereda</button>
                   </div>
-                </details>`;
-              }).join('')}</div>`}
-      </section>
-    </div>
+                </div>
+                ${locs.length
+                  ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>`
+                  : `<p class="field-hint">Sin barrios ni veredas registrados aún en ${escapeHtml(m.name)}.</p>`}
+              </article>`;
+            }).join('')}
+          </div>`}
+    </section>
 
-    <section class="glass-card anim-rise" style="--stagger:4" data-glass>
+    <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <div class="glass-card-head">
-        <div><h2>Municipios asignados a coordinadores</h2><p>Vincula cada coordinador con el municipio donde organiza líderes y metas.</p></div>
+        <div>
+          <h2>Coordinadores y cobertura municipal</h2>
+          <p>En campañas de Gobernación, Asamblea, Senado o Cámara puedes asignar uno o varios municipios a cada coordinador.</p>
+        </div>
         <span class="pill pill-blue">${coordinators.length} ${coordinators.length === 1 ? 'coordinador' : 'coordinadores'}</span>
       </div>
       ${coordinators.length === 0
         ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
-        : `<div class="glass-list">${coordinators.map((c) => `
-            <div class="member-card" data-glass>
-              <div class="member-top">
-                <div class="member-main"><span class="member-avatar">${escapeHtml(initials(c.displayName))}</span><div class="member-meta"><strong>${escapeHtml(c.displayName)}</strong><span>@${escapeHtml(c.username)}</span></div></div>
-                <div class="field" style="min-width:220px">
-                  <select aria-label="Municipio para ${escapeHtml(c.displayName)}" data-assign-coord-muni="${c.id}">
-                    <option value="">Sin municipio</option>
-                    ${municipalities.map((m) => `<option value="${m.id}" ${m.id === c.municipalityId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
-            </div>`).join('')}</div>`}
+        : municipalities.length === 0
+          ? `<div class="empty-state">Registra primero municipios arriba para asignarlos a tus coordinadores.</div>`
+          : `<div class="campaign-list">${coordinators.map((c) => {
+              const selectedSet = new Set(c.municipalityIds?.length ? c.municipalityIds : (c.municipalityId ? [c.municipalityId] : []));
+              return `
+                <article class="campaign-item">
+                  <form class="coord-muni-form" data-coord-munis-form="${c.id}">
+                    <div class="campaign-row-head">
+                      <div class="grouped-row-main">
+                        <span class="member-avatar">${escapeHtml(initials(c.displayName))}</span>
+                        <div class="grouped-row-copy">
+                          <strong>${escapeHtml(c.displayName)}</strong>
+                          <span>@${escapeHtml(c.username)} · ${selectedSet.size ? `${selectedSet.size} municipio${selectedSet.size === 1 ? '' : 's'} asignado${selectedSet.size === 1 ? '' : 's'}` : 'Sin municipios asignados'}</span>
+                        </div>
+                      </div>
+                      <button class="button button-primary button-sm" type="submit">Guardar municipios</button>
+                    </div>
+                    <div class="chip-grid">
+                      ${municipalities.map((m) => `<label class="glass-chip glass-chip-check ${selectedSet.has(m.id) ? 'is-selected' : ''}"><input type="checkbox" name="municipalityIds" value="${m.id}" ${selectedSet.has(m.id) ? 'checked' : ''} />${escapeHtml(m.name)}</label>`).join('')}
+                    </div>
+                  </form>
+                </article>`;
+            }).join('')}</div>`}
     </section>
   </div>`;
 }
@@ -2809,17 +2889,26 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
 function bindTerritoriesTabEvents() {
   document.querySelector('#open-add-muni')?.addEventListener('click', () => {
     muniCustomMode = false;
+    territoryLocalityMuniId = null;
     territoryCreateMode = 'municipality';
     renderManagementDashboard();
   });
 
   document.querySelector('#open-add-locality')?.addEventListener('click', () => {
+    territoryLocalityMuniId = null;
     territoryCreateMode = 'locality';
     renderManagementDashboard();
   });
 
+  document.querySelectorAll('[data-add-loc-muni]').forEach((btn) => btn.addEventListener('click', () => {
+    territoryLocalityMuniId = Number(btn.dataset.addLocMuni);
+    territoryCreateMode = 'locality';
+    renderManagementDashboard();
+  }));
+
   document.querySelector('[data-cancel-territory-create]')?.addEventListener('click', () => {
     territoryCreateMode = null;
+    territoryLocalityMuniId = null;
     muniCustomMode = false;
     closeFocusOverlay();
     renderManagementDashboard();
@@ -2845,6 +2934,7 @@ function bindTerritoriesTabEvents() {
       await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify({ name }) });
       muniCustomMode = false;
       territoryCreateMode = null;
+      territoryLocalityMuniId = null;
       closeFocusOverlay();
       await refreshState();
       showToast('Municipio registrado');
@@ -2864,6 +2954,7 @@ function bindTerritoriesTabEvents() {
     try {
       await api('/api/territories/localities', { method: 'POST', body: JSON.stringify(data) });
       territoryCreateMode = null;
+      territoryLocalityMuniId = null;
       closeFocusOverlay();
       await refreshState();
       showToast('Ubicación agregada');
@@ -2873,36 +2964,51 @@ function bindTerritoriesTabEvents() {
     }
   });
 
-  document.querySelectorAll('[data-assign-coord-muni]').forEach((select) => select.addEventListener('change', async () => {
-    const coordId = Number(select.dataset.assignCoordMuni);
-    const municipalityId = select.value ? Number(select.value) : null;
-    try {
-      await api(`/api/coordinators/${coordId}/municipality`, { method: 'PUT', body: JSON.stringify({ municipalityId }) });
-      await refreshState();
-      showToast('Asignación de municipio guardada');
-    } catch (error) {
-      showToast(error.message);
-      await refreshState();
-    }
-  }));
+  document.querySelectorAll('[data-coord-munis-form]').forEach((form) => {
+    form.querySelectorAll('input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', () => {
+      cb.closest('.glass-chip-check')?.classList.toggle('is-selected', cb.checked);
+    }));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const coordId = Number(form.dataset.coordMunisForm);
+      const municipalityIds = [...form.querySelectorAll('input[name="municipalityIds"]:checked')].map((el) => Number(el.value));
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      try {
+        await api(`/api/coordinators/${coordId}/municipality`, { method: 'PUT', body: JSON.stringify({ municipalityIds }) });
+        await refreshState();
+        showToast('Municipios del coordinador guardados');
+      } catch (error) {
+        submitBtn.disabled = false;
+        showToast(error.message);
+      }
+    });
+  });
 }
 
 /* ================= Sprint 2: Coordinator Dashboard (#7 & #8) ================= */
 function renderCoordinatorDashboard() {
-  const muni = state.assignedMunicipality;
+  const assignedMunis = state.assignedMunicipalities?.length
+    ? state.assignedMunicipalities
+    : (state.assignedMunicipality ? [state.assignedMunicipality] : []);
+  const munisLabel = assignedMunis.map((m) => m.name).join(', ');
   const localities = state.localities || [];
   const leaders = state.leaders || [];
 
   renderWithSidebar(`
     ${pageIntro(
-      muni ? `Municipio de ${muni.name}` : 'Tu zona de coordinación',
-      muni
-        ? 'Asigna barrios y veredas de tu municipio a los líderes bajo tu supervisión.'
+      assignedMunis.length > 1
+        ? `Municipios: ${munisLabel}`
+        : assignedMunis.length === 1
+          ? `Municipio de ${assignedMunis[0].name}`
+          : 'Tu zona de coordinación',
+      assignedMunis.length
+        ? 'Asigna barrios y veredas de tus municipios a los líderes bajo tu supervisión.'
         : 'Tu cuenta está lista. El jefe de campaña o el candidato te asignarán un municipio pronto.',
       `Coordinador · ${state.campaign?.name || 'Campaña'}`,
     )}
     <div class="metrics-strip">
-      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Municipio asignado</span><strong style="font-size:20px">${escapeHtml(muni?.name || 'Pendiente')}</strong></div>
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>${assignedMunis.length > 1 ? 'Municipios asignados' : 'Municipio asignado'}</span><strong style="font-size:20px">${escapeHtml(munisLabel || 'Pendiente')}</strong></div>
       <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
       <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Líderes a cargo</span><strong data-count="${leaders.length}">${leaders.length}</strong></div>
       <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Con territorio</span><strong data-count="${leaders.filter((l) => l.localities.length > 0).length}">${leaders.filter((l) => l.localities.length > 0).length}</strong></div>
@@ -2919,11 +3025,11 @@ function renderCoordinatorDashboard() {
                   <details class="glass-accordion nested-accordion">
                     ${accordionHead(`${leader.displayName} (@${leader.username})`, `<span class="pill ${leader.localities.length ? 'pill-green' : ''}">${leader.localities.length} ${leader.localities.length === 1 ? 'territorio' : 'territorios'}</span>`)}
                     <div class="accordion-body">
-                      ${!muni
+                      ${!assignedMunis.length
                         ? `<p class="field-hint">Necesitas un municipio asignado para distribuir barrios y veredas.</p>`
                         : localities.length === 0
-                          ? `<p class="field-hint">Aún no hay barrios ni veredas registrados en ${escapeHtml(muni.name)}.</p>`
-                          : `<div class="chip-grid">${localities.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></label>`).join('')}</div>
+                          ? `<p class="field-hint">Aún no hay barrios ni veredas registrados en ${escapeHtml(munisLabel)}.</p>`
+                          : `<div class="chip-grid">${localities.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(assignedMunis.length > 1 ? `${l.kind} · ${l.municipalityName}` : l.kind)}</small></label>`).join('')}</div>
                              <div class="inline-drawer-actions"><button class="button button-primary button-sm" type="submit">Guardar asignación</button></div>`}
                     </div>
                   </details>
@@ -3157,6 +3263,7 @@ async function performLogout() {
   teamRoleFilter = 'all';
   teamCreateOpen = false;
   territoryCreateMode = null;
+  territoryLocalityMuniId = null;
   teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
   activeNav = null;
   apiDraft = null;
