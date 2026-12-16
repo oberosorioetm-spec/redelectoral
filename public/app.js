@@ -39,6 +39,46 @@ const isDisclosureOpen = (key, defaultOpen = false) => (
   disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
 );
 
+function resetSessionUiState() {
+  activeDrawer = null;
+  adminCampaignDrawer = null;
+  adminUserAction = null;
+  teamRoleFilter = 'all';
+  teamCreateOpen = false;
+  teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+  territoryCreateMode = null;
+  territoryLocalityMuniId = null;
+  supporterOverlay = null;
+  supporterFilter = 'all';
+  supporterSearch = '';
+  goalRoleFilter = 'all';
+  goalSearch = '';
+  goalEditOverlay = null;
+  auditEntityFilter = 'all';
+  auditSearch = '';
+  disclosureState.clear();
+  activeNav = null;
+  apiDraft = null;
+  apiProbeResult = null;
+  mobileSidebarOpen = false;
+  closeFocusOverlay();
+}
+
+function bindSearchInput(selector, onValue) {
+  document.querySelector(selector)?.addEventListener('input', (event) => {
+    const pos = event.currentTarget.selectionStart;
+    onValue(event.currentTarget.value);
+    render();
+    const restored = document.querySelector(selector);
+    if (restored) {
+      restored.focus();
+      try {
+        if (typeof pos === 'number') restored.setSelectionRange(pos, pos);
+      } catch { /* ignore */ }
+    }
+  });
+}
+
 function syncDisclosureBulkButtons() {
   document.querySelectorAll('[data-toggle-all-disclosures]').forEach((btn) => {
     const prefix = btn.dataset.toggleAllDisclosures || '';
@@ -766,23 +806,7 @@ async function login(event) {
   button.textContent = 'Ingresando…';
   try {
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
-    activeDrawer = null;
-    adminCampaignDrawer = null;
-    adminUserAction = null;
-    teamCreateOpen = false;
-    supporterOverlay = null;
-    supporterFilter = 'all';
-    supporterSearch = '';
-    goalRoleFilter = 'all';
-    goalSearch = '';
-    goalEditOverlay = null;
-    auditEntityFilter = 'all';
-    auditSearch = '';
-    disclosureState.clear();
-    activeNav = null;
-    apiDraft = null;
-    apiProbeResult = null;
-    mobileSidebarOpen = false;
+    resetSessionUiState();
     state = await api('/api/state');
     render();
     showToast(`Hola, ${result.user.displayName}`);
@@ -3676,17 +3700,7 @@ function syncSupporterDraftFromDom() {
 }
 
 function bindSupportersEvents() {
-  const searchInput = document.querySelector('#supporter-search-input');
-  searchInput?.addEventListener('input', (event) => {
-    const pos = event.currentTarget.selectionStart;
-    supporterSearch = event.currentTarget.value;
-    render();
-    const nextInput = document.querySelector('#supporter-search-input');
-    if (nextInput) {
-      nextInput.focus();
-      try { nextInput.setSelectionRange(pos, pos); } catch { /* ignore */ }
-    }
-  });
+  bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; });
 
   document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
     supporterFilter = btn.dataset.supporterFilter;
@@ -4240,9 +4254,14 @@ function syncGoalEditOverlay() {
       </form>
     `,
   });
+  bindGoalOverlayEvents();
 }
 
 function bindGoalOverlayEvents() {
+  const form = document.querySelector('#goal-edit-form');
+  if (!form || form.dataset.bound === '1') return;
+  form.dataset.bound = '1';
+
   document.querySelector('[data-cancel-goal-overlay]')?.addEventListener('click', () => {
     goalEditOverlay = null;
     closeFocusOverlay();
@@ -4274,10 +4293,9 @@ function bindGoalOverlayEvents() {
     updateGoalPreview();
   }));
 
-  document.querySelector('#goal-edit-form')?.addEventListener('submit', async (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!goalEditOverlay) return;
-    const form = event.currentTarget;
     const errEl = document.querySelector('#goal-form-error');
     errEl.hidden = true;
     const rawVal = String(new FormData(form).get('goalTarget') ?? '').trim();
@@ -4298,7 +4316,7 @@ function bindGoalOverlayEvents() {
         method: 'PATCH',
         body: JSON.stringify({ goalTarget: val }),
       });
-      disclosureOpenState.set(editedKey, true);
+      disclosureState.set(editedKey, true);
       goalEditOverlay = null;
       closeFocusOverlay();
       await refreshState();
@@ -4318,16 +4336,7 @@ function bindGoalsEvents() {
     render();
   }));
 
-  document.querySelector('#goal-search-input')?.addEventListener('input', (event) => {
-    goalSearch = event.currentTarget.value;
-    const caret = event.currentTarget.selectionStart;
-    render();
-    const restored = document.querySelector('#goal-search-input');
-    if (restored) {
-      restored.focus();
-      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
-    }
-  });
+  bindSearchInput('#goal-search-input', (value) => { goalSearch = value; });
 
   document.querySelectorAll('[data-edit-goal]').forEach((btn) => btn.addEventListener('click', () => {
     const memberId = Number(btn.dataset.editGoal);
@@ -4350,10 +4359,7 @@ function bindGoalsEvents() {
       draftTarget: existingTarget > 0 ? String(existingTarget) : '',
     };
     syncGoalEditOverlay();
-    bindGoalOverlayEvents();
   }));
-
-  if (goalEditOverlay) bindGoalOverlayEvents();
 }
 
 /* ================= Sprint 4: Auditoría y Reportes (#26, #36, #37) ================= */
@@ -4637,16 +4643,7 @@ function bindAuditReportsEvents() {
     auditEntityFilter = btn.dataset.auditFilter;
     render();
   }));
-  document.querySelector('#audit-search-input')?.addEventListener('input', (event) => {
-    auditSearch = event.currentTarget.value;
-    const caret = event.currentTarget.selectionStart;
-    render();
-    const restored = document.querySelector('#audit-search-input');
-    if (restored) {
-      restored.focus();
-      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
-    }
-  });
+  bindSearchInput('#audit-search-input', (value) => { auditSearch = value; });
 }
 
 function renderCoordinatorReportsDashboard() {
@@ -4858,28 +4855,7 @@ function confirmLogout() {
 async function performLogout() {
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch { /* noop */ }
   state = { user: null, csrf: null };
-  activeDrawer = null;
-  adminCampaignDrawer = null;
-  adminUserAction = null;
-  teamRoleFilter = 'all';
-  teamCreateOpen = false;
-  territoryCreateMode = null;
-  territoryLocalityMuniId = null;
-  supporterFilter = 'all';
-  supporterSearch = '';
-  supporterOverlay = null;
-  teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
-  goalRoleFilter = 'all';
-  goalSearch = '';
-  goalEditOverlay = null;
-  auditEntityFilter = 'all';
-  auditSearch = '';
-  disclosureState.clear();
-  activeNav = null;
-  apiDraft = null;
-  apiProbeResult = null;
-  mobileSidebarOpen = false;
-  closeFocusOverlay();
+  resetSessionUiState();
   history.replaceState({}, '', location.pathname);
   render();
   showToast('Sesión cerrada');
