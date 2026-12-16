@@ -50,25 +50,14 @@ async function startEnv() {
   };
 }
 
-test('Global admin lists, creates, edits, suspends/reactivates, and deletes campaigns cleanly', async () => {
+test('Global admin lists, creates with auto-candidate, edits, manages per-campaign users, suspends, and deletes campaigns', async () => {
   const env = await startEnv();
   try {
     const admin = new Client(env.baseUrl);
     assert.equal((await admin.req('POST', '/api/login', { username: 'admin', password: 'AdminPassword123!' })).status, 200);
     assert.equal((await admin.req('GET', '/api/state')).data.campaigns.length, 0);
 
-    // Create candidate account to test suspension effects
-    assert.equal((await admin.req('POST', '/api/admin/candidate', {
-      displayName: 'María Gómez',
-      username: 'maria.gomez',
-      temporaryPassword: 'TempPassword123!',
-    })).status, 201);
-
-    const candidate = new Client(env.baseUrl);
-    assert.equal((await candidate.req('POST', '/api/login', { username: 'maria.gomez', password: 'TempPassword123!' })).status, 200);
-    assert.equal((await candidate.req('POST', '/api/change-password', { password: 'CandidatePass123!', confirmPassword: 'CandidatePass123!' })).status, 200);
-
-    // Admin creates two campaigns directly
+    // Admin creates two campaigns directly -> auto-creates unique candidate credentials per campaign
     const created1 = await admin.req('POST', '/api/admin/campaigns', {
       name: 'Frente Antioquia 2027',
       candidateName: 'María Gómez',
@@ -82,6 +71,17 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     assert.equal(created1.data.campaign.candidate_name, 'María Gómez');
     assert.equal(created1.data.campaign.candidate_document, '1020304050');
     assert.equal(created1.data.campaign.candidate_phone, '3001234567');
+    assert.ok(created1.data.candidateAccount.username);
+    assert.ok(created1.data.candidateAccount.temporaryPassword.length >= 12);
+    assert.equal(created1.data.candidateAccount.campaignId, created1.data.campaign.id);
+
+    // Candidate logs in with auto-generated credentials and changes password
+    const candidate = new Client(env.baseUrl);
+    assert.equal((await candidate.req('POST', '/api/login', {
+      username: created1.data.candidateAccount.username,
+      password: created1.data.candidateAccount.temporaryPassword,
+    })).status, 200);
+    assert.equal((await candidate.req('POST', '/api/change-password', { password: 'CandidatePass123!', confirmPassword: 'CandidatePass123!' })).status, 200);
 
     const created2 = await admin.req('POST', '/api/admin/campaigns', {
       name: 'Unidos Medellín',
@@ -94,6 +94,35 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     });
     assert.equal(created2.status, 201);
     assert.equal(created2.data.campaigns.length, 2);
+    assert.equal(created2.data.candidateAccount.campaignId, created2.data.campaign.id);
+
+    // Admin creates a chief and a coordinator linked to campaign 1
+    const id1 = created1.data.campaign.id;
+    const chiefAdded = await admin.req('POST', `/api/admin/campaigns/${id1}/users`, {
+      displayName: 'Jorge Jefe',
+      role: 'chief',
+    });
+    assert.equal(chiefAdded.status, 201);
+    assert.equal(chiefAdded.data.member.campaignId, id1);
+    assert.ok(chiefAdded.data.temporaryPassword.length >= 12);
+
+    const coordAdded = await admin.req('POST', `/api/admin/campaigns/${id1}/users`, {
+      displayName: 'Ana Coord',
+      role: 'coordinator',
+    });
+    assert.equal(coordAdded.status, 201);
+    assert.equal(coordAdded.data.member.campaignId, id1);
+
+    // Overview links users to campaign 1 cleanly
+    const adminState = await admin.req('GET', '/api/state');
+    const camp1Users = adminState.data.systemOverview.accounts.filter((a) => a.campaignId === id1);
+    assert.equal(camp1Users.length, 3); // candidate + chief + coordinator
+
+    // Admin can block/reset password for campaign users
+    assert.equal((await admin.req('POST', `/api/admin/users/${coordAdded.data.member.id}/block`, { blocked: true })).status, 200);
+    const resetRes = await admin.req('POST', `/api/admin/users/${coordAdded.data.member.id}/reset-password`, {});
+    assert.equal(resetRes.status, 200);
+    assert.ok(resetRes.data.temporaryPassword.length >= 12);
 
     // Non-admin cannot touch admin campaign routes
     const candidateCreate = await candidate.req('POST', '/api/admin/campaigns', {
@@ -107,7 +136,6 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     assert.equal(candidateCreate.status, 403);
 
     // Edit first campaign
-    const id1 = created1.data.campaign.id;
     const edited = await admin.req('PATCH', `/api/admin/campaigns/${id1}`, {
       name: 'Frente Envigado 2027',
       candidateName: 'María Gómez Torres',
@@ -130,7 +158,7 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
 
     const candidateBlockedLogin = new Client(env.baseUrl);
     const blockedAttempt = await candidateBlockedLogin.req('POST', '/api/login', {
-      username: 'maria.gomez',
+      username: created1.data.candidateAccount.username,
       password: 'CandidatePass123!',
     });
     assert.equal(blockedAttempt.status, 403);
@@ -141,16 +169,18 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     assert.equal(reactivated.data.campaign.status, 'active');
 
     assert.equal((await candidateBlockedLogin.req('POST', '/api/login', {
-      username: 'maria.gomez',
+      username: created1.data.candidateAccount.username,
       password: 'CandidatePass123!',
     })).status, 200);
 
-    // Delete second campaign
+    // Delete second campaign also deletes its candidate
     const id2 = created2.data.campaign.id;
     const deleted = await admin.req('DELETE', `/api/admin/campaigns/${id2}`);
     assert.equal(deleted.status, 200);
     assert.equal(deleted.data.campaigns.length, 1);
     assert.equal(deleted.data.campaigns[0].id, id1);
+    const afterDeleteState = await admin.req('GET', '/api/state');
+    assert.equal(afterDeleteState.data.systemOverview.accounts.filter((a) => a.campaignId === id2).length, 0);
   } finally {
     await env.cleanup();
   }

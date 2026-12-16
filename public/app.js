@@ -6,6 +6,8 @@ let campaignDraft = { name: '', scopeType: 'department', department: '', municip
 let activeNav = null;
 let mobileSidebarOpen = false;
 let adminUserFilter = 'all';
+let adminUserCampaignFilter = 'all';
+let adminUserAction = null; // null | { type: 'create', campaignId: number } | { type: 'reset', userId: number }
 let apiDraft = null;
 let apiProbeResult = null;
 let newMemberRole = 'coordinator';
@@ -320,6 +322,7 @@ function renderWithSidebar(mainHtml) {
     activeNav = btn.dataset.nav;
     activeDrawer = null;
     adminCampaignDrawer = null;
+    adminUserAction = null;
     mobileSidebarOpen = false;
     render();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
@@ -537,6 +540,7 @@ async function login(event) {
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
     activeDrawer = null;
     adminCampaignDrawer = null;
+    adminUserAction = null;
     activeNav = null;
     apiDraft = null;
     apiProbeResult = null;
@@ -669,28 +673,28 @@ function renderAdminDashboard() {
 
   const steps = [
     {
-      title: '1. Cuenta del candidato',
-      detail: candidate ? `${candidate.display_name} (@${candidate.username})` : 'Crea el acceso único para iniciar la campaña.',
-      status: candidateLabel,
-      tone: !candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green',
-      actionLabel: candidate ? 'Gestionar' : 'Crear',
-      jump: 'users',
-    },
-    {
-      title: '2. Alcance de campaña',
-      detail: campaign ? `${campaign.name} · ${scopeText}` : 'El candidato define departamento o municipio al entrar.',
-      status: !campaign ? 'Pendiente' : campaignSuspended ? 'Suspendida' : 'Configurada',
+      title: '1. Campaña y candidato',
+      detail: campaign ? `${campaign.name} · ${scopeText}` : 'Al crear una campaña se genera automáticamente su candidato.',
+      status: !campaign ? 'Pendiente' : campaignSuspended ? 'Suspendida' : 'Activa',
       tone: !campaign || campaignSuspended ? 'pill-amber' : 'pill-green',
-      actionLabel: 'Ver campañas',
+      actionLabel: campaign ? 'Ver campañas' : 'Crear campaña',
       jump: 'campaign',
     },
     {
+      title: '2. Usuarios y contraseñas',
+      detail: `${counts.totalUsers} cuenta${counts.totalUsers === 1 ? '' : 's'} registrada${counts.totalUsers === 1 ? '' : 's'} en el sistema.`,
+      status: `${counts.activeUsers} activas`,
+      tone: counts.blockedUsers > 0 ? 'pill-amber' : 'pill-green',
+      actionLabel: 'Gestionar',
+      jump: 'users',
+    },
+    {
       title: '3. Jefe de campaña',
-      detail: chief ? `${chief.displayName} (@${chief.username})` : 'El candidato crea esta cuenta tras definir el territorio.',
+      detail: chief ? `${chief.displayName} (@${chief.username})` : 'Se crea bajo la campaña desde Usuarios y contraseñas o por el candidato.',
       status: chief ? (chief.blocked ? 'Bloqueada' : 'Activa') : 'Pendiente',
       tone: !chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green',
-      actionLabel: null,
-      jump: null,
+      actionLabel: chief ? null : 'Agregar',
+      jump: chief ? null : 'users',
     },
     {
       title: '4. Conexión API electoral',
@@ -789,6 +793,7 @@ function renderAdminDashboard() {
     activeNav = btn.dataset.adminJump;
     activeDrawer = null;
     adminCampaignDrawer = null;
+    adminUserAction = null;
     render();
   }));
   animateCounters();
@@ -1104,9 +1109,20 @@ function renderAdminCampaign() {
     const res = await api('/api/admin/campaigns', { method: 'POST', body: JSON.stringify(payload) });
     adminCampaignDrawer = null;
     await refreshState();
-    showToast(res.campaign?.schemaPendingMigration
-      ? 'Campaña creada (ejecuta 004_campaign_management.sql en Supabase para guardar documento y teléfono)'
-      : 'Campaña creada');
+    if (res.candidateAccount) {
+      showCredentialsModal({
+        title: 'Campaña y candidato creados',
+        subtitle: `La cuenta del candidato quedó vinculada automáticamente a "${res.campaign?.name || payload.name}".`,
+        displayName: res.candidateAccount.displayName,
+        username: res.candidateAccount.username,
+        password: res.candidateAccount.temporaryPassword,
+        role: 'candidate',
+      });
+    } else if (res.candidateNotice) {
+      showToast(res.candidateNotice);
+    } else {
+      showToast('Campaña creada');
+    }
   });
 
   bindDrawerForm('edit-campaign-form', async (payload) => {
@@ -1120,137 +1136,316 @@ function renderAdminCampaign() {
   });
 }
 
-function renderAdminUsers(error = '') {
-  const candidate = state.candidate;
+function renderAdminAccountRow(acc) {
+  const isResetting = adminUserAction?.type === 'reset' && adminUserAction.userId === Number(acc.id);
+  const canManage = acc.role !== 'global_admin';
+
+  return `
+    <div class="grouped-row" style="flex-direction:column;align-items:stretch;gap:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div class="grouped-row-main">
+          <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
+          <div class="grouped-row-copy">
+            <strong>${escapeHtml(acc.displayName)}</strong>
+            <span>@${escapeHtml(acc.username)} · ${escapeHtml(roleLabel(acc.role))}</span>
+          </div>
+        </div>
+        <div class="grouped-row-end" style="flex-wrap:wrap">
+          <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
+          <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
+          ${canManage ? `
+            <button class="button ${acc.blocked ? 'button-secondary' : 'button-danger'} button-sm" type="button" data-admin-block-user="${acc.id}" data-blocked="${acc.blocked ? '1' : '0'}">${acc.blocked ? 'Desbloquear' : 'Bloquear'}</button>
+            <button class="button button-secondary button-sm" type="button" data-admin-reset-user="${acc.id}">${isResetting ? 'Cerrar' : 'Restablecer clave'}</button>
+          ` : ''}
+        </div>
+      </div>
+      ${isResetting ? `
+        <form class="inline-drawer" data-admin-reset-form="${acc.id}" style="margin-top:0">
+          <div class="field">
+            <label for="reset-pass-${acc.id}">Nueva contraseña temporal (opcional: déjala vacía para generar una automática)</label>
+            <div class="password-wrap">
+              <input id="reset-pass-${acc.id}" name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Generar automáticamente o escribe 12+ caracteres" />
+              <button class="show-password" type="button" data-toggle-password="reset-pass-${acc.id}">Ver</button>
+            </div>
+          </div>
+          <p class="form-error" id="reset-err-${acc.id}" role="alert" hidden></p>
+          <div class="inline-drawer-actions">
+            <button class="button button-quiet button-sm" type="button" data-cancel-admin-user-action>Cancelar</button>
+            <button class="button button-primary button-sm" type="submit">Guardar nueva clave</button>
+          </div>
+        </form>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderAdminUsers() {
+  const campaigns = Array.isArray(state.campaigns) && state.campaigns.length
+    ? state.campaigns
+    : (state.campaign ? [state.campaign] : []);
   const overview = getAdminOverview();
-  const filteredAccounts = overview.accounts.filter((acc) => {
-    if (adminUserFilter === 'leadership') return ['global_admin', 'candidate', 'chief'].includes(acc.role);
-    if (adminUserFilter === 'field') return ['coordinator', 'leader', 'witness'].includes(acc.role);
-    if (['global_admin', 'candidate', 'chief', 'coordinator', 'leader', 'witness'].includes(adminUserFilter)) {
-      return acc.role === adminUserFilter;
-    }
-    return true;
-  });
 
-  const candidateCard = !candidate
+  const matchesRole = (acc) => {
+    if (adminUserFilter === 'all') return true;
+    return acc.role === adminUserFilter;
+  };
+
+  const visibleCampaigns = adminUserCampaignFilter === 'all'
+    ? campaigns
+    : campaigns.filter((c) => Number(c.id || 1) === Number(adminUserCampaignFilter));
+
+  const assignedAccounts = (campaignId) => overview.accounts
+    .filter((acc) => Number(acc.campaignId || 0) === Number(campaignId) && acc.role !== 'global_admin')
+    .filter(matchesRole);
+
+  const unassignedAccounts = overview.accounts
+    .filter((acc) => !acc.campaignId || acc.role === 'global_admin')
+    .filter(matchesRole);
+
+  const filtersCard = `
+    <section class="glass-card anim-rise" style="--stagger:0" data-glass>
+      <div class="glass-card-head">
+        <div><h2>Filtrar cuentas por campaña y rol</h2><p>Cada campaña agrupa su candidato, jefe de campaña, coordinadores, líderes y testigos.</p></div>
+        <span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="admin-user-campaign-filter">Campaña</label>
+          <select id="admin-user-campaign-filter">
+            <option value="all" ${adminUserCampaignFilter === 'all' ? 'selected' : ''}>Todas las campañas (${campaigns.length})</option>
+            ${campaigns.map((c) => `<option value="${Number(c.id || 1)}" ${Number(adminUserCampaignFilter) === Number(c.id || 1) ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="admin-user-filter">Rol dentro de campaña</label>
+          <select id="admin-user-filter">
+            <option value="all" ${adminUserFilter === 'all' ? 'selected' : ''}>Todos los roles (${overview.accounts.length})</option>
+            <option value="candidate" ${adminUserFilter === 'candidate' ? 'selected' : ''}>Candidatos</option>
+            <option value="chief" ${adminUserFilter === 'chief' ? 'selected' : ''}>Jefes de campaña</option>
+            <option value="coordinator" ${adminUserFilter === 'coordinator' ? 'selected' : ''}>Coordinadores</option>
+            <option value="leader" ${adminUserFilter === 'leader' ? 'selected' : ''}>Líderes</option>
+            <option value="witness" ${adminUserFilter === 'witness' ? 'selected' : ''}>Testigos</option>
+            <option value="global_admin" ${adminUserFilter === 'global_admin' ? 'selected' : ''}>Admin global</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  `;
+
+  const campaignGroupsHtml = visibleCampaigns.length === 0
     ? `<section class="glass-card anim-rise" style="--stagger:1" data-glass>
-        <div class="glass-card-head"><div><h2>Crear cuenta del candidato</h2><p>Cuenta única responsable de configurar la campaña y el jefe.</p></div></div>
-        <div class="notice">${icon('info')}<span>Entrega la contraseña temporal por un canal seguro; deberá cambiarla al primer acceso.</span></div>
-        <form id="candidate-form"><div class="form-grid">
-          <div class="field span-2"><label for="candidate-name">Nombre del candidato</label><input id="candidate-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" autocomplete="name" /></div>
-          <div class="field span-2"><label for="candidate-user">Usuario único</label><input id="candidate-user" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Ej. candidato.regional" /><p class="field-hint">3–40 caracteres: letras, números, punto, guion o guion bajo.</p></div>
-          <div class="field span-2"><label for="candidate-temp">Contraseña temporal</label><div class="password-wrap"><input id="candidate-temp" name="temporaryPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="candidate-temp">Ver</button></div><p class="field-hint">No se mostrará de nuevo después de crear la cuenta.</p></div>
-        </div><p class="form-error" id="candidate-error" role="alert" hidden></p><div class="form-footer"><span class="field-hint">Solo puede existir un candidato.</span><button class="button button-primary" type="submit">Crear candidato ${icon('arrow')}</button></div></form>
+        <div class="notice">${icon('info')}<span>Aún no hay campañas creadas. Al crear una campaña en la sección Campaña, se creará automáticamente la cuenta y contraseña de su candidato.</span></div>
+        <div class="action-row"><button class="button button-primary" type="button" data-admin-jump="campaign">${icon('globe')} Ir a Campañas</button></div>
       </section>`
-    : `<section class="glass-card anim-rise" style="--stagger:1" data-glass>
-        <div class="glass-card-head"><div><h2>Cuenta del candidato</h2><p>Control de acceso y restablecimiento de clave temporal.</p></div></div>
-        <div class="grouped-list">
-          <div class="grouped-row">
-            <div class="grouped-row-main">
-              <span class="member-avatar ${candidate.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(candidate.display_name))}</span>
-              <div class="grouped-row-copy"><strong>${escapeHtml(candidate.display_name)}</strong><span>@${escapeHtml(candidate.username)} · Candidato</span></div>
-            </div>
-            <div class="grouped-row-end">
-              <span class="pill ${candidate.blocked ? 'pill-red' : 'pill-green'}">${candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
-              ${candidate.mustChangePassword ? '<span class="pill pill-amber">Clave temporal</span>' : ''}
-            </div>
-          </div>
-        </div>
-        <div class="action-row">
-          <button class="button ${candidate.blocked ? 'button-secondary' : 'button-danger'}" id="candidate-block" type="button">${icon('lock')} ${candidate.blocked ? 'Desbloquear cuenta' : 'Bloquear cuenta'}</button>
-          <button class="button button-secondary" id="reset-candidate" type="button">${icon('shield')} Restablecer contraseña</button>
-        </div>
-        <div id="reset-area"></div>
-      </section>`;
+    : visibleCampaigns.map((c, idx) => {
+        const cid = Number(c.id || 1);
+        const accounts = assignedAccounts(cid);
+        const isCreating = adminUserAction?.type === 'create' && adminUserAction.campaignId === cid;
+        const isSuspended = c.status === 'suspended';
+        const placeLabel = c.municipality ? `${c.municipality}, ${c.department}` : `Todo ${c.department}`;
 
-  const ownPasswordCard = `
-    <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        return `
+          <section class="glass-card anim-rise" style="--stagger:${Math.min(idx + 1, 5)}" data-glass>
+            <details class="glass-accordion" open>
+              ${accordionHead(
+                `${c.name} · ${placeLabel}`,
+                `<span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span><span class="pill pill-blue">${accounts.length} usuario${accounts.length === 1 ? '' : 's'}</span>`,
+              )}
+              <div class="accordion-body">
+                <div class="action-row" style="margin-top:0;margin-bottom:14px;justify-content:space-between">
+                  <span class="field-hint">Usuarios y credenciales vinculados exclusivamente a esta campaña.</span>
+                  <button class="button button-primary button-sm" type="button" data-open-camp-user="${cid}">${icon('plus')} ${isCreating ? 'Cerrar' : 'Agregar usuario'}</button>
+                </div>
+                ${isCreating ? `
+                  <form class="inline-drawer" data-create-camp-user-form="${cid}" style="margin-bottom:16px">
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="camp-user-name-${cid}">Nombre completo</label>
+                        <input id="camp-user-name-${cid}" name="displayName" required maxlength="80" placeholder="Nombre y apellido" />
+                      </div>
+                      <div class="field">
+                        <label for="camp-user-role-${cid}">Rol en esta campaña</label>
+                        <select id="camp-user-role-${cid}" name="role" required>
+                          <option value="chief">Jefe de campaña</option>
+                          <option value="coordinator">Coordinador</option>
+                          <option value="leader">Líder</option>
+                          <option value="witness">Testigo</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="camp-user-username-${cid}">Usuario (opcional)</label>
+                        <input id="camp-user-username-${cid}" name="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Auto si se deja vacío" />
+                      </div>
+                      <div class="field">
+                        <label for="camp-user-pass-${cid}">Contraseña temporal (opcional)</label>
+                        <div class="password-wrap">
+                          <input id="camp-user-pass-${cid}" name="temporaryPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Auto si se deja vacía" />
+                          <button class="show-password" type="button" data-toggle-password="camp-user-pass-${cid}">Ver</button>
+                        </div>
+                      </div>
+                    </div>
+                    <p class="form-error" id="camp-user-err-${cid}" role="alert" hidden></p>
+                    <div class="inline-drawer-actions">
+                      <button class="button button-quiet button-sm" type="button" data-cancel-admin-user-action>Cancelar</button>
+                      <button class="button button-primary button-sm" type="submit">Crear usuario y clave</button>
+                    </div>
+                  </form>
+                ` : ''}
+                ${accounts.length === 0
+                  ? `<div class="empty-state">No hay usuarios que coincidan con este filtro en "${escapeHtml(c.name)}".</div>`
+                  : `<div class="grouped-list">${accounts.map(renderAdminAccountRow).join('')}</div>`}
+              </div>
+            </details>
+          </section>
+        `;
+      }).join('');
+
+  const systemSection = adminUserCampaignFilter === 'all' ? `
+    <section class="glass-card anim-rise" style="--stagger:4" data-glass>
       <details class="glass-accordion">
-        ${accordionHead(`Mi contraseña maestra (@${state.user.username})`, '<span class="pill">Cambiar</span>')}
+        ${accordionHead('Administración global y acceso maestro', `<span class="pill">${unassignedAccounts.length} cuenta${unassignedAccounts.length === 1 ? '' : 's'}</span>`)}
         <div class="accordion-body">
-          <form id="admin-own-pass-form">
-            <div class="form-grid">
-              <div class="field span-2"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
-              <div class="field span-2"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
+          ${unassignedAccounts.length
+            ? `<div class="grouped-list" style="margin-bottom:16px">${unassignedAccounts.map(renderAdminAccountRow).join('')}</div>`
+            : ''}
+          <details class="glass-accordion nested-accordion">
+            ${accordionHead(`Cambiar contraseña maestra (@${state.user.username})`, '<span class="pill">Seguridad</span>')}
+            <div class="accordion-body">
+              <form id="admin-own-pass-form">
+                <div class="form-grid">
+                  <div class="field"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
+                  <div class="field"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
+                </div>
+                <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
+                <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
+              </form>
             </div>
-            <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
-            <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
-          </form>
+          </details>
         </div>
       </details>
     </section>
-  `;
-
-  const directoryCard = `
-    <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-      <details class="glass-accordion" open>
-        ${accordionHead('Directorio de usuarios', `<span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>`)}
-        <div class="accordion-body">
-          <div class="field" style="margin-bottom:14px">
-            <label for="admin-user-filter">Filtrar por rol</label>
-            <select id="admin-user-filter">
-              <option value="all" ${adminUserFilter === 'all' ? 'selected' : ''}>Todos los usuarios (${overview.accounts.length})</option>
-              <option value="leadership" ${adminUserFilter === 'leadership' ? 'selected' : ''}>Dirección (Admin, Candidato y Jefe)</option>
-              <option value="field" ${adminUserFilter === 'field' ? 'selected' : ''}>Equipo en territorio (Coordinadores, Líderes y Testigos)</option>
-              <option value="coordinator" ${adminUserFilter === 'coordinator' ? 'selected' : ''}>Solo Coordinadores</option>
-              <option value="leader" ${adminUserFilter === 'leader' ? 'selected' : ''}>Solo Líderes</option>
-              <option value="witness" ${adminUserFilter === 'witness' ? 'selected' : ''}>Solo Testigos</option>
-            </select>
-          </div>
-          ${filteredAccounts.length === 0
-            ? `<div class="empty-state">Aún no hay cuentas en esta categoría.</div>`
-            : `<div class="grouped-list">
-                ${filteredAccounts.map((acc) => `
-                  <div class="grouped-row">
-                    <div class="grouped-row-main">
-                      <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
-                      <div class="grouped-row-copy"><strong>${escapeHtml(acc.displayName)}</strong><span>@${escapeHtml(acc.username)}</span></div>
-                    </div>
-                    <div class="grouped-row-end">
-                      <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
-                      <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>`}
-          <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Las cuentas de coordinadores, líderes y testigos se crean y restablecen desde los perfiles de Candidato y Jefe de campaña.</span></div>
-        </div>
-      </details>
-    </section>
-  `;
+  ` : '';
 
   renderWithSidebar(`
     ${pageIntro(
       'Usuarios y contraseñas',
-      'Gestiona la cuenta principal del candidato, actualiza tu contraseña maestra y supervisa las cuentas creadas.',
-      'Admin global · Seguridad y accesos',
+      'Organiza las credenciales de candidatos, jefes de campaña, coordinadores, líderes y testigos debajo de cada campaña.',
+      'Admin global · Accesos por campaña',
     )}
-    <div class="dash-grid">
-      <div class="dash-stack">
-        ${candidateCard}
-        ${ownPasswordCard}
-      </div>
-      <div class="dash-stack">
-        ${directoryCard}
-      </div>
+    <div class="dash-stack">
+      ${filtersCard}
+      ${campaignGroupsHtml}
+      ${systemSection}
     </div>
   `);
 
-  if (!candidate) {
-    document.querySelector('#candidate-form')?.addEventListener('submit', createCandidate);
-  } else {
-    document.querySelector('#candidate-block')?.addEventListener('click', toggleCandidateBlock);
-    document.querySelector('#reset-candidate')?.addEventListener('click', showResetForm);
-  }
-  document.querySelector('#admin-user-filter')?.addEventListener('change', (event) => {
-    adminUserFilter = event.currentTarget.value;
+  document.querySelector('#admin-user-campaign-filter')?.addEventListener('change', (event) => {
+    adminUserCampaignFilter = event.currentTarget.value;
+    adminUserAction = null;
     renderAdminUsers();
   });
+  document.querySelector('#admin-user-filter')?.addEventListener('change', (event) => {
+    adminUserFilter = event.currentTarget.value;
+    adminUserAction = null;
+    renderAdminUsers();
+  });
+  document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
+    activeNav = btn.dataset.adminJump;
+    adminUserAction = null;
+    render();
+  }));
+  document.querySelectorAll('[data-cancel-admin-user-action]').forEach((btn) => btn.addEventListener('click', () => {
+    adminUserAction = null;
+    renderAdminUsers();
+  }));
+  document.querySelectorAll('[data-open-camp-user]').forEach((btn) => btn.addEventListener('click', () => {
+    const cid = Number(btn.dataset.openCampUser);
+    adminUserAction = adminUserAction?.type === 'create' && adminUserAction.campaignId === cid ? null : { type: 'create', campaignId: cid };
+    renderAdminUsers();
+  }));
+  document.querySelectorAll('[data-admin-reset-user]').forEach((btn) => btn.addEventListener('click', () => {
+    const uid = Number(btn.dataset.adminResetUser);
+    adminUserAction = adminUserAction?.type === 'reset' && adminUserAction.userId === uid ? null : { type: 'reset', userId: uid };
+    renderAdminUsers();
+  }));
+  document.querySelectorAll('[data-admin-block-user]').forEach((btn) => btn.addEventListener('click', async () => {
+    const uid = Number(btn.dataset.adminBlockUser);
+    const nextBlocked = btn.dataset.blocked !== '1';
+    btn.disabled = true;
+    try {
+      await api(`/api/admin/users/${uid}/block`, { method: 'POST', body: JSON.stringify({ blocked: nextBlocked }) });
+      await refreshState();
+      showToast(nextBlocked ? 'Cuenta bloqueada' : 'Cuenta desbloqueada');
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
+  }));
+  document.querySelectorAll('[data-create-camp-user-form]').forEach((form) => form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const cid = Number(form.dataset.createCampUserForm);
+    const errEl = document.querySelector(`#camp-user-err-${cid}`);
+    errEl.hidden = true;
+    const raw = Object.fromEntries(new FormData(form));
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const res = await api(`/api/admin/campaigns/${cid}/users`, {
+        method: 'POST',
+        body: JSON.stringify({
+          displayName: raw.displayName,
+          role: raw.role,
+          username: (raw.username || '').trim() || undefined,
+          temporaryPassword: (raw.temporaryPassword || '').trim() || undefined,
+        }),
+      });
+      adminUserAction = null;
+      await refreshState();
+      const campName = campaigns.find((c) => Number(c.id || 1) === cid)?.name || 'la campaña';
+      showCredentialsModal({
+        title: 'Usuario creado en campaña',
+        subtitle: `Cuenta vinculada a "${campName}".`,
+        displayName: res.member.displayName,
+        username: res.member.username,
+        password: res.temporaryPassword,
+        role: res.member.role,
+      });
+    } catch (error) {
+      errEl.textContent = error.message;
+      errEl.hidden = false;
+      submitBtn.disabled = false;
+    }
+  }));
+  document.querySelectorAll('[data-admin-reset-form]').forEach((form) => form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const uid = Number(form.dataset.adminResetForm);
+    const errEl = document.querySelector(`#reset-err-${uid}`);
+    errEl.hidden = true;
+    const raw = Object.fromEntries(new FormData(form));
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const res = await api(`/api/admin/users/${uid}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ temporaryPassword: (raw.temporaryPassword || '').trim() || undefined }),
+      });
+      adminUserAction = null;
+      await refreshState();
+      showCredentialsModal({
+        title: 'Contraseña temporal restablecida',
+        subtitle: 'Comparte esta clave temporal privada; deberá cambiarla al entrar.',
+        displayName: res.member.displayName,
+        username: res.member.username,
+        password: res.temporaryPassword,
+        role: res.member.role,
+      });
+    } catch (error) {
+      errEl.textContent = error.message;
+      errEl.hidden = false;
+      submitBtn.disabled = false;
+    }
+  }));
   document.querySelector('#admin-own-pass-form')?.addEventListener('submit', updateOwnAdminPassword);
-  if (error) {
-    const target = document.querySelector('#candidate-error');
-    if (target) { target.hidden = false; target.textContent = error; }
-  }
   bindPasswordToggles();
 }
 
@@ -1544,50 +1739,6 @@ function renderAdminApiUsage() {
     </section>
   `);
   animateCounters();
-}
-
-async function createCandidate(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  try {
-    await api('/api/admin/candidate', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-    await refreshState();
-    showToast('Cuenta de candidato creada');
-  } catch (error) {
-    button.disabled = false;
-    const target = document.querySelector('#candidate-error');
-    target.hidden = false;
-    target.textContent = error.message;
-  }
-}
-
-async function toggleCandidateBlock() {
-  const candidate = state.candidate;
-  try {
-    await api('/api/admin/candidate/block', { method: 'POST', body: JSON.stringify({ blocked: !candidate.blocked }) });
-    await refreshState();
-    showToast(candidate.blocked ? 'Cuenta desbloqueada' : 'Cuenta bloqueada');
-  } catch (error) { showToast(error.message); }
-}
-
-function showResetForm() {
-  const area = document.querySelector('#reset-area');
-  area.innerHTML = `<form class="inline-drawer" id="reset-form"><div class="field"><label for="new-temporary">Nueva contraseña temporal</label><div class="password-wrap"><input id="new-temporary" name="temporaryPassword" type="password" minlength="12" required autocomplete="new-password" placeholder="12 caracteres o más"/><button class="show-password" type="button" data-toggle-password="new-temporary">Ver</button></div><p class="field-hint">El candidato tendrá que cambiarla en su próximo acceso.</p></div><div class="inline-drawer-actions"><button class="button button-quiet button-sm" type="button" id="cancel-reset">Cancelar</button><button class="button button-primary button-sm" type="submit">Restablecer clave</button></div></form>`;
-  document.querySelector('#reset-form').addEventListener('submit', resetCandidatePassword);
-  document.querySelector('#cancel-reset').addEventListener('click', () => { area.innerHTML = ''; });
-  bindPasswordToggles();
-  document.querySelector('#new-temporary').focus();
-}
-
-async function resetCandidatePassword(event) {
-  event.preventDefault();
-  try {
-    await api('/api/admin/candidate/reset-password', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))) });
-    await refreshState();
-    showToast('Contraseña temporal restablecida');
-  } catch (error) { showToast(error.message); }
 }
 
 /* ================= Candidate Setup (Sprint 1) ================= */
@@ -2254,6 +2405,57 @@ function bindPasswordToggles() {
 }
 
 /* ================= Confirmation Modals ================= */
+function showCredentialsModal({ title, subtitle, displayName, username, password, role }) {
+  document.querySelector('#credentials-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'credentials-modal';
+  modal.className = 'modal-backdrop';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'credentials-modal-title');
+  modal.innerHTML = `
+    <div class="modal-card" style="text-align:left;max-width:460px">
+      <div class="modal-icon" style="color:var(--blue);background:rgba(0,122,255,.12);margin:0 0 14px">${icon('shield')}</div>
+      <h2 id="credentials-modal-title">${escapeHtml(title)}</h2>
+      <p style="margin-bottom:16px">${escapeHtml(subtitle)}</p>
+      <div class="grouped-list" style="margin-bottom:16px">
+        <div class="grouped-row"><span class="kv-label">Nombre</span><strong class="kv-value">${escapeHtml(displayName)}</strong></div>
+        <div class="grouped-row"><span class="kv-label">Rol</span><strong class="kv-value">${escapeHtml(roleLabel(role))}</strong></div>
+        <div class="grouped-row"><span class="kv-label">Usuario</span><strong class="kv-value">${escapeHtml(username)}</strong></div>
+        <div class="grouped-row"><span class="kv-label">Contraseña temporal</span><strong class="kv-value" style="font-family:ui-monospace,monospace">${escapeHtml(password)}</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-secondary" id="copy-credentials">Copiar credenciales</button>
+        <button type="button" class="button button-primary" id="close-credentials">Entendido</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    modal.remove();
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') close();
+  };
+  document.addEventListener('keydown', onKey);
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) close();
+  });
+  modal.querySelector('#close-credentials').addEventListener('click', close);
+  modal.querySelector('#copy-credentials').addEventListener('click', async () => {
+    const text = `Usuario: ${username}\nContraseña temporal: ${password}`;
+    try {
+      await navigator.clipboard?.writeText(text);
+      showToast('Usuario y contraseña copiados');
+    } catch {
+      showToast(text);
+    }
+  });
+  modal.querySelector('#close-credentials').focus();
+}
+
 function confirmDeleteCampaign(campaign) {
   if (document.querySelector('#delete-campaign-modal')) return;
   const modal = document.createElement('div');
@@ -2350,6 +2552,7 @@ async function performLogout() {
   state = { user: null, csrf: null };
   activeDrawer = null;
   adminCampaignDrawer = null;
+  adminUserAction = null;
   activeNav = null;
   apiDraft = null;
   apiProbeResult = null;
