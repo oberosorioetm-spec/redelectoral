@@ -33,7 +33,7 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; min-height: 100%; background: var(--ground); }
+html { min-width: 320px; min-height: 100%; background: var(--ground); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 body {
   position: relative;
   min-height: 100dvh;
@@ -83,7 +83,8 @@ body::after {
   to { transform: translate3d(-6%, -6%, 0) scale(1.08); }
 }
 
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; touch-action: manipulation; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
 button, select { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2.5px solid rgba(0, 122, 255, .45);
@@ -758,7 +759,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   border: 1px solid rgba(11, 19, 43, .12);
   border-radius: 14px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 1.3;
   background: rgba(255, 255, 255, .82);
   box-shadow: inset 0 1px 2px rgba(11, 19, 43, .04);
   transition: border-color .22s ease, box-shadow .26s var(--ease-out), background .22s ease;
