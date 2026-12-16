@@ -319,6 +319,7 @@ function renderWithSidebar(mainHtml) {
   document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.nav;
     activeDrawer = null;
+    adminCampaignDrawer = null;
     mobileSidebarOpen = false;
     render();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
@@ -786,9 +787,27 @@ function renderAdminDashboard() {
 
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.adminJump;
+    activeDrawer = null;
+    adminCampaignDrawer = null;
     render();
   }));
   animateCounters();
+}
+
+let campaignOutsideClickBound = false;
+function bindCampaignDrawerOutsideClick() {
+  if (campaignOutsideClickBound) return;
+  campaignOutsideClickBound = true;
+  document.addEventListener('click', (event) => {
+    if (!adminCampaignDrawer || state?.user?.role !== 'global_admin' || activeNav !== 'campaign') return;
+    const target = event.target;
+    if (!(target instanceof Element) || !target.isConnected) return;
+    if (target.closest('#admin-campaign-create-card, .campaign-item.is-editing, #toggle-create-campaign, #open-create-campaign, [data-edit-campaign], .modal-backdrop, [data-nav], select, option')) {
+      return;
+    }
+    adminCampaignDrawer = null;
+    render();
+  });
 }
 
 function buildAdminCampaignDraft(campaign = null) {
@@ -909,7 +928,7 @@ function renderAdminCampaign() {
           ].filter(Boolean);
 
           return `
-            <article class="campaign-item ${isSuspended ? 'is-suspended' : ''}">
+            <article class="campaign-item ${isSuspended ? 'is-suspended' : ''} ${isEditing ? 'is-editing' : ''}">
               <div class="campaign-row-head">
                 <div class="campaign-row-main">
                   <span class="campaign-row-icon">${icon('globe')}</span>
@@ -944,7 +963,7 @@ function renderAdminCampaign() {
     )}
 
     ${adminCampaignDrawer?.mode === 'create' ? `
-      <section class="glass-card anim-rise" style="--stagger:0;margin-bottom:18px" data-glass>
+      <section class="glass-card anim-rise" id="admin-campaign-create-card" style="--stagger:0;margin-bottom:18px" data-glass>
         <div class="glass-card-head">
           <div><h2>Nueva campaña</h2><p>Completa los datos de la campaña y del candidato.</p></div>
           <span class="pill pill-blue">Nueva</span>
@@ -962,6 +981,7 @@ function renderAdminCampaign() {
     </section>
   `);
 
+  bindCampaignDrawerOutsideClick();
   const openCreate = () => {
     adminCampaignDrawer = adminCampaignDrawer?.mode === 'create' ? null : buildAdminCampaignDraft(null);
     render();
