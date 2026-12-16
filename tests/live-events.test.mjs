@@ -252,6 +252,12 @@ test('GET /api/events requiere autenticación y transmite cambios en vivo aislad
       0,
     );
 
+    // Territory creation updates campaign and global_admin counts live
+    const m2 = await cand1.req('POST', '/api/territories/municipalities', { name: 'Lorica' });
+    assert.equal(m2.status, 201);
+    const adminTerrEvt = await adminStream.waitForEvent((e) => e.event === 'update' && e.data?.topic === 'territories', 1500);
+    assert.ok(adminTerrEvt);
+
     // Admin campaign creation notifies global_admin
     const c3 = await admin.req('POST', '/api/admin/campaigns', {
       name: 'Campaña Tres',

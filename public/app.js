@@ -45,7 +45,11 @@ let liveSyncInFlight = false;
 let pendingLiveSync = false;
 let suppressLiveUntil = 0;
 let lastLiveKey = '';
-let liveFocusBound = false;
+let liveHasConnected = false;
+let livePulseTimer = null;
+let liveFallbackTimer = null;
+let livePulseActive = false;
+let liveLifecycleBound = false;
 
 const isDisclosureOpen = (key, defaultOpen = false) => (
   disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
@@ -104,8 +108,28 @@ function patchMemberGoalLocally(memberId, goalTarget) {
 }
 
 function renderFast() {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const active = document.activeElement;
+  const restoreId = active && !active.closest?.('form') && active.id ? active.id : '';
+  const selStart = restoreId && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+  const selEnd = restoreId && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
   nextRenderAnimate = false;
   render();
+
+  if (restoreId) {
+    const restored = document.getElementById(restoreId);
+    if (restored) {
+      restored.focus({ preventScroll: true });
+      try {
+        if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+          restored.setSelectionRange(selStart, selEnd ?? selStart);
+        }
+      } catch { /* ignore */ }
+    }
+  }
+  window.scrollTo(scrollX, scrollY);
 }
 
 function bindSearchInput(selector, onValue) {
@@ -341,7 +365,7 @@ async function api(path, options = {}) {
   const isMutation = Boolean(options.method && options.method !== 'GET');
   if (state?.csrf && isMutation) headers['X-CSRF-Token'] = state.csrf;
   if (isMutation) suppressLiveUntil = Date.now() + 500;
-  const response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
+  const response = await fetch(path, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const err = new Error(body.error || 'No se pudo completar la acción.');
@@ -352,24 +376,45 @@ async function api(path, options = {}) {
   return body;
 }
 
-const isEditingActiveForm = () => (
-  document.body.classList.contains('overlay-open')
-  || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')
-);
+const isEditingActiveForm = () => {
+  if (document.body.classList.contains('overlay-open')) return true;
+  const active = document.activeElement;
+  if (!active || !['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName || '')) return false;
+  return Boolean(active.closest('form'));
+};
 
 function updateLivePillDom() {
   const pill = document.querySelector('#live-status-pill');
   if (!pill) return;
   pill.dataset.status = liveStatus;
-  const label = liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando';
+  pill.classList.toggle('is-updated', livePulseActive);
+  const label = livePulseActive
+    ? 'Actualizado'
+    : (liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando');
   pill.setAttribute('aria-label', `Estado de sincronización: ${label}`);
   const textEl = pill.querySelector('.live-label');
   if (textEl) textEl.textContent = label;
 }
 
+function pulseLivePill() {
+  livePulseActive = true;
+  updateLivePillDom();
+  clearTimeout(livePulseTimer);
+  livePulseTimer = setTimeout(() => {
+    livePulseActive = false;
+    updateLivePillDom();
+  }, 1600);
+}
+
 function disconnectLiveEvents() {
   clearTimeout(liveSyncTimer);
+  clearTimeout(livePulseTimer);
+  clearInterval(liveFallbackTimer);
   liveSyncTimer = null;
+  livePulseTimer = null;
+  liveFallbackTimer = null;
+  livePulseActive = false;
+  liveHasConnected = false;
   pendingLiveSync = false;
   lastLiveKey = '';
   liveStatus = 'idle';
@@ -380,17 +425,25 @@ function disconnectLiveEvents() {
   updateLivePillDom();
 }
 
-function bindLiveFocusFlush() {
-  if (liveFocusBound) return;
-  liveFocusBound = true;
+function bindLiveLifecycleListeners() {
+  if (liveLifecycleBound) return;
+  liveLifecycleBound = true;
   document.addEventListener('focusout', () => {
     setTimeout(() => {
-      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(90);
+      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(80);
     }, 30);
   });
+  const resumeSync = () => {
+    if (document.hidden || !state?.user || state.user.mustChangePassword || isStaticPreview()) return;
+    connectLiveEvents();
+    scheduleLiveSync(60, { showPulse: false });
+  };
+  document.addEventListener('visibilitychange', resumeSync);
+  window.addEventListener('focus', resumeSync);
+  window.addEventListener('online', resumeSync);
 }
 
-function scheduleLiveSync(delay = 180) {
+function scheduleLiveSync(delay = 140, { showPulse = true } = {}) {
   clearTimeout(liveSyncTimer);
   if (!state?.user || state.user.mustChangePassword || isStaticPreview()) return;
   if (isEditingActiveForm()) {
@@ -398,11 +451,7 @@ function scheduleLiveSync(delay = 180) {
     return;
   }
   liveSyncTimer = setTimeout(async () => {
-    if (liveSyncInFlight) {
-      pendingLiveSync = true;
-      return;
-    }
-    if (isEditingActiveForm()) {
+    if (liveSyncInFlight || isEditingActiveForm()) {
       pendingLiveSync = true;
       return;
     }
@@ -422,17 +471,18 @@ function scheduleLiveSync(delay = 180) {
         return;
       }
       renderFast();
+      if (showPulse) pulseLivePill();
     } catch {
       // Ignore transient network hiccup; EventSource retries automatically
     } finally {
       liveSyncInFlight = false;
-      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(120);
+      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(100, { showPulse });
     }
   }, delay);
 }
 
 function connectLiveEvents() {
-  bindLiveFocusFlush();
+  bindLiveLifecycleListeners();
   if (!state?.user || state.user.mustChangePassword || isStaticPreview() || typeof EventSource !== 'function') {
     disconnectLiveEvents();
     return;
@@ -450,21 +500,29 @@ function connectLiveEvents() {
   liveEventSource = es;
   es.addEventListener('ready', () => {
     if (liveEventSource !== es) return;
+    const isReconnect = liveHasConnected;
+    liveHasConnected = true;
     liveStatus = 'live';
     updateLivePillDom();
+    if (isReconnect) scheduleLiveSync(50, { showPulse: false });
   });
   es.addEventListener('update', () => {
     if (liveEventSource !== es) return;
+    liveHasConnected = true;
     liveStatus = 'live';
     updateLivePillDom();
     if (Date.now() < suppressLiveUntil) return;
-    scheduleLiveSync(180);
+    scheduleLiveSync(120, { showPulse: true });
   });
   es.addEventListener('error', () => {
     if (liveEventSource !== es) return;
     liveStatus = es.readyState === EventSource.CLOSED ? 'idle' : 'reconnecting';
     updateLivePillDom();
   });
+  liveFallbackTimer = setInterval(() => {
+    if (document.hidden || !state?.user || state.user.mustChangePassword || isStaticPreview()) return;
+    if (liveStatus !== 'live') scheduleLiveSync(50, { showPulse: false });
+  }, 12000);
 }
 
 async function refreshState() {
@@ -654,9 +712,11 @@ function renderHeader() {
   const subText = roleText.toLowerCase() === String(state.user.displayName || '').trim().toLowerCase()
     ? `@${state.user.username}`
     : roleText;
-  const liveStatusText = liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando';
+  const liveStatusText = livePulseActive
+    ? 'Actualizado'
+    : (liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando');
   const liveBadgeHtml = (!state.user.mustChangePassword && !isStaticPreview())
-    ? `<span class="live-pill" id="live-status-pill" data-status="${escapeHtml(liveStatus)}" title="Sincronización automática en tiempo real" aria-label="Estado de sincronización: ${escapeHtml(liveStatusText)}"><span class="live-dot" aria-hidden="true"></span><span class="live-label">${escapeHtml(liveStatusText)}</span></span>`
+    ? `<span class="live-pill ${livePulseActive ? 'is-updated' : ''}" id="live-status-pill" data-status="${escapeHtml(liveStatus)}" title="Sincronización automática en tiempo real" aria-label="Estado de sincronización: ${escapeHtml(liveStatusText)}"><span class="live-dot" aria-hidden="true"></span><span class="live-label">${escapeHtml(liveStatusText)}</span></span>`
     : '';
   headerUser.hidden = false;
   headerUser.style.display = 'flex';
@@ -713,6 +773,41 @@ function renderWithSidebar(mainHtml) {
   const navItems = getRoleNavItems();
   const campaignName = state.campaign?.name || 'Red Electoral';
   const openClass = mobileSidebarOpen ? 'is-open' : '';
+
+  if (!nextRenderAnimate) {
+    const existingShell = app.querySelector('.app-shell');
+    const existingContent = existingShell?.querySelector('.shell-content');
+    const existingBtns = existingShell ? [...existingShell.querySelectorAll('.sidebar-item[data-nav]')] : [];
+    const sameNav = existingBtns.length === navItems.length
+      && existingBtns.every((btn, idx) => btn.dataset.nav === navItems[idx].id);
+    if (existingShell && existingContent && sameNav) {
+      const campStrong = existingShell.querySelector('.sidebar-role-head strong');
+      if (campStrong) campStrong.textContent = campaignName;
+      const userSpan = existingShell.querySelector('.sidebar-role-head span');
+      if (userSpan) userSpan.textContent = `@${state.user.username}`;
+      existingBtns.forEach((btn, idx) => {
+        const item = navItems[idx];
+        const isActive = activeNav === item.id;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+        let badgeEl = btn.querySelector('.sidebar-badge');
+        if (item.badge) {
+          if (!badgeEl) {
+            badgeEl = document.createElement('span');
+            badgeEl.className = 'sidebar-badge';
+            btn.appendChild(badgeEl);
+          }
+          badgeEl.textContent = item.badge;
+        } else if (badgeEl) {
+          badgeEl.remove();
+        }
+      });
+      existingContent.innerHTML = mainHtml;
+      syncDisclosureBulkButtons();
+      requestAnimationFrame(() => { nextRenderAnimate = false; });
+      return;
+    }
+  }
 
   app.innerHTML = `
     <div class="mobile-nav-bar">

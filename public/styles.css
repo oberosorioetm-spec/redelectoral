@@ -205,6 +205,12 @@ body.has-sidebar .topbar-inner {
   flex: none;
 }
 .live-pill[data-status="live"] .live-dot { animation: livePulse 2.2s ease-in-out infinite; }
+.live-pill.is-updated {
+  color: #064e3b;
+  background: rgba(209, 250, 229, .86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .96), inset 0 0 0 1px rgba(16, 185, 129, .45), 0 6px 16px -6px rgba(16, 185, 129, .35);
+  transition: background .25s ease, box-shadow .25s ease, color .25s ease;
+}
 .live-pill[data-status="connecting"] .live-dot,
 .live-pill[data-status="reconnecting"] .live-dot { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .2); }
 @keyframes livePulse {
