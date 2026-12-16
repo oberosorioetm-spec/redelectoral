@@ -1386,6 +1386,96 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Fecha de elección (iOS 27 Calendar Tile & View) ---- */
+.election-date-card {
+  display: grid;
+  gap: 20px;
+}
+.election-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .74);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(11, 19, 43, .07);
+}
+.election-calendar-tile {
+  width: 84px;
+  flex: 0 0 84px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(11, 19, 43, .08), 0 12px 24px -12px rgba(11, 38, 84, .28);
+  text-align: center;
+}
+.election-calendar-month {
+  padding: 6px 8px;
+  background: linear-gradient(180deg, #ff5f57 0%, #e53935 100%);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.election-calendar-tile.is-empty .election-calendar-month {
+  background: linear-gradient(180deg, #4da8ff 0%, #006ee6 100%);
+}
+.election-calendar-day {
+  padding: 10px 6px 8px;
+  display: grid;
+  gap: 1px;
+}
+.election-calendar-day strong {
+  font-size: 28px;
+  font-weight: 720;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.election-calendar-day span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--subtle);
+  text-transform: capitalize;
+}
+.election-banner-copy {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.election-banner-copy h3 {
+  margin: 0;
+  font-size: clamp(18px, 3vw, 22px);
+  font-weight: 660;
+  letter-spacing: -.025em;
+  color: var(--ink);
+  text-transform: capitalize;
+}
+.election-banner-copy p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--subtle);
+  line-height: 1.5;
+}
+.election-audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--subtle);
+}
+.election-audit-chip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--blue);
+  flex: none;
+}
+
 /* ---- Team Directory List & Credentials ---- */
 .team-filter-bar {
   display: flex;
@@ -1980,6 +2070,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .disclosure-details-grid { grid-template-columns: 1fr; }
   .disclosure-detail-wide { grid-column: auto; }
   .disclosure-hint { display: none; }
+  .election-banner { padding: 14px; gap: 14px; }
+  .election-calendar-tile { width: 74px; flex-basis: 74px; }
   .disclosure-toolbar { gap: 10px; }
   .disclosure-toolbar .disclosure-bulk-btn { flex: none; }
   .campaign-row-head { flex-direction: column; align-items: stretch; gap: 12px; }

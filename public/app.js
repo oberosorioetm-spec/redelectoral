@@ -298,13 +298,14 @@ function getRoleNavItems() {
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     const totalTeamTarget = Number(state?.chief?.goalTarget || 0) + (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
+    const electionBadge = getElectionNavBadge(state.campaign);
     return [
       { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
-      { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Establece o actualiza la fecha única de elección de la campaña.' },
+      { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: true, badge: electionBadge },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de cambios, el resumen ejecutivo y descarga reportes completos.' },
     ];
   }
@@ -312,13 +313,15 @@ function getRoleNavItems() {
     const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     const totalTeamTarget = (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
+    const electionBadge = getElectionNavBadge(state.campaign);
     return [
       { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: false, badge: 'Pronto', description: 'Registra puestos de votación y mesas por municipio para validar la captura.' },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
-      { id: 'witnesses', label: 'Testigos y elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas, confirma asistencia y fija la fecha de elección.' },
+      { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: true, badge: electionBadge },
+      { id: 'witnesses', label: 'Testigos', icon: 'shield', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas y confirma su asistencia el día electoral.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de auditoría y descarga reportes completos de campaña.' },
     ];
   }
@@ -2218,12 +2221,20 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
             <div class="grouped-row-copy"><strong>Testigos y territorios</strong><span>${plural(witnesses.length, 'testigo', 'testigos')} · ${plural(municipalities.length, 'municipio', 'municipios')} · ${plural(localities.length, 'localidad', 'localidades')}</span></div>
             <span class="pill">${witnesses.length}</span>
           </div>
+          <div class="grouped-row">
+            <div class="grouped-row-copy">
+              <strong>Fecha de elección</strong>
+              <span>${escapeHtml(getElectionDateMeta(campaign?.election_date).fullLabel)}</span>
+            </div>
+            <span class="pill ${getElectionDateMeta(campaign?.election_date).tone}">${escapeHtml(getElectionDateMeta(campaign?.election_date).countdownLabel)}</span>
+          </div>
         </div>
         <div class="action-row">
           ${!chief
             ? `<button class="button button-primary button-sm" type="button" data-jump-tab="team" data-prefer-role="chief">${icon('people')} Crear jefe de campaña</button>`
             : `<button class="button button-primary button-sm" type="button" data-jump-tab="team">${icon('people')} Equipo y roles</button>`}
           <button class="button button-secondary button-sm" type="button" data-jump-tab="territories">${icon('pin')} Territorios</button>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="election-date">${icon('calendar')} Fecha de elección</button>
         </div>
       </section>
     </div>
@@ -2252,11 +2263,13 @@ function renderManagementDashboard() {
       ? 'supporters'
       : activeNav === 'goals'
         ? 'goals'
-        : activeNav === 'team'
-          ? 'team'
-          : isCandidate
-            ? 'resumen'
-            : 'team';
+        : activeNav === 'election-date'
+          ? 'election-date'
+          : activeNav === 'team'
+            ? 'team'
+            : isCandidate
+              ? 'resumen'
+              : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2276,7 +2289,9 @@ function renderManagementDashboard() {
         ? 'Simpatizantes'
         : currentSection === 'goals'
           ? 'Metas de campaña'
-          : 'Territorios de campaña';
+          : currentSection === 'election-date'
+            ? 'Fecha de elección'
+            : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
@@ -2285,9 +2300,11 @@ function renderManagementDashboard() {
         ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
         : currentSection === 'goals'
           ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
-          : campaign?.scope_type === 'municipality'
-            ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-            : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+          : currentSection === 'election-date'
+            ? 'Configura o actualiza la fecha única de elección de toda la campaña.'
+            : campaign?.scope_type === 'municipality'
+              ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+              : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2307,7 +2324,9 @@ function renderManagementDashboard() {
         ? renderSupportersMetricsHtml(supSummary)
         : currentSection === 'goals'
           ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
-          : '';
+          : currentSection === 'election-date'
+            ? renderElectionDateMetricsHtml(campaign)
+            : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2334,7 +2353,9 @@ function renderManagementDashboard() {
         ? renderSupportersSection()
         : currentSection === 'goals'
           ? renderManagementGoalsSection({ coordinators, leaders })
-          : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+          : currentSection === 'election-date'
+            ? renderElectionDateSection({ campaign, scopeLabel })
+            : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2419,6 +2440,9 @@ function renderManagementDashboard() {
   } else if (currentSection === 'goals') {
     syncGoalEditOverlay();
     bindGoalsEvents();
+  } else if (currentSection === 'election-date') {
+    closeFocusOverlay();
+    bindElectionDateEvents();
   } else {
     closeFocusOverlay();
   }
@@ -4302,6 +4326,171 @@ function bindGoalsEvents() {
       closeFocusOverlay();
       await refreshState();
       showToast('Meta actualizada');
+    } catch (error) {
+      submitBtn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+}
+
+/* ================= Sprint 4: Fecha de elección (#25) ================= */
+function getElectionDateMeta(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate))) {
+    return {
+      isSet: false,
+      iso: '',
+      monthShort: 'FECHA',
+      dayNum: '—',
+      weekday: 'Pendiente',
+      year: 'Sin definir',
+      shortLabel: 'Pendiente',
+      fullLabel: 'Aún no se ha definido la fecha de elección',
+      countdownLabel: 'Sin programar',
+      statusLabel: 'Pendiente',
+      tone: 'pill-amber',
+      diffDays: null,
+    };
+  }
+  const [y, m, d] = String(isoDate).split('-').map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d));
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((utcDate.getTime() - todayUtc) / 86400000);
+
+  const monthShort = utcDate.toLocaleDateString('es-CO', { month: 'short', timeZone: 'UTC' }).replace('.', '').toUpperCase();
+  const weekday = utcDate.toLocaleDateString('es-CO', { weekday: 'long', timeZone: 'UTC' });
+  const shortLabel = utcDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const fullLabel = utcDate.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+  let countdownLabel = `Faltan ${diffDays} días`;
+  let statusLabel = 'Programada';
+  let tone = 'pill-blue';
+  if (diffDays === 0) {
+    countdownLabel = 'Hoy es la elección';
+    statusLabel = 'Jornada hoy';
+    tone = 'pill-green';
+  } else if (diffDays === 1) {
+    countdownLabel = 'Falta 1 día';
+  } else if (diffDays < 0) {
+    const abs = Math.abs(diffDays);
+    countdownLabel = `Hace ${abs} ${abs === 1 ? 'día' : 'días'}`;
+    statusLabel = 'Finalizada';
+    tone = '';
+  }
+
+  return {
+    isSet: true,
+    iso: String(isoDate),
+    monthShort,
+    dayNum: String(d),
+    weekday,
+    year: String(y),
+    shortLabel,
+    fullLabel,
+    countdownLabel,
+    statusLabel,
+    tone,
+    diffDays,
+  };
+}
+
+function getElectionNavBadge(campaign) {
+  const meta = getElectionDateMeta(campaign?.election_date);
+  if (!meta.isSet) return 'Pendiente';
+  if (meta.diffDays === 0) return 'Hoy';
+  const [y, m, d] = meta.iso.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d));
+  return utcDate.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+}
+
+function renderElectionDateMetricsHtml(campaign) {
+  const meta = getElectionDateMeta(campaign?.election_date);
+  const updatedBy = campaign?.election_date_updated_by_name
+    ? `${campaign.election_date_updated_by_name}`
+    : 'Sin cambios';
+  const updatedRole = campaign?.election_date_updated_by_role
+    ? `${roleLabel(campaign.election_date_updated_by_role)}${formatShortDate(campaign?.election_date_updated_at) ? ` · ${formatShortDate(campaign.election_date_updated_at)}` : ''}`
+    : 'Aún sin configurar';
+
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Fecha oficial</span><strong style="font-size:20px">${escapeHtml(meta.shortLabel)}</strong><small>${escapeHtml(meta.weekday)}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Cuenta regresiva</span><strong style="font-size:20px">${escapeHtml(meta.countdownLabel)}</strong><small>${meta.isSet ? 'Fecha única de campaña' : 'Configúrala abajo'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Estado</span><strong style="font-size:20px">${escapeHtml(meta.statusLabel)}</strong><small>${meta.isSet ? 'Visible para el equipo' : 'Requiere confirmación'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Última actualización</span><strong style="font-size:18px">${escapeHtml(updatedBy)}</strong><small>${escapeHtml(updatedRole)}</small></div>
+  </div>`;
+}
+
+function renderElectionDateSection({ campaign, scopeLabel }) {
+  const meta = getElectionDateMeta(campaign?.election_date);
+  const updatedText = campaign?.election_date_updated_by_name
+    ? `Última modificación por ${campaign.election_date_updated_by_name} (${roleLabel(campaign.election_date_updated_by_role || 'chief')})${formatShortDate(campaign.election_date_updated_at) ? ` · ${formatShortDate(campaign.election_date_updated_at)}` : ''}`
+    : 'Todavía no se ha establecido una fecha de elección para esta campaña.';
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card election-date-card anim-rise" style="max-width:820px;--stagger:2" data-glass>
+        <div class="glass-card-head" style="margin-bottom:0">
+          <div>
+            <h2>Día de votación de la campaña</h2>
+            <p>La fecha es única para toda la campaña (${escapeHtml(campaign?.name || '')} · ${escapeHtml(scopeLabel)}).</p>
+          </div>
+          <span class="pill ${meta.tone}">${escapeHtml(meta.statusLabel)}</span>
+        </div>
+
+        <div class="election-banner">
+          <div class="election-calendar-tile ${meta.isSet ? '' : 'is-empty'}" aria-hidden="true">
+            <div class="election-calendar-month">${escapeHtml(meta.monthShort)}</div>
+            <div class="election-calendar-day">
+              <strong>${escapeHtml(meta.dayNum)}</strong>
+              <span>${escapeHtml(meta.year)}</span>
+            </div>
+          </div>
+          <div class="election-banner-copy">
+            <h3>${escapeHtml(meta.fullLabel)}</h3>
+            <p>${meta.isSet ? `${escapeHtml(meta.countdownLabel)} · Toda la organización electoral compartirá esta fecha oficial.` : 'El jefe de campaña fija la fecha inicial y el candidato puede actualizarla cuando sea necesario.'}</p>
+            <div class="election-audit-chip">
+              ${icon('shield')}
+              <span>${escapeHtml(updatedText)}</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="election-date-form">
+          <div class="field">
+            <label for="election-date-input">${meta.isSet ? 'Cambiar fecha de elección' : 'Fijar fecha de elección'}</label>
+            <input id="election-date-input" name="electionDate" type="date" min="2024-01-01" max="2035-12-31" required value="${escapeHtml(meta.iso)}" />
+            <p class="field-hint">Selecciona el día exacto en el calendario. Se guardará para el candidato, jefe, coordinadores, líderes y testigos.</p>
+          </div>
+          <p class="form-error" id="election-date-error" role="alert" hidden></p>
+          <div class="form-footer">
+            <span class="field-hint">Tanto el jefe de campaña como el candidato pueden modificar esta fecha.</span>
+            <div class="form-footer-actions">
+              <button class="button button-primary" type="submit">${icon('calendar')} ${meta.isSet ? 'Actualizar fecha' : 'Guardar fecha'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  `;
+}
+
+function bindElectionDateEvents() {
+  document.querySelector('#election-date-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#election-date-error');
+    errEl.hidden = true;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const electionDate = String(new FormData(form).get('electionDate') || '').trim();
+      await api('/api/campaign/election-date', {
+        method: 'PUT',
+        body: JSON.stringify({ electionDate }),
+      });
+      await refreshState();
+      showToast('Fecha de elección guardada');
     } catch (error) {
       submitBtn.disabled = false;
       errEl.hidden = false;
