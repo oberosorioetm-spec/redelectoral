@@ -159,7 +159,12 @@ async function api(path, options = {}) {
   if (state?.csrf && options.method && options.method !== 'GET') headers['X-CSRF-Token'] = state.csrf;
   const response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || 'No se pudo completar la acción.');
+  if (!response.ok) {
+    const err = new Error(body.error || 'No se pudo completar la acción.');
+    err.data = body;
+    err.status = response.status;
+    throw err;
+  }
   return body;
 }
 
@@ -598,10 +603,23 @@ function renderWelcome() {
 }
 
 /* ================= Clean Liquid Glass Auth Views ================= */
-function renderLogin(error = '') {
+function renderLogin(error = '', suspended = null, usernameValue = '') {
   const staticNotice = isStaticPreview()
     ? `<div class="notice">${icon('info')}<span>Esta es la vista pública en GitHub Pages. Para iniciar sesión con cuentas reales, ejecuta el servidor Node.js (<code>node server.mjs</code>) o publícalo en un hosting Node.</span></div>`
     : '';
+  const suspensionHtml = suspended
+    ? `<div class="suspension-alert" role="alert">
+        <div class="suspension-alert-head">
+          <span class="pill pill-red">${suspended.scope === 'campaign' ? 'Campaña suspendida' : 'Cuenta suspendida'}</span>
+          ${suspended.byRole ? `<span class="pill pill-amber">${escapeHtml(suspended.byRole)}</span>` : ''}
+        </div>
+        <strong>${suspended.scope === 'campaign' ? `Campaña "${escapeHtml(suspended.campaignName || 'tu campaña')}" suspendida` : 'Tu cuenta ha sido suspendida'}</strong>
+        <p class="suspension-alert-by">Suspendida por: <span>${escapeHtml(suspended.byName || 'Administración')}${suspended.byRole ? ` (${escapeHtml(suspended.byRole)})` : ''}${suspended.byUsername ? ` · @${escapeHtml(suspended.byUsername)}` : ''}</span></p>
+        <p class="suspension-alert-note">Comunícate con esta persona o con el administrador de tu campaña si necesitas reactivar tu acceso.</p>
+      </div>`
+    : error
+      ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>`
+      : '';
   app.innerHTML = `<section class="center-screen">
     <form class="login-card anim-rise" style="--stagger:0" id="login-form" data-glass>
       <div class="login-badge-row"><span class="auth-badge">${icon('shield')} Acceso privado</span></div>
@@ -609,9 +627,9 @@ function renderLogin(error = '') {
       <h1>Inicia sesión</h1>
       <p>Ingresa con el usuario y la contraseña asignados a tu cuenta.</p>
       ${staticNotice}
-      <div class="field"><label for="username">Usuario</label><input id="username" name="username" autocomplete="username" required autofocus placeholder="Tu nombre de usuario" /></div>
+      <div class="field"><label for="username">Usuario</label><input id="username" name="username" autocomplete="username" required autofocus value="${escapeHtml(usernameValue)}" placeholder="Tu nombre de usuario" /></div>
       <div class="field"><label for="password">Contraseña</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña" /><button class="show-password" type="button" data-toggle-password="password">Ver</button></div></div>
-      ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
+      ${suspensionHtml}
       <button class="button button-primary" type="submit">Continuar ${icon('arrow')}</button>
       <p class="login-foot">Si es tu primer acceso, la app te pedirá cambiar tu contraseña temporal.</p>
     </form>
@@ -624,11 +642,11 @@ function renderLogin(error = '') {
 async function login(event) {
   event.preventDefault();
   const form = event.currentTarget;
+  const body = Object.fromEntries(new FormData(form));
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   button.textContent = 'Ingresando…';
   try {
-    const body = Object.fromEntries(new FormData(form));
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
     activeDrawer = null;
     adminCampaignDrawer = null;
@@ -642,7 +660,7 @@ async function login(event) {
     render();
     showToast(`Hola, ${result.user.displayName}`);
   } catch (error) {
-    renderLogin(error.message);
+    renderLogin(error.message, error.data?.suspended || null, String(body.username || '').trim());
   }
 }
 

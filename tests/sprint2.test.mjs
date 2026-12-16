@@ -217,10 +217,27 @@ test('#5 Team accounts: create, edit, block/unblock, reset password by chief', a
     assert.equal(stateWhileBlocked.data.user, null);
 
     const blockedLogin = new Client(env.baseUrl);
-    assert.equal((await blockedLogin.login('diego.torres', 'DiegoRealPass123!')).status, 401);
+    const blockedAttempt = await blockedLogin.login('diego.torres', 'DiegoRealPass123!');
+    assert.equal(blockedAttempt.status, 401);
+    assert.equal(blockedAttempt.data.suspended?.scope, 'account');
+    assert.equal(blockedAttempt.data.suspended?.byName, 'Carlos Ruiz');
+    assert.equal(blockedAttempt.data.suspended?.byRole, 'Jefe de campaña');
+    assert.match(blockedAttempt.data.error, /Carlos Ruiz/);
+
+    // Wrong password while suspended must NOT leak suspension details
+    const wrongPassWhileBlocked = await blockedLogin.login('diego.torres', 'WrongPassword999!');
+    assert.equal(wrongPassWhileBlocked.status, 401);
+    assert.equal(wrongPassWhileBlocked.data.suspended, undefined);
 
     // Unblock and reset password by chief
     assert.equal((await chief.req('POST', `/api/team/${leaderId}/block`, { blocked: false })).status, 200);
+    // Candidate suspends leader -> reports candidate as suspended-by actor, then reactivates
+    assert.equal((await candidate.req('POST', `/api/team/${leaderId}/block`, { blocked: true })).status, 200);
+    const blockedByCand = await blockedLogin.login('diego.torres', 'DiegoRealPass123!');
+    assert.equal(blockedByCand.status, 401);
+    assert.equal(blockedByCand.data.suspended?.byName, 'Laura Gómez');
+    assert.equal(blockedByCand.data.suspended?.byRole, 'Candidato');
+    assert.equal((await candidate.req('POST', `/api/team/${leaderId}/block`, { blocked: false })).status, 200);
     const resetRes = await chief.req('POST', `/api/team/${leaderId}/reset-password`, {
       temporaryPassword: 'DiegoResetPass123!',
     });

@@ -162,6 +162,9 @@ test('Global admin lists, creates with auto-candidate, edits, manages per-campai
       password: 'CandidatePass123!',
     });
     assert.equal(blockedAttempt.status, 403);
+    assert.equal(blockedAttempt.data.suspended?.scope, 'campaign');
+    assert.equal(blockedAttempt.data.suspended?.byName, 'Admin global');
+    assert.match(blockedAttempt.data.error, /Admin global/);
 
     // Reactivate first campaign -> candidate can log in again and create chief/team with doc, phone, goal and auto credentials
     const reactivated = await admin.req('POST', `/api/admin/campaigns/${id1}/suspend`, { suspended: false });
