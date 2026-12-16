@@ -227,7 +227,12 @@ function animateCounters() {
 
 function renderHeader() {
   if (!state?.user) {
-    headerUser.hidden = true;
+    const showBack = new URLSearchParams(location.search).has('acceso');
+    headerUser.hidden = !showBack;
+    headerUser.style.display = showBack ? 'flex' : 'none';
+    headerUser.innerHTML = showBack
+      ? `<a class="back-pill" href="./">${icon('back')} Volver a la portada</a>`
+      : '';
     return;
   }
   const roleText = roleLabel(state.user.role);
@@ -491,7 +496,7 @@ function renderWelcome() {
         <span class="w-brand-text"><strong>Red Electoral</strong><small>Plataforma de campaña regional</small></span>
       </a>
       <span>Acceso privado para equipos autorizados</span>
-      <a class="w-link-subtle" href="./?acceso=1">Entrar al equipo ${icon('arrow')}</a>
+      <a class="w-btn w-btn-glass w-btn-sm" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
     </footer>
   </div>`;
 
@@ -505,11 +510,8 @@ function renderLogin(error = '') {
     ? `<div class="notice">${icon('info')}<span>Esta es la vista pública en GitHub Pages. Para iniciar sesión con cuentas reales, ejecuta el servidor Node.js (<code>node server.mjs</code>) o publícalo en un hosting Node.</span></div>`
     : '';
   app.innerHTML = `<section class="center-screen">
-    <div class="auth-top-row anim-rise" style="--stagger:0">
-      <a class="back-pill" href="./">${icon('back')} Volver a la portada</a>
-      <span class="auth-badge">${icon('shield')} Acceso privado</span>
-    </div>
-    <form class="login-card anim-rise" style="--stagger:1" id="login-form" data-glass>
+    <form class="login-card anim-rise" style="--stagger:0" id="login-form" data-glass>
+      <div class="login-badge-row"><span class="auth-badge">${icon('shield')} Acceso privado</span></div>
       <div class="lock-icon">${icon('lock')}</div>
       <h1>Inicia sesión</h1>
       <p>Ingresa con el usuario y la contraseña asignados a tu cuenta.</p>
@@ -520,7 +522,7 @@ function renderLogin(error = '') {
       <button class="button button-primary" type="submit">Continuar ${icon('arrow')}</button>
       <p class="login-foot">Si es tu primer acceso, la app te pedirá cambiar tu contraseña temporal.</p>
     </form>
-    <p class="quiet-footer anim-rise" style="--stagger:2">Red Electoral · Organización de campaña</p>
+    <p class="quiet-footer anim-rise" style="--stagger:1">Red Electoral · Organización de campaña</p>
   </section>`;
   document.querySelector('#login-form').addEventListener('submit', login);
   bindPasswordToggles();
