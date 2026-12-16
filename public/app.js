@@ -49,11 +49,11 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
 
   const headHtml = `
     <div class="form-overlay-head">
-      <div>
+      <div class="form-overlay-title">
         <h2>${escapeHtml(title)}</h2>
         ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}
       </div>
-      <div class="grouped-row-end">
+      <div class="grouped-row-end form-overlay-meta">
         ${badge ? `<span class="pill pill-blue">${escapeHtml(badge)}</span>` : ''}
         <button class="form-overlay-close" type="button" id="form-overlay-close-btn" aria-label="Cerrar formulario">&times;</button>
       </div>
@@ -1282,8 +1282,8 @@ function renderAdminAccountRow(acc) {
   const canManage = acc.role !== 'global_admin';
 
   return `
-    <div class="grouped-row" style="flex-direction:column;align-items:stretch;gap:12px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div class="grouped-row admin-account-row">
+      <div class="admin-account-top">
         <div class="grouped-row-main">
           <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
           <div class="grouped-row-copy">
@@ -1291,7 +1291,7 @@ function renderAdminAccountRow(acc) {
             <span>@${escapeHtml(acc.username)} · ${escapeHtml(roleLabel(acc.role))}</span>
           </div>
         </div>
-        <div class="grouped-row-end" style="flex-wrap:wrap">
+        <div class="grouped-row-end admin-account-actions">
           <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
           <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
           ${canManage ? `
