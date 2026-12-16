@@ -71,14 +71,23 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     // Admin creates two campaigns directly
     const created1 = await admin.req('POST', '/api/admin/campaigns', {
       name: 'Frente Antioquia 2027',
+      candidateName: 'María Gómez',
+      candidateDocument: '1020304050',
+      candidatePhone: '3001234567',
       scopeType: 'department',
       department: 'Antioquia',
     });
     assert.equal(created1.status, 201);
     assert.equal(created1.data.campaigns.length, 1);
+    assert.equal(created1.data.campaign.candidate_name, 'María Gómez');
+    assert.equal(created1.data.campaign.candidate_document, '1020304050');
+    assert.equal(created1.data.campaign.candidate_phone, '3001234567');
 
     const created2 = await admin.req('POST', '/api/admin/campaigns', {
       name: 'Unidos Medellín',
+      candidateName: 'Carlos Ruiz',
+      candidateDocument: '987654321',
+      candidatePhone: '3109876543',
       scopeType: 'municipality',
       department: 'Antioquia',
       municipality: 'Medellín',
@@ -89,6 +98,9 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     // Non-admin cannot touch admin campaign routes
     const candidateCreate = await candidate.req('POST', '/api/admin/campaigns', {
       name: 'Hack',
+      candidateName: 'Test',
+      candidateDocument: '123456',
+      candidatePhone: '3000000000',
       scopeType: 'department',
       department: 'Cundinamarca',
     });
@@ -98,12 +110,17 @@ test('Global admin lists, creates, edits, suspends/reactivates, and deletes camp
     const id1 = created1.data.campaign.id;
     const edited = await admin.req('PATCH', `/api/admin/campaigns/${id1}`, {
       name: 'Frente Envigado 2027',
+      candidateName: 'María Gómez Torres',
+      candidateDocument: '1020304050',
+      candidatePhone: '3015556677',
       scopeType: 'municipality',
       department: 'Antioquia',
       municipality: 'Envigado',
     });
     assert.equal(edited.status, 200);
     assert.equal(edited.data.campaign.name, 'Frente Envigado 2027');
+    assert.equal(edited.data.campaign.candidate_name, 'María Gómez Torres');
+    assert.equal(edited.data.campaign.candidate_phone, '3015556677');
     assert.equal(edited.data.campaign.municipality, 'Envigado');
 
     // Suspend first campaign -> non-admin login blocked while suspended
