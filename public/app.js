@@ -659,132 +659,122 @@ function renderAdmin(error = '') {
 }
 
 function renderAdminDashboard() {
-  const candidate = state.candidate;
   const campaign = state.campaign;
   const overview = getAdminOverview();
   const counts = overview.counts;
-  const chief = overview.accounts.find((a) => a.role === 'chief');
-  const candidateLabel = !candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa';
-  const campaignsList = Array.isArray(state.campaigns) ? state.campaigns : (campaign ? [campaign] : []);
-  const campaignSuspended = campaign?.status === 'suspended';
-  const scopeText = campaign
-    ? (campaign.scope_type === 'department' ? `Departamento · ${campaign.department}` : `Municipio · ${campaign.municipality}`)
-    : 'Territorio sin definir';
+  const campaignsList = Array.isArray(state.campaigns) && state.campaigns.length
+    ? state.campaigns
+    : (campaign ? [campaign] : []);
+  const activeCampaigns = campaignsList.filter((c) => c.status !== 'suspended').length;
+  const suspendedCampaigns = campaignsList.length - activeCampaigns;
+  const totalQueries = Number(state.apiUsage?.totalQueries || 0);
+  const apiCfg = state.apiConfig;
+  const apiLabel = !apiCfg?.baseUrl
+    ? 'Pendiente'
+    : apiCfg.lastTestStatus === 'ok'
+      ? 'Verificada'
+      : apiCfg.lastTestStatus === 'error'
+        ? 'Con error'
+        : 'Lista';
+  const apiTone = !apiCfg?.baseUrl
+    ? 'pill-amber'
+    : apiCfg.lastTestStatus === 'error'
+      ? 'pill-red'
+      : 'pill-green';
 
-  const steps = [
-    {
-      title: '1. Campaña y candidato',
-      detail: campaign ? `${campaign.name} · ${scopeText}` : 'Al crear una campaña se genera automáticamente su candidato.',
-      status: !campaign ? 'Pendiente' : campaignSuspended ? 'Suspendida' : 'Activa',
-      tone: !campaign || campaignSuspended ? 'pill-amber' : 'pill-green',
-      actionLabel: campaign ? 'Ver campañas' : 'Crear campaña',
-      jump: 'campaign',
-    },
-    {
-      title: '2. Usuarios y contraseñas',
-      detail: `${counts.totalUsers} cuenta${counts.totalUsers === 1 ? '' : 's'} registrada${counts.totalUsers === 1 ? '' : 's'} en el sistema.`,
-      status: `${counts.activeUsers} activas`,
-      tone: counts.blockedUsers > 0 ? 'pill-amber' : 'pill-green',
-      actionLabel: 'Gestionar',
-      jump: 'users',
-    },
-    {
-      title: '3. Jefe de campaña',
-      detail: chief ? `${chief.displayName} (@${chief.username})` : 'Se crea bajo la campaña desde Usuarios y contraseñas o por el candidato.',
-      status: chief ? (chief.blocked ? 'Bloqueada' : 'Activa') : 'Pendiente',
-      tone: !chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green',
-      actionLabel: chief ? null : 'Agregar',
-      jump: chief ? null : 'users',
-    },
-    {
-      title: '4. Conexión API electoral',
-      detail: state.apiConfig?.baseUrl
-        ? `${state.apiConfig.httpMethod} · ${state.apiConfig.baseUrl}`
-        : 'Configura el servicio externo para consultar puesto y mesa.',
-      status: !state.apiConfig?.baseUrl
-        ? 'Pendiente'
-        : state.apiConfig.lastTestStatus === 'ok'
-          ? 'Verificada'
-          : state.apiConfig.lastTestStatus === 'error'
-            ? 'Con error'
-            : 'Configurada',
-      tone: !state.apiConfig?.baseUrl
-        ? 'pill-amber'
-        : state.apiConfig.lastTestStatus === 'error'
-          ? 'pill-red'
-          : 'pill-green',
-      actionLabel: state.apiConfig?.baseUrl ? 'Probar' : 'Configurar',
-      jump: 'api-config',
-    },
-  ];
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const campaignsSub = campaignsList.length === 0
+    ? 'Sin campañas aún'
+    : suspendedCampaigns > 0
+      ? `${plural(activeCampaigns, 'activa', 'activas')} · ${plural(suspendedCampaigns, 'suspendida', 'suspendidas')}`
+      : `${plural(activeCampaigns, 'activa', 'activas')}`;
+  const usersSub = `${plural(counts.activeUsers, 'activa', 'activas')} · ${counts.blockedUsers} bloq.`;
+
+  const recentCampaignsHtml = campaignsList.length === 0
+    ? `
+      <div class="empty-state" style="padding:22px 16px">
+        <p style="margin:0 0 14px;color:var(--subtle)">Todavía no hay campañas creadas.</p>
+        <button class="button button-primary button-sm" type="button" data-dash-new-campaign>${icon('plus')} Crear primera campaña</button>
+      </div>
+    `
+    : `<div class="grouped-list">
+        ${campaignsList.slice(0, 4).map((c) => {
+          const cid = Number(c.id || 1);
+          const isSuspended = c.status === 'suspended';
+          const userCount = overview.accounts.filter((a) => Number(a.campaignId || 0) === cid).length;
+          const place = c.municipality ? `${c.municipality}, ${c.department}` : c.department;
+          const metaLine = c.candidate_name ? `${place} · ${c.candidate_name}` : place;
+          return `
+            <div class="grouped-row">
+              <div class="grouped-row-main">
+                <span class="member-avatar ${isSuspended ? 'is-blocked' : ''}">${escapeHtml(initials(c.name))}</span>
+                <div class="grouped-row-copy">
+                  <strong>${escapeHtml(c.name)}</strong>
+                  <span>${escapeHtml(metaLine)}</span>
+                </div>
+              </div>
+              <div class="grouped-row-end">
+                <span class="pill">${plural(userCount, 'usuario', 'usuarios')}</span>
+                <span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>`;
 
   renderWithSidebar(`
     ${pageIntro(
-      'Panel del dueño del sistema',
-      'Vista ejecutiva de la instalación: estado de la campaña única, cuentas registradas y progreso inicial.',
-      'Admin global · Dashboard',
+      'Panel general',
+      'Resumen claro de tus campañas, cuentas vinculadas y servicio de consulta.',
+      'Admin global · Resumen',
+      `<button class="button button-primary button-sm" type="button" data-dash-new-campaign>${icon('plus')} Nueva campaña</button>`,
     )}
-    <div class="metrics-strip">
-      <div class="metric-pill anim-rise" style="--stagger:1" data-glass>
-        <span>Campañas creadas</span>
-        <strong>${campaignsList.length === 0 ? 'Pendiente' : campaignSuspended ? 'Suspendida' : `${campaignsList.length} activa${campaignsList.length === 1 ? '' : 's'}`}</strong>
-        <small>${escapeHtml(campaign ? campaign.name : 'Sin configurar')}</small>
-      </div>
-      <div class="metric-pill anim-rise" style="--stagger:2" data-glass>
-        <span>Candidato</span>
-        <strong>${candidateLabel}</strong>
-        <small>${candidate ? `@${escapeHtml(candidate.username)}` : 'Pendiente de crear'}</small>
-      </div>
-      <div class="metric-pill anim-rise" style="--stagger:3" data-glass>
-        <span>Usuarios totales</span>
+
+    <div class="metrics-strip metrics-strip-3">
+      <button type="button" class="metric-pill metric-pill-link anim-rise" style="--stagger:1" data-glass data-admin-jump="campaign">
+        <span>Campañas</span>
+        <strong data-count="${campaignsList.length}">${campaignsList.length}</strong>
+        <small>${escapeHtml(campaignsSub)}</small>
+      </button>
+      <button type="button" class="metric-pill metric-pill-link anim-rise" style="--stagger:2" data-glass data-admin-jump="users">
+        <span>Usuarios</span>
         <strong data-count="${counts.totalUsers}">${counts.totalUsers}</strong>
-        <small>${counts.activeUsers} activas · ${counts.blockedUsers} bloq.</small>
-      </div>
-      <div class="metric-pill anim-rise" style="--stagger:4" data-glass>
-        <span>Territorios</span>
-        <strong data-count="${counts.municipalities}">${counts.municipalities}</strong>
-        <small>${counts.localities} barrios y veredas</small>
-      </div>
+        <small>${escapeHtml(usersSub)}</small>
+      </button>
+      <button type="button" class="metric-pill metric-pill-link anim-rise" style="--stagger:3" data-glass data-admin-jump="api-config">
+        <span>API electoral</span>
+        <strong>${escapeHtml(apiLabel)}</strong>
+        <small>${plural(totalQueries, 'consulta realizada', 'consultas realizadas')}</small>
+      </button>
     </div>
 
     <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-        <details class="glass-accordion" open>
-          ${accordionHead('Estado de la instalación', `<span class="pill pill-blue">${steps.filter((s) => s.tone === 'pill-green').length}/${steps.length}</span>`)}
-          <div class="accordion-body">
-            <div class="grouped-list">
-              ${steps.map((s) => `
-                <div class="grouped-row">
-                  <div class="grouped-row-copy">
-                    <strong>${escapeHtml(s.title)}</strong>
-                    <span>${escapeHtml(s.detail)}</span>
-                  </div>
-                  <div class="grouped-row-end">
-                    <span class="pill ${s.tone}">${escapeHtml(s.status)}</span>
-                    ${s.actionLabel ? `<button class="button button-secondary button-sm" type="button" data-admin-jump="${s.jump}">${escapeHtml(s.actionLabel)}</button>` : ''}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </details>
+        <div class="glass-card-head">
+          <div><h2>Campañas</h2><p>Vista rápida de las campañas registradas.</p></div>
+          <button class="button button-secondary button-sm" type="button" data-admin-jump="campaign">Administrar</button>
+        </div>
+        ${recentCampaignsHtml}
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <details class="glass-accordion" open>
-          ${accordionHead('Ficha de operación', `<span class="pill ${!campaign ? '' : campaignSuspended ? 'pill-amber' : 'pill-green'}">${!campaign ? 'Inicial' : campaignSuspended ? 'Suspendida' : 'Activa'}</span>`)}
-          <div class="accordion-body">
-            <div class="grouped-list">
-              <div class="grouped-row"><span class="kv-label">Campaña</span><strong class="kv-value">${escapeHtml(campaign?.name || 'Pendiente')}</strong></div>
-              <div class="grouped-row"><span class="kv-label">Alcance</span><strong class="kv-value">${escapeHtml(scopeText)}</strong></div>
-              <div class="grouped-row"><span class="kv-label">Tu cuenta</span><strong class="kv-value">@${escapeHtml(state.user.username)}</strong></div>
-            </div>
-            <div class="action-row">
-              <button class="button button-primary" type="button" data-admin-jump="users">${icon('people')} Usuarios y contraseñas</button>
-              <button class="button button-secondary" type="button" data-admin-jump="campaign">${icon('globe')} Ver campaña</button>
-            </div>
+        <div class="glass-card-head">
+          <div><h2>Conexión API</h2><p>Estado del enlace externo de consulta.</p></div>
+          <span class="pill ${apiTone}">${escapeHtml(apiLabel)}</span>
+        </div>
+        <div class="grouped-list">
+          <div class="grouped-row">
+            <span class="kv-label">Endpoint</span>
+            <strong class="kv-value" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(apiCfg?.baseUrl || 'Sin configurar')}</strong>
           </div>
-        </details>
+          <div class="grouped-row">
+            <span class="kv-label">Consultas</span>
+            <strong class="kv-value">${totalQueries}</strong>
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="button button-secondary" type="button" data-admin-jump="api-config">${icon('shield')} ${apiCfg?.baseUrl ? 'Gestionar API' : 'Configurar API'}</button>
+        </div>
       </section>
     </div>
   `);
@@ -794,6 +784,13 @@ function renderAdminDashboard() {
     activeDrawer = null;
     adminCampaignDrawer = null;
     adminUserAction = null;
+    render();
+  }));
+  document.querySelectorAll('[data-dash-new-campaign]').forEach((btn) => btn.addEventListener('click', () => {
+    activeNav = 'campaign';
+    activeDrawer = null;
+    adminUserAction = null;
+    adminCampaignDrawer = buildAdminCampaignDraft(null);
     render();
   }));
   animateCounters();
