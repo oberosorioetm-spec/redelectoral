@@ -27,6 +27,91 @@ let adminCampaignDrawer = null; // null | { mode: 'create' | 'edit', campaignId?
 let activeOverlayClose = null;
 let overlayKeyBound = false;
 let toastTimer;
+let disclosureState = new Map();
+let disclosureDelegatedBound = false;
+
+const isDisclosureOpen = (key, defaultOpen = false) => (
+  disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
+);
+
+function syncDisclosureBulkButtons() {
+  document.querySelectorAll('[data-toggle-all-disclosures]').forEach((btn) => {
+    const prefix = btn.dataset.toggleAllDisclosures || '';
+    const cards = [...document.querySelectorAll('details[data-disclosure-key]')].filter(
+      (el) => String(el.dataset.disclosureKey || '').startsWith(prefix),
+    );
+    const allOpen = cards.length > 0 && cards.every((el) => el.open);
+    btn.dataset.state = allOpen ? 'open' : 'closed';
+    btn.innerHTML = `${icon('chevron')} <span>${allOpen ? 'Contraer todo' : 'Expandir todo'}</span>`;
+    btn.setAttribute('aria-pressed', allOpen ? 'true' : 'false');
+  });
+}
+
+function ensureDisclosureDelegation() {
+  if (disclosureDelegatedBound || !app) return;
+  disclosureDelegatedBound = true;
+  app.addEventListener('toggle', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLDetailsElement)) return;
+    const key = target.dataset.disclosureKey;
+    if (!key) return;
+    disclosureState.set(key, target.open);
+    syncDisclosureBulkButtons();
+  }, true);
+
+  app.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-toggle-all-disclosures]') : null;
+    if (!btn) return;
+    const prefix = btn.dataset.toggleAllDisclosures || '';
+    const cards = [...document.querySelectorAll('details[data-disclosure-key]')].filter(
+      (el) => String(el.dataset.disclosureKey || '').startsWith(prefix),
+    );
+    if (!cards.length) return;
+    const nextOpen = !cards.every((el) => el.open);
+    cards.forEach((el) => {
+      el.open = nextOpen;
+      disclosureState.set(el.dataset.disclosureKey, nextOpen);
+    });
+    syncDisclosureBulkButtons();
+  });
+}
+
+function renderDisclosureCard({
+  key,
+  defaultOpen = false,
+  suspended = false,
+  editing = false,
+  avatarHtml = '',
+  titleHtml,
+  subtitleHtml = '',
+  bodyHtml,
+}) {
+  const openAttr = isDisclosureOpen(key, defaultOpen) ? ' open' : '';
+  return `
+    <details class="campaign-item disclosure-card ${suspended ? 'is-suspended' : ''} ${editing ? 'is-editing' : ''}" data-disclosure-key="${escapeHtml(key)}"${openAttr}>
+      <summary class="disclosure-summary">
+        <div class="disclosure-main">
+          ${avatarHtml}
+          <div class="campaign-row-copy">
+            <div class="campaign-title-line">${titleHtml}</div>
+            ${subtitleHtml ? `<span class="disclosure-sub">${subtitleHtml}</span>` : ''}
+          </div>
+        </div>
+        <span class="disclosure-end">
+          <span class="disclosure-hint" aria-hidden="true"></span>
+          <span class="accordion-chevron" aria-hidden="true">${icon('chevron')}</span>
+        </span>
+      </summary>
+      <div class="disclosure-body">
+        ${bodyHtml}
+      </div>
+    </details>
+  `;
+}
+
+const renderBulkDisclosureButton = (prefix) => (
+  `<button class="team-filter-chip disclosure-bulk-btn" type="button" data-toggle-all-disclosures="${escapeHtml(prefix)}" aria-pressed="false">${icon('chevron')} <span>Expandir todo</span></button>`
+);
 
 function closeFocusOverlay() {
   if (overlayRoot) overlayRoot.innerHTML = '';
@@ -345,6 +430,7 @@ function renderHeader() {
 }
 
 function render() {
+  ensureDisclosureDelegation();
   bindGlobalGlassSheen();
   const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
@@ -420,6 +506,7 @@ function renderWithSidebar(mainHtml) {
       <div class="shell-content">${mainHtml}</div>
     </div>
   `;
+  syncDisclosureBulkButtons();
 
   document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.nav;
@@ -666,6 +753,7 @@ async function login(event) {
     supporterOverlay = null;
     supporterFilter = 'all';
     supporterSearch = '';
+    disclosureState.clear();
     activeNav = null;
     apiDraft = null;
     apiProbeResult = null;
@@ -1062,29 +1150,38 @@ function renderAdminCampaign() {
             c.candidate_phone ? `Tel: ${c.candidate_phone}` : null,
           ].filter(Boolean);
 
-          return `
-            <article class="campaign-item ${isSuspended ? 'is-suspended' : ''} ${isEditing ? 'is-editing' : ''}">
-              <div class="campaign-row-head">
-                <div class="campaign-row-main">
-                  <span class="campaign-row-icon">${icon('globe')}</span>
-                  <div class="campaign-row-copy">
-                    <div class="campaign-title-line">
-                      <strong>${escapeHtml(c.name)}</strong>
-                      <span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span>
-                      <span class="pill pill-blue">${scopeLabel}</span>
-                    </div>
-                    <span class="campaign-row-meta">${escapeHtml(placeLabel)}</span>
-                    ${candidateParts.length ? `<span class="campaign-row-sub">${escapeHtml(candidateParts.join(' · '))}</span>` : ''}
-                  </div>
+          return renderDisclosureCard({
+            key: `campaign:${cid}`,
+            defaultOpen: campaigns.length === 1,
+            suspended: isSuspended,
+            editing: isEditing,
+            avatarHtml: `<span class="campaign-row-icon">${icon('globe')}</span>`,
+            titleHtml: `
+              <strong>${escapeHtml(c.name)}</strong>
+              <span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span>
+              <span class="pill pill-blue">${scopeLabel}</span>
+            `,
+            subtitleHtml: `${escapeHtml(placeLabel)}${c.candidate_name ? ` · ${escapeHtml(c.candidate_name)}` : ''}`,
+            bodyHtml: `
+              <div class="disclosure-details-grid">
+                <div class="disclosure-detail-box">
+                  <span>Cobertura</span>
+                  <strong>${escapeHtml(placeLabel)} (${escapeHtml(scopeLabel)})</strong>
                 </div>
+                <div class="disclosure-detail-box">
+                  <span>Candidato y contacto</span>
+                  <strong>${escapeHtml(candidateParts.length ? candidateParts.join(' · ') : 'Pendiente por completar')}</strong>
+                </div>
+              </div>
+              <div class="disclosure-actions-bar">
                 <div class="campaign-row-actions">
                   <button class="button button-secondary button-sm" type="button" data-edit-campaign="${cid}">${icon('edit')} Editar</button>
                   <button class="button ${isSuspended ? 'button-secondary' : 'button-amber'} button-sm" type="button" data-suspend-campaign="${cid}" data-suspended="${isSuspended ? '1' : '0'}">${icon(isSuspended ? 'play' : 'pause')} ${isSuspended ? 'Reactivar' : 'Suspender'}</button>
                   <button class="button button-danger button-sm" type="button" data-delete-campaign="${cid}">${icon('trash')} Eliminar</button>
                 </div>
               </div>
-            </article>
-          `;
+            `,
+          });
         }).join('')}
       </div>`;
 
@@ -1097,9 +1194,10 @@ function renderAdminCampaign() {
 
     <section class="glass-card anim-rise" style="--stagger:1" data-glass>
       <div class="glass-card-head">
-        <div><h2>Lista de campañas</h2><p>Edita la información, suspende temporalmente o elimina una campaña desde el lado derecho.</p></div>
+        <div><h2>Lista de campañas</h2><p>Pulsa una campaña para ver sus datos completos, editar, suspender o eliminar.</p></div>
         <div class="grouped-row-end">
           <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
+          ${campaigns.length > 0 ? renderBulkDisclosureButton('campaign:') : ''}
           ${campaigns.length > 0 ? `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} Nueva campaña</button>` : ''}
         </div>
       </div>
@@ -2365,7 +2463,7 @@ function renderTeamTab({ orderedMembers, coordinators, leaders, witnesses, isCan
   return `<div class="dash-stack">
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <div class="glass-card-head">
-        <div><h2>Equipo de campaña</h2><p>Lista de integrantes con sus credenciales y acciones para editar, suspender o eliminar.</p></div>
+        <div><h2>Equipo de campaña</h2><p>Pulsa un integrante para expandir sus credenciales, territorio y acciones.</p></div>
         <div class="grouped-row-end">
           <span class="pill ${totalMembers ? 'pill-blue' : 'pill-amber'}">${totalMembers} ${totalMembers === 1 ? 'cuenta' : 'cuentas'}</span>
           <button class="button button-primary button-sm" type="button" id="toggle-create-member">${icon('plus')} Nuevo integrante</button>
@@ -2373,8 +2471,11 @@ function renderTeamTab({ orderedMembers, coordinators, leaders, witnesses, isCan
       </div>
 
       ${totalMembers > 0 ? `
-        <div class="team-filter-bar" role="tablist" aria-label="Filtrar equipo por rol">
-          ${filterChips.map((chip) => `<button type="button" class="team-filter-chip ${teamRoleFilter === chip.id ? 'is-active' : ''}" data-team-filter="${chip.id}">${escapeHtml(chip.label)}</button>`).join('')}
+        <div class="disclosure-toolbar">
+          <div class="team-filter-bar" role="tablist" aria-label="Filtrar equipo por rol">
+            ${filterChips.map((chip) => `<button type="button" class="team-filter-chip ${teamRoleFilter === chip.id ? 'is-active' : ''}" data-team-filter="${chip.id}">${escapeHtml(chip.label)}</button>`).join('')}
+          </div>
+          ${visibleMembers.length > 0 ? renderBulkDisclosureButton('member:') : ''}
         </div>
       ` : ''}
 
@@ -2497,25 +2598,36 @@ function renderMemberListRow(m, { isCandidate }) {
       ? 'Clave temporal asignada · cambiará al entrar'
       : 'Contraseña propia activa';
 
-  return `
-    <article class="campaign-item ${m.blocked ? 'is-suspended' : ''}">
-      <div class="campaign-row-head">
-        <div class="campaign-row-main">
-          <span class="member-avatar ${m.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(m.displayName))}</span>
-          <div class="campaign-row-copy">
-            <div class="campaign-title-line">
-              <strong>${escapeHtml(m.displayName)}</strong>
-              <span class="pill pill-blue">${escapeHtml(roleLabel(m.role))}</span>
-              ${statusPill}
-            </div>
-            <div class="team-cred-line">
-              <span class="team-cred-chip">@${escapeHtml(m.username)}</span>
-              <span class="team-cred-status">${escapeHtml(credStateText)}</span>
-            </div>
-            <span class="campaign-row-meta">${escapeHtml(territoryText)}</span>
-            <span class="campaign-row-sub">${escapeHtml(infoParts.join(' · '))}</span>
+  return renderDisclosureCard({
+    key: `member:${m.id}`,
+    defaultOpen: false,
+    suspended: m.blocked,
+    avatarHtml: `<span class="member-avatar ${m.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(m.displayName))}</span>`,
+    titleHtml: `
+      <strong>${escapeHtml(m.displayName)}</strong>
+      <span class="pill pill-blue">${escapeHtml(roleLabel(m.role))}</span>
+      ${statusPill}
+    `,
+    subtitleHtml: `@${escapeHtml(m.username)} · Meta: ${Number(m.goalTarget || 0)} simpatizantes`,
+    bodyHtml: `
+      <div class="disclosure-details-grid">
+        <div class="disclosure-detail-box">
+          <span>Credenciales de acceso</span>
+          <div class="team-cred-line">
+            <span class="team-cred-chip">@${escapeHtml(m.username)}</span>
+            <span class="team-cred-status">${escapeHtml(credStateText)}</span>
           </div>
         </div>
+        <div class="disclosure-detail-box">
+          <span>Territorio y supervisión</span>
+          <strong>${escapeHtml(territoryText)}</strong>
+        </div>
+        <div class="disclosure-detail-box disclosure-detail-wide">
+          <span>Documento, teléfono y meta</span>
+          <strong>${escapeHtml(infoParts.join(' · '))}</strong>
+        </div>
+      </div>
+      <div class="disclosure-actions-bar">
         <div class="campaign-row-actions">
           <button class="button button-secondary button-sm" type="button" data-open-drawer="edit:${m.id}">${icon('edit')} Editar</button>
           ${isCandidate && m.role === 'leader' ? `<button class="button button-secondary button-sm" type="button" data-open-drawer="localities:${m.id}">${icon('pin')} Territorios</button>` : ''}
@@ -2524,8 +2636,8 @@ function renderMemberListRow(m, { isCandidate }) {
           <button class="button button-danger button-sm" type="button" data-delete-member="${m.id}">${icon('trash')} Eliminar</button>
         </div>
       </div>
-    </article>
-  `;
+    `,
+  });
 }
 
 function bindTeamTabEvents(orderedMembers = []) {
@@ -3265,8 +3377,11 @@ function renderSupportersSection() {
           </div>
         </div>
 
-        <div class="team-filter-bar" role="tablist" aria-label="Filtrar simpatizantes por estado">
-          ${filters.map((f) => `<button type="button" class="team-filter-chip ${supporterFilter === f.id ? 'is-active' : ''}" data-supporter-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+        <div class="disclosure-toolbar">
+          <div class="team-filter-bar" role="tablist" aria-label="Filtrar simpatizantes por estado">
+            ${filters.map((f) => `<button type="button" class="team-filter-chip ${supporterFilter === f.id ? 'is-active' : ''}" data-supporter-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+          </div>
+          ${visible.length > 0 ? renderBulkDisclosureButton('supporter:') : ''}
         </div>
 
         ${visible.length === 0
@@ -3289,42 +3404,58 @@ function renderSupportersSection() {
                 const canToggleInvalid = ['leader', 'coordinator'].includes(role) && s.status !== 'retired';
                 const canReactivate = role === 'coordinator' && s.status === 'retired';
 
-                return `<article class="campaign-item ${s.status === 'retired' || s.status === 'invalid' ? 'is-suspended' : ''}">
-                  <div class="campaign-row-head">
-                    <div class="campaign-row-main">
-                      <span class="member-avatar ${s.status === 'invalid' ? 'is-blocked' : ''}">${escapeHtml(initials(s.fullName))}</span>
-                      <div class="campaign-row-copy">
-                        <div class="campaign-title-line">
-                          <strong>${escapeHtml(s.fullName)}</strong>
-                          <span class="pill ${st.tone}">${escapeHtml(st.text)}</span>
-                          ${s.apiResultConfirmed ? '<span class="pill pill-blue">API confirmada</span>' : ''}
-                        </div>
+                return renderDisclosureCard({
+                  key: `supporter:${s.id}`,
+                  defaultOpen: false,
+                  suspended: s.status === 'retired' || s.status === 'invalid',
+                  avatarHtml: `<span class="member-avatar ${s.status === 'invalid' ? 'is-blocked' : ''}">${escapeHtml(initials(s.fullName))}</span>`,
+                  titleHtml: `
+                    <strong>${escapeHtml(s.fullName)}</strong>
+                    <span class="pill ${st.tone}">${escapeHtml(st.text)}</span>
+                    ${s.apiResultConfirmed ? '<span class="pill pill-blue">API confirmada</span>' : ''}
+                  `,
+                  subtitleHtml: `Doc: ${escapeHtml(s.documentNumber)} · ${escapeHtml(s.municipalityName || 'Municipio pendiente')}${s.pollingTable ? ` · Mesa ${escapeHtml(s.pollingTable)}` : ''}`,
+                  bodyHtml: `
+                    <div class="disclosure-details-grid">
+                      <div class="disclosure-detail-box">
+                        <span>Documento y contacto</span>
                         <div class="team-cred-line">
                           <span class="team-cred-chip">Doc: ${escapeHtml(s.documentNumber)}</span>
-                          ${s.phone ? `<span class="team-cred-status">Tel: ${escapeHtml(s.phone)}</span>` : '<span class="team-cred-status">Sin teléfono</span>'}
-                          <span class="team-cred-status">· Aceptó apoyo (${escapeHtml(s.acceptedByName)}${formatShortDate(s.acceptedAt) ? ` · ${formatShortDate(s.acceptedAt)}` : ''})</span>
+                          <span class="team-cred-status">${s.phone ? `Tel: ${escapeHtml(s.phone)}` : 'Sin teléfono'}</span>
                         </div>
-                        <span class="campaign-row-meta">${escapeHtml(locParts.join(' · '))}${s.assignedLeaderName ? ` · Líder: ${escapeHtml(s.assignedLeaderName)}` : ''}</span>
-                        <span class="campaign-row-sub">${escapeHtml(pollText)}</span>
+                      </div>
+                      <div class="disclosure-detail-box">
+                        <span>Territorio y líder</span>
+                        <strong>${escapeHtml(locParts.join(' · '))}${s.assignedLeaderName ? ` · Líder: ${escapeHtml(s.assignedLeaderName)}` : ''}</strong>
+                      </div>
+                      <div class="disclosure-detail-box">
+                        <span>Puesto y mesa</span>
+                        <strong>${escapeHtml(pollText)}</strong>
+                      </div>
+                      <div class="disclosure-detail-box">
+                        <span>Aceptación registrada</span>
+                        <strong>${escapeHtml(s.acceptedByName)}${formatShortDate(s.acceptedAt) ? ` · ${formatShortDate(s.acceptedAt)}` : ''}</strong>
                       </div>
                     </div>
-                    <div class="campaign-row-actions">
-                      <button class="button button-secondary button-sm" type="button" data-edit-supporter="${s.id}">${icon('edit')} Editar</button>
-                      <button class="button button-secondary button-sm" type="button" data-lookup-supporter="${s.id}">${icon('search')} Consultar API</button>
-                      ${canToggleInvalid
-                        ? (s.status === 'invalid'
-                          ? `<button class="button button-secondary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('check')} Verificar</button>`
-                          : `<button class="button button-amber button-sm" type="button" data-supporter-status="${s.id}:invalid">Inválido</button>`)
-                        : ''}
-                      ${canReactivate
-                        ? `<button class="button button-primary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('play')} Reactivar</button>`
-                        : ''}
-                      ${s.status !== 'retired'
-                        ? `<button class="button button-danger button-sm" type="button" data-supporter-status="${s.id}:retired">${icon('trash')} Retirar</button>`
-                        : ''}
+                    <div class="disclosure-actions-bar">
+                      <div class="campaign-row-actions">
+                        <button class="button button-secondary button-sm" type="button" data-edit-supporter="${s.id}">${icon('edit')} Editar</button>
+                        <button class="button button-secondary button-sm" type="button" data-lookup-supporter="${s.id}">${icon('search')} Consultar API</button>
+                        ${canToggleInvalid
+                          ? (s.status === 'invalid'
+                            ? `<button class="button button-secondary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('check')} Verificar</button>`
+                            : `<button class="button button-amber button-sm" type="button" data-supporter-status="${s.id}:invalid">Inválido</button>`)
+                          : ''}
+                        ${canReactivate
+                          ? `<button class="button button-primary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('play')} Reactivar</button>`
+                          : ''}
+                        ${s.status !== 'retired'
+                          ? `<button class="button button-danger button-sm" type="button" data-supporter-status="${s.id}:retired">${icon('trash')} Retirar</button>`
+                          : ''}
+                      </div>
                     </div>
-                  </div>
-                </article>`;
+                  `,
+                });
               }).join('')}
             </div>`}
       </section>
@@ -3827,6 +3958,7 @@ async function performLogout() {
   supporterSearch = '';
   supporterOverlay = null;
   teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+  disclosureState.clear();
   activeNav = null;
   apiDraft = null;
   apiProbeResult = null;

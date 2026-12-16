@@ -1112,6 +1112,142 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   margin-left: auto;
 }
 
+/* ---- Expandable & Collapsible Liquid Glass Cards ---- */
+.disclosure-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.disclosure-toolbar .team-filter-bar {
+  margin-bottom: 0;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.disclosure-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+}
+.disclosure-bulk-btn svg {
+  width: 14px;
+  height: 14px;
+  transition: transform .22s var(--ease-out);
+}
+.disclosure-bulk-btn[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+.disclosure-card {
+  padding: 0;
+  overflow: hidden;
+}
+.disclosure-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
+  padding: 14px 18px;
+  user-select: none;
+  transition: background .18s ease;
+}
+.disclosure-summary::-webkit-details-marker { display: none; }
+.disclosure-summary:hover { background: rgba(255, 255, 255, .42); }
+.disclosure-summary:focus-visible {
+  outline: 2.5px solid rgba(0, 122, 255, .45);
+  outline-offset: -3px;
+  border-radius: 20px;
+}
+.disclosure-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.disclosure-sub {
+  font-size: 13px;
+  color: var(--subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disclosure-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.disclosure-hint {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue);
+  letter-spacing: -.01em;
+}
+.disclosure-hint::before { content: "Expandir"; }
+.disclosure-card[open] > .disclosure-summary .disclosure-hint::before { content: "Contraer"; }
+.disclosure-card[open] > .disclosure-summary {
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, .46);
+}
+.disclosure-card[open] > .disclosure-summary .accordion-chevron {
+  transform: rotate(180deg);
+  background: var(--blue-tint);
+  color: var(--blue);
+}
+.disclosure-body {
+  padding: 16px 18px 18px;
+  display: grid;
+  gap: 14px;
+}
+.disclosure-card[open] > .disclosure-body {
+  animation: drawerOpen .24s var(--ease-out) both;
+}
+.disclosure-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.disclosure-detail-box {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .64);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .94), inset 0 0 0 1px rgba(11, 19, 43, .06);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.disclosure-detail-wide { grid-column: 1 / -1; }
+.disclosure-detail-box > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.disclosure-detail-box > strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.disclosure-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+.disclosure-actions-bar .campaign-row-actions {
+  margin-left: 0;
+  width: 100%;
+  justify-content: flex-end;
+}
+
 /* ---- Team Directory List & Credentials ---- */
 .team-filter-bar {
   display: flex;
@@ -1608,6 +1744,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .campaign-row-main { flex: none; width: 100%; }
   .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; }
   .campaign-row-actions .button { width: 100%; justify-content: center; }
+  .disclosure-details-grid { grid-template-columns: 1fr; }
+  .disclosure-detail-wide { grid-column: auto; }
 }
 
 @media (max-width: 1120px) {
@@ -1698,6 +1836,14 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .complete-actions { flex-direction: column; }
   .complete-actions .button { width: 100%; }
   .campaign-item, .territory-muni-card { padding: 15px; }
+  .disclosure-card { padding: 0; }
+  .disclosure-summary { padding: 12px 14px; gap: 10px; }
+  .disclosure-body { padding: 14px; }
+  .disclosure-details-grid { grid-template-columns: 1fr; }
+  .disclosure-detail-wide { grid-column: auto; }
+  .disclosure-hint { display: none; }
+  .disclosure-toolbar { gap: 10px; }
+  .disclosure-toolbar .disclosure-bulk-btn { flex: none; }
   .campaign-row-head { flex-direction: column; align-items: stretch; gap: 12px; }
   .campaign-row-main { flex: none; width: 100%; }
   .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; }
