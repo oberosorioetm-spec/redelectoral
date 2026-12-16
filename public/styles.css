@@ -1052,6 +1052,82 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   margin-left: auto;
 }
 
+/* ---- Team Directory List & Credentials ---- */
+.team-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.team-filter-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--subtle);
+  background: rgba(11, 19, 43, .055);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.team-filter-chip:hover { color: var(--ink); background: rgba(11, 19, 43, .1); }
+.team-filter-chip.is-active {
+  color: #fff;
+  background: var(--blue);
+  box-shadow: 0 6px 14px -8px rgba(0, 112, 243, .65);
+}
+.team-list-shell {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .64);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92), inset 0 0 0 1px rgba(11, 19, 43, .08);
+  overflow: hidden;
+}
+.team-list-cols {
+  display: grid;
+  grid-template-columns: 1.3fr 1.1fr 1.2fr 1fr;
+  gap: 12px;
+  padding: 13px 20px;
+  border-bottom: 1px solid rgba(11, 19, 43, .08);
+  background: rgba(244, 248, 255, .75);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--subtle);
+}
+.team-list-empty {
+  padding: 28px 20px;
+  text-align: center;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.team-list-empty strong { font-size: 15.5px; font-weight: 650; color: var(--ink); }
+.team-list-empty p { max-width: 560px; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--subtle); }
+.team-cred-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.team-cred-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(0, 112, 243, .09);
+  color: #0b4db5;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.team-cred-status {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--subtle);
+}
+
 /* ---- Team & Territory Grouped Lists ---- */
 .glass-list { display: grid; gap: 12px; }
 .member-card {
@@ -1349,6 +1425,7 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .complete-actions { flex-direction: column; }
   .complete-actions .button { width: 100%; }
   .campaign-row-actions { width: 100%; margin-left: 0; }
+  .team-list-cols { display: none; }
   .metrics-strip-3, .role-guide-grid { grid-template-columns: 1fr; }
   .form-overlay-card { padding: 22px 18px; border-radius: 24px; }
   .glass-card, .login-card { padding: 22px; border-radius: 24px; }

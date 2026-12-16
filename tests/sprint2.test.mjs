@@ -231,6 +231,33 @@ test('#5 Team accounts: create, edit, block/unblock, reset password by chief', a
     const afterReset = await blockedLogin.login('diego.torres', 'DiegoResetPass123!');
     assert.equal(afterReset.status, 200);
     assert.equal(afterReset.data.user.mustChangePassword, true);
+
+    // Delete witness by chief, and delete coordinator then chief by candidate
+    const stateBeforeDelete = await candidate.req('GET', '/api/state');
+    const witnessId = stateBeforeDelete.data.team.find((m) => m.role === 'witness')?.id;
+    const chiefId = stateBeforeDelete.data.chief?.id;
+    assert.ok(witnessId);
+    assert.ok(chiefId);
+
+    // Chief cannot delete the candidate or themselves via /api/team/:id
+    const chiefDeleteChief = await chief.req('DELETE', `/api/team/${chiefId}`);
+    assert.equal(chiefDeleteChief.status, 404);
+
+    // Chief can delete witness
+    const delWitness = await chief.req('DELETE', `/api/team/${witnessId}`);
+    assert.equal(delWitness.status, 200);
+
+    // Candidate can delete leader and chief; deleted member's active session is invalidated
+    const delLeader = await candidate.req('DELETE', `/api/team/${leaderId}`);
+    assert.equal(delLeader.status, 200);
+    assert.equal((await blockedLogin.req('GET', '/api/state')).data.user, null);
+
+    const delChief = await candidate.req('DELETE', `/api/team/${chiefId}`);
+    assert.equal(delChief.status, 200);
+
+    const stateAfterDelete = await candidate.req('GET', '/api/state');
+    assert.equal(stateAfterDelete.data.chief, null);
+    assert.equal(stateAfterDelete.data.team.some((m) => m.id === witnessId || m.id === leaderId), false);
   } finally {
     await env.cleanup();
   }
