@@ -84,6 +84,10 @@ CREATE TABLE IF NOT EXISTS public.supporters (
   api_result_confirmed boolean NOT NULL DEFAULT FALSE,
   retired_by_name text,
   retired_at timestamptz,
+  voted boolean NOT NULL DEFAULT FALSE,
+  voted_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+  voted_by_name text,
+  voted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT NOW(),
   updated_at timestamptz NOT NULL DEFAULT NOW(),
   UNIQUE (campaign_id, document_number)

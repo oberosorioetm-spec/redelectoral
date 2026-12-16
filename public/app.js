@@ -23,6 +23,8 @@ let supporterOverlay = null; // null | { mode: 'create' | 'edit', supporterId?: 
 let goalRoleFilter = 'all';
 let goalSearch = '';
 let goalEditOverlay = null; // null | { memberId: number, displayName: string, username: string, role: string, eligible: number, currentTarget: number, draftTarget: string }
+let sweepFilter = 'all'; // 'all' | 'pending' | 'voted'
+let sweepSearch = '';
 let auditEntityFilter = 'all';
 let auditSearch = '';
 let newLocalityKind = 'barrio';
@@ -54,6 +56,8 @@ function resetSessionUiState() {
   goalRoleFilter = 'all';
   goalSearch = '';
   goalEditOverlay = null;
+  sweepFilter = 'all';
+  sweepSearch = '';
   auditEntityFilter = 'all';
   auditSearch = '';
   disclosureState.clear();
@@ -314,6 +318,9 @@ function getRoleNavItems() {
   const teamCount = state?.team?.length ?? null;
   const muniCount = state?.territories?.municipalities?.length ?? null;
 
+  const supSummary = state?.supportersSummary || { eligible: 0, verified: 0, voted: 0 };
+  const sweepBadge = `${supSummary.voted ?? 0}/${supSummary.verified ?? 0}`;
+
   if (role === 'global_admin') {
     const totalUsers = state?.systemOverview?.counts?.totalUsers ?? null;
     const apiReady = Boolean(state?.apiConfig?.baseUrl);
@@ -333,11 +340,12 @@ function getRoleNavItems() {
         { id: 'territories', label: 'Territorios', icon: 'pin', live: false, badge: 'Pronto', description: 'Disponible al completar el alcance territorial de la campaña.' },
         { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta y corrige los simpatizantes registrados en toda la campaña.' },
         { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Supervisa el avance de metas por coordinador y líder.' },
+        { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: false, badge: 'Pronto', description: 'Marca votantes verificados y consulta el conteo automático por mesa.' },
         { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el resumen ejecutivo, la auditoría de cambios y descarga reportes.' },
       ];
     }
     const totalPeople = (teamCount || 0) + (state?.chief ? 1 : 0);
-    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const eligibleSupporters = supSummary.eligible ?? 0;
     const totalTeamTarget = Number(state?.chief?.goalTarget || 0) + (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     const auditCount = (state?.auditLogs || []).length;
@@ -347,11 +355,12 @@ function getRoleNavItems() {
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
+      { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
   }
   if (role === 'chief') {
-    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const eligibleSupporters = supSummary.eligible ?? 0;
     const totalTeamTarget = (state?.team || []).reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     const auditCount = (state?.auditLogs || []).length;
@@ -361,31 +370,32 @@ function getRoleNavItems() {
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: false, badge: 'Pronto', description: 'Registra puestos de votación y mesas por municipio para validar la captura.' },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
+      { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'witnesses', label: 'Testigos', icon: 'shield', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas y confirma su asistencia el día electoral.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
   }
   if (role === 'coordinator') {
-    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const eligibleSupporters = supSummary.eligible ?? 0;
     const coordTarget = Number(state?.user?.goalTarget || 0);
     const goalsPctBadge = coordTarget > 0 ? `${Math.round((eligibleSupporters / coordTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'zone', label: 'Mi municipio y líderes', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas de zona', icon: 'target', live: true, badge: goalsPctBadge },
-      { id: 'witnesses', label: 'Testigos y barrido', icon: 'shield', live: false, badge: 'Pronto', description: 'Consulta testigos de tu municipio, confirma su asistencia y marca el barrido.' },
+      { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'reports', label: 'Reportes de zona', icon: 'file', live: true, badge: String(eligibleSupporters) },
     ];
   }
   if (role === 'leader') {
-    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
+    const eligibleSupporters = supSummary.eligible ?? 0;
     const myTarget = Number(state?.user?.goalTarget || 0);
     const goalsPctBadge = myTarget > 0 ? `${Math.round((eligibleSupporters / myTarget) * 100)}%` : String(eligibleSupporters);
     return [
       { id: 'territory', label: 'Mi territorio', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Mi meta', icon: 'target', live: true, badge: goalsPctBadge },
-      { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: false, badge: 'Pronto', description: 'Marca o desmarca qué simpatizantes verificados ya votaron en la jornada electoral.' },
+      { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
     ];
   }
   return [
@@ -2283,13 +2293,15 @@ function renderManagementDashboard() {
       ? 'supporters'
       : activeNav === 'goals'
         ? 'goals'
-        : activeNav === 'audit'
-          ? 'audit'
-          : activeNav === 'team'
-            ? 'team'
-            : isCandidate
-              ? 'resumen'
-              : 'team';
+        : activeNav === 'sweep'
+          ? 'sweep'
+          : activeNav === 'audit'
+            ? 'audit'
+            : activeNav === 'team'
+              ? 'team'
+              : isCandidate
+                ? 'resumen'
+                : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2309,9 +2321,11 @@ function renderManagementDashboard() {
         ? 'Simpatizantes'
         : currentSection === 'goals'
           ? 'Metas de campaña'
-          : currentSection === 'audit'
-            ? 'Auditoría y reportes'
-            : 'Territorios de campaña';
+          : currentSection === 'sweep'
+            ? 'Barrido electoral'
+            : currentSection === 'audit'
+              ? 'Auditoría y reportes'
+              : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
@@ -2320,11 +2334,13 @@ function renderManagementDashboard() {
         ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
         : currentSection === 'goals'
           ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
-          : currentSection === 'audit'
-            ? 'Resumen ejecutivo por territorio, descargas CSV de campaña y trazabilidad de cambios con autor y fecha.'
-            : campaign?.scope_type === 'municipality'
-              ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-              : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+          : currentSection === 'sweep'
+            ? 'Marca o desmarca votantes verificados y consulta el conteo automático por puesto y mesa (excluye inválidos y retirados).'
+            : currentSection === 'audit'
+              ? 'Resumen ejecutivo por territorio, descargas Excel de campaña y trazabilidad de cambios con autor y fecha.'
+              : campaign?.scope_type === 'municipality'
+                ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+                : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2344,9 +2360,11 @@ function renderManagementDashboard() {
         ? renderSupportersMetricsHtml(supSummary)
         : currentSection === 'goals'
           ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
-          : currentSection === 'audit'
-            ? renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities })
-            : '';
+          : currentSection === 'sweep'
+            ? renderSweepMetricsHtml(state.supporters || [], supSummary)
+            : currentSection === 'audit'
+              ? renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities })
+              : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2373,9 +2391,11 @@ function renderManagementDashboard() {
         ? renderSupportersSection()
         : currentSection === 'goals'
           ? renderManagementGoalsSection({ coordinators, leaders })
-          : currentSection === 'audit'
-            ? renderAuditReportsSection({ municipalities, localities, coordinators, leaders })
-            : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+          : currentSection === 'sweep'
+            ? renderSweepSection({ isScopedRole: false })
+            : currentSection === 'audit'
+              ? renderAuditReportsSection({ municipalities, localities, coordinators, leaders })
+              : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2460,6 +2480,9 @@ function renderManagementDashboard() {
   } else if (currentSection === 'goals') {
     syncGoalEditOverlay();
     bindGoalsEvents();
+  } else if (currentSection === 'sweep') {
+    closeFocusOverlay();
+    bindSweepEvents();
   } else if (currentSection === 'audit') {
     closeFocusOverlay();
     bindAuditReportsEvents();
@@ -3220,6 +3243,14 @@ function renderCoordinatorDashboard() {
     renderCoordinatorGoalsDashboard();
     return;
   }
+  if (activeNav === 'sweep') {
+    renderScopedSweepDashboard({
+      title: 'Barrido electoral de zona',
+      subtitle: 'Marca o desmarca qué simpatizantes verificados de tus líderes supervisados ya votaron.',
+      eyebrow: `Coordinador · ${state.campaign?.name || 'Campaña'}`,
+    });
+    return;
+  }
   if (activeNav === 'reports') {
     renderCoordinatorReportsDashboard();
     return;
@@ -3311,6 +3342,14 @@ function renderLeaderDashboard() {
   }
   if (activeNav === 'goals') {
     renderLeaderGoalsDashboard();
+    return;
+  }
+  if (activeNav === 'sweep') {
+    renderScopedSweepDashboard({
+      title: 'Barrido electoral',
+      subtitle: 'Marca o desmarca qué simpatizantes verificados tuyos ya votaron durante la jornada electoral.',
+      eyebrow: `Líder · ${state.campaign?.name || 'Campaña'}`,
+    });
     return;
   }
 
@@ -4673,6 +4712,253 @@ function renderCoordinatorReportsDashboard() {
     </section>
   `);
   bindAuditReportsEvents();
+  animateCounters();
+}
+
+/* ================= Barrido Electoral (#33, #34) ================= */
+function groupSweepTables(verifiedSupporters) {
+  const map = new Map();
+  for (const s of verifiedSupporters) {
+    const place = s.pollingPlace || 'Puesto sin definir';
+    const table = s.pollingTable || '—';
+    const muni = s.municipalityName || 'Sin municipio';
+    const key = `${muni}||${place}||${table}`;
+    if (!map.has(key)) {
+      map.set(key, { key, municipalityName: muni, pollingPlace: place, pollingTable: table, total: 0, voted: 0 });
+    }
+    const row = map.get(key);
+    row.total += 1;
+    if (s.voted) row.voted += 1;
+  }
+  return [...map.values()].sort((a, b) => (
+    a.municipalityName.localeCompare(b.municipalityName, 'es-CO')
+    || a.pollingPlace.localeCompare(b.pollingPlace, 'es-CO')
+    || String(a.pollingTable).localeCompare(String(b.pollingTable), 'es-CO', { numeric: true })
+  ));
+}
+
+function renderSweepMetricsHtml(supporters, supSummary) {
+  const verified = (supporters || []).filter((s) => s.status === 'verified');
+  const votedCount = verified.filter((s) => s.voted).length;
+  const pendingVoteCount = verified.length - votedCount;
+  const turnoutPct = verified.length > 0 ? Math.round((votedCount / verified.length) * 100) : 0;
+  const tables = groupSweepTables(verified);
+  const pendingSetup = Number(supSummary?.pending || 0);
+
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Ya votaron</span><strong data-count="${votedCount}">${votedCount}</strong><small>${turnoutPct}% de verificados</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Faltan por votar</span><strong data-count="${pendingVoteCount}">${pendingVoteCount}</strong><small>${verified.length ? 'Verificados en curso' : 'Sin verificados aún'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Verificados activos</span><strong data-count="${verified.length}">${verified.length}</strong><small>${pendingSetup > 0 ? `${pendingSetup} pend. de puesto/mesa` : 'Aptos para barrido'}</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Mesas con votos</span><strong data-count="${tables.length}">${tables.length}</strong><small>Conteo automático por mesa</small></div>
+  </div>`;
+}
+
+function renderSweepSection({ isScopedRole = false } = {}) {
+  const allSupporters = state.supporters || [];
+  const verified = allSupporters.filter((s) => s.status === 'verified');
+  const pendingSupporters = allSupporters.filter((s) => s.status === 'pending');
+  const votedCount = verified.filter((s) => s.voted).length;
+  const pendingVoteCount = verified.length - votedCount;
+  const turnoutPct = verified.length > 0 ? Math.round((votedCount / verified.length) * 100) : 0;
+  const complete = verified.length > 0 && votedCount === verified.length;
+  const tables = groupSweepTables(verified);
+  const searchTerm = sweepSearch.trim().toLocaleLowerCase('es-CO');
+
+  const visible = verified.filter((s) => {
+    if (sweepFilter === 'pending' && s.voted) return false;
+    if (sweepFilter === 'voted' && !s.voted) return false;
+    if (!searchTerm) return true;
+    return [s.fullName, s.documentNumber, s.pollingPlace, s.pollingTable, s.municipalityName, s.assignedLeaderName]
+      .filter(Boolean)
+      .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
+  });
+
+  const filters = [
+    { id: 'all', label: `Todos (${verified.length})` },
+    { id: 'pending', label: `Por votar (${pendingVoteCount})` },
+    { id: 'voted', label: `Ya votaron (${votedCount})` },
+  ];
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card goal-hero-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head" style="margin-bottom:0">
+          <div>
+            <h2>Avance del barrido electoral</h2>
+            <p>Solo participan simpatizantes verificados activos; inválidos y retirados quedan excluidos automáticamente.</p>
+          </div>
+          <span class="pill ${complete ? 'pill-green' : verified.length ? 'pill-blue' : ''}">${complete ? '100% votado' : verified.length ? 'En jornada' : 'Sin verificados'}</span>
+        </div>
+        <div class="goal-progress-wrap">
+          <div class="goal-progress-head">
+            <div class="goal-progress-numbers">
+              <strong>${votedCount}</strong>
+              <span>de ${verified.length} simpatizantes verificados votaron</span>
+            </div>
+            <span class="goal-progress-pct ${complete ? 'is-complete' : ''}">${turnoutPct}%</span>
+          </div>
+          <div class="goal-progress-track" aria-hidden="true">
+            <div class="goal-progress-fill ${complete ? 'is-complete' : ''}" style="width:${turnoutPct}%"></div>
+          </div>
+        </div>
+        ${pendingSupporters.length > 0 ? `
+          <div class="notice" style="margin-top:4px;margin-bottom:0">
+            ${icon('info')}
+            <span>Tienes <strong>${pendingSupporters.length}</strong> ${pendingSupporters.length === 1 ? 'simpatizante pendiente' : 'simpatizantes pendientes'} por completar puesto y mesa antes de aparecer en el barrido.</span>
+            <button type="button" class="button button-secondary button-sm" data-sweep-go-supporters style="margin-left:auto">Completar en Simpatizantes</button>
+          </div>
+        ` : ''}
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Totales automáticos por mesa</h2>
+            <p>Se calculan automáticamente a partir de las marcas de barrido; no se permiten totales manuales.</p>
+          </div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${tables.length} ${tables.length === 1 ? 'mesa' : 'mesas'}</span>
+            ${tables.length > 0 ? renderBulkDisclosureButton('sweep-table:') : ''}
+          </div>
+        </div>
+        ${tables.length === 0
+          ? `<div class="empty-state">Aún no hay simpatizantes verificados con puesto y mesa asignados.</div>`
+          : `<div class="campaign-list">
+              ${tables.map((t) => {
+                const tPct = t.total > 0 ? Math.round((t.voted / t.total) * 100) : 0;
+                const tComplete = t.total > 0 && t.voted === t.total;
+                return renderDisclosureCard({
+                  key: `sweep-table:${t.key}`,
+                  defaultOpen: false,
+                  avatarHtml: `<span class="member-avatar">${escapeHtml(String(t.pollingTable).slice(0, 3))}</span>`,
+                  titleHtml: `
+                    <strong>${escapeHtml(t.pollingPlace)} · Mesa ${escapeHtml(t.pollingTable)}</strong>
+                    <span class="pill ${tComplete ? 'pill-green' : 'pill-blue'}">${t.voted} / ${t.total} votaron</span>
+                  `,
+                  subtitleHtml: `${escapeHtml(t.municipalityName)} · ${tPct}% de participación · Faltan ${t.total - t.voted}`,
+                  bodyHtml: `
+                    <div class="goal-progress-wrap">
+                      <div class="goal-progress-head">
+                        <div class="goal-progress-numbers">
+                          <strong>${t.voted}</strong>
+                          <span>de ${t.total} votantes verificados en esta mesa</span>
+                        </div>
+                        <span class="goal-progress-pct ${tComplete ? 'is-complete' : ''}">${tPct}%</span>
+                      </div>
+                      <div class="goal-progress-track" aria-hidden="true">
+                        <div class="goal-progress-fill ${tComplete ? 'is-complete' : ''}" style="width:${tPct}%"></div>
+                      </div>
+                    </div>
+                  `,
+                });
+              }).join('')}
+            </div>`}
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:4" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Lista de votación</h2>
+            <p>Marca cuando el simpatizante haya votado o deshaz la marca si hubo un error.</p>
+          </div>
+          <span class="pill pill-blue">${visible.length} visibles</span>
+        </div>
+
+        <div class="supporter-toolbar">
+          <div class="supporter-search">
+            <span class="supporter-search-ico">${icon('search')}</span>
+            <input id="sweep-search-input" type="search" value="${escapeHtml(sweepSearch)}" placeholder="Buscar por nombre, documento, puesto o mesa…" aria-label="Buscar simpatizantes en barrido" />
+          </div>
+        </div>
+
+        ${verified.length > 0 ? `
+          <div class="disclosure-toolbar">
+            <div class="team-filter-bar" role="tablist" aria-label="Filtrar barrido por estado de voto">
+              ${filters.map((f) => `<button type="button" class="team-filter-chip ${sweepFilter === f.id ? 'is-active' : ''}" data-sweep-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${visible.length === 0
+          ? `<div class="team-list-shell">
+              <div class="team-list-empty">
+                <strong>${verified.length === 0 ? 'Sin simpatizantes verificados para barrido' : 'Sin resultados con ese filtro'}</strong>
+                <p>${verified.length === 0
+                  ? 'Verifica puesto y mesa en Simpatizantes para habilitar a tus apoyos en el barrido electoral.'
+                  : 'Cambia la búsqueda o selecciona otra pestaña.'}</p>
+              </div>
+            </div>`
+          : `<div class="campaign-list">
+              ${visible.map((s) => `
+                <article class="campaign-item sweep-voter-row ${s.voted ? 'is-voted' : ''}">
+                  <div class="sweep-voter-main">
+                    <span class="member-avatar ${s.voted ? 'is-voted' : ''}">${s.voted ? icon('check') : escapeHtml(initials(s.fullName))}</span>
+                    <div class="sweep-voter-copy">
+                      <div class="sweep-voter-head">
+                        <strong>${escapeHtml(s.fullName)}</strong>
+                        <span class="pill ${s.voted ? 'pill-green' : 'pill-amber'}">${s.voted ? 'Ya votó' : 'Por votar'}</span>
+                      </div>
+                      <p>Doc: ${escapeHtml(s.documentNumber)} · ${escapeHtml(s.pollingPlace || 'Sin puesto')} · Mesa ${escapeHtml(s.pollingTable || '—')}${s.municipalityName ? ` · ${escapeHtml(s.municipalityName)}` : ''}</p>
+                      ${s.voted && s.votedByName
+                        ? `<small class="sweep-voter-meta">Marcado por ${escapeHtml(s.votedByName)}${formatDateTimeCo(s.votedAt) ? ` · ${escapeHtml(formatDateTimeCo(s.votedAt))}` : ''}</small>`
+                        : (!isScopedRole && s.assignedLeaderName ? `<small class="sweep-voter-meta">Líder: ${escapeHtml(s.assignedLeaderName)}</small>` : '')}
+                    </div>
+                  </div>
+                  <div class="sweep-voter-actions">
+                    <button
+                      type="button"
+                      class="button ${s.voted ? 'button-secondary' : 'button-primary'} button-sm"
+                      data-toggle-sweep="${s.id}"
+                      data-next-voted="${s.voted ? 'false' : 'true'}"
+                    >${s.voted ? 'Deshacer voto' : `${icon('check')} Marcar voto`}</button>
+                  </div>
+                </article>
+              `).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function bindSweepEvents() {
+  document.querySelectorAll('[data-sweep-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    sweepFilter = btn.dataset.sweepFilter;
+    render();
+  }));
+
+  bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; });
+
+  document.querySelector('[data-sweep-go-supporters]')?.addEventListener('click', () => {
+    activeNav = 'supporters';
+    render();
+  });
+
+  document.querySelectorAll('[data-toggle-sweep]').forEach((btn) => btn.addEventListener('click', async () => {
+    const supporterId = Number(btn.dataset.toggleSweep);
+    const nextVoted = btn.dataset.nextVoted === 'true';
+    btn.disabled = true;
+    try {
+      await api(`/api/supporters/${supporterId}/sweep`, {
+        method: 'POST',
+        body: JSON.stringify({ voted: nextVoted }),
+      });
+      await refreshState();
+      showToast(nextVoted ? 'Voto registrado en el barrido' : 'Marca de voto deshecha');
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
+  }));
+}
+
+function renderScopedSweepDashboard({ title, subtitle, eyebrow }) {
+  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0, voted: 0 };
+  renderWithSidebar(`
+    ${pageIntro(title, subtitle, eyebrow)}
+    ${renderSweepMetricsHtml(state.supporters || [], supSummary)}
+    ${renderSweepSection({ isScopedRole: state.user.role === 'leader' })}
+  `);
+  bindSweepEvents();
   animateCounters();
 }
 
