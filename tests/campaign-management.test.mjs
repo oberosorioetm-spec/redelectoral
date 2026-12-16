@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../lib/app.mjs';
+
+class Client {
+  constructor(baseUrl) {
+    this.baseUrl = baseUrl;
+    this.cookie = '';
+    this.csrf = '';
+  }
+
+  async req(method, path, body) {
+    const headers = {};
+    if (this.cookie) headers.Cookie = this.cookie;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (method !== 'GET' && this.csrf) headers['X-CSRF-Token'] = this.csrf;
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) this.cookie = setCookie.split(';')[0];
+    const data = await res.json().catch(() => ({}));
+    if (data.csrf) this.csrf = data.csrf;
+    return { status: res.status, data };
+  }
+}
+
+async function startEnv() {
+  const dir = mkdtempSync(join(tmpdir(), 'red-electoral-campaigns-'));
+  const dbPath = join(dir, 'campaign.sqlite');
+  const app = createApp({
+    dbPath,
+    adminUser: 'admin',
+    adminPassword: 'AdminPassword123!',
+    quiet: true,
+  });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const { port } = app.server.address();
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    cleanup: async () => {
+      await app.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+test('Global admin lists, creates, edits, suspends/reactivates, and deletes campaigns cleanly', async () => {
+  const env = await startEnv();
+  try {
+    const admin = new Client(env.baseUrl);
+    assert.equal((await admin.req('POST', '/api/login', { username: 'admin', password: 'AdminPassword123!' })).status, 200);
+    assert.equal((await admin.req('GET', '/api/state')).data.campaigns.length, 0);
+
+    // Create candidate account to test suspension effects
+    assert.equal((await admin.req('POST', '/api/admin/candidate', {
+      displayName: 'María Gómez',
+      username: 'maria.gomez',
+      temporaryPassword: 'TempPassword123!',
+    })).status, 201);
+
+    const candidate = new Client(env.baseUrl);
+    assert.equal((await candidate.req('POST', '/api/login', { username: 'maria.gomez', password: 'TempPassword123!' })).status, 200);
+    assert.equal((await candidate.req('POST', '/api/change-password', { password: 'CandidatePass123!', confirmPassword: 'CandidatePass123!' })).status, 200);
+
+    // Admin creates two campaigns directly
+    const created1 = await admin.req('POST', '/api/admin/campaigns', {
+      name: 'Frente Antioquia 2027',
+      scopeType: 'department',
+      department: 'Antioquia',
+    });
+    assert.equal(created1.status, 201);
+    assert.equal(created1.data.campaigns.length, 1);
+
+    const created2 = await admin.req('POST', '/api/admin/campaigns', {
+      name: 'Unidos Medellín',
+      scopeType: 'municipality',
+      department: 'Antioquia',
+      municipality: 'Medellín',
+    });
+    assert.equal(created2.status, 201);
+    assert.equal(created2.data.campaigns.length, 2);
+
+    // Non-admin cannot touch admin campaign routes
+    const candidateCreate = await candidate.req('POST', '/api/admin/campaigns', {
+      name: 'Hack',
+      scopeType: 'department',
+      department: 'Cundinamarca',
+    });
+    assert.equal(candidateCreate.status, 403);
+
+    // Edit first campaign
+    const id1 = created1.data.campaign.id;
+    const edited = await admin.req('PATCH', `/api/admin/campaigns/${id1}`, {
+      name: 'Frente Envigado 2027',
+      scopeType: 'municipality',
+      department: 'Antioquia',
+      municipality: 'Envigado',
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.campaign.name, 'Frente Envigado 2027');
+    assert.equal(edited.data.campaign.municipality, 'Envigado');
+
+    // Suspend first campaign -> non-admin login blocked while suspended
+    const suspended = await admin.req('POST', `/api/admin/campaigns/${id1}/suspend`, { suspended: true });
+    assert.equal(suspended.status, 200);
+    assert.equal(suspended.data.campaign.status, 'suspended');
+
+    const candidateBlockedLogin = new Client(env.baseUrl);
+    const blockedAttempt = await candidateBlockedLogin.req('POST', '/api/login', {
+      username: 'maria.gomez',
+      password: 'CandidatePass123!',
+    });
+    assert.equal(blockedAttempt.status, 403);
+
+    // Reactivate first campaign -> candidate can log in again
+    const reactivated = await admin.req('POST', `/api/admin/campaigns/${id1}/suspend`, { suspended: false });
+    assert.equal(reactivated.status, 200);
+    assert.equal(reactivated.data.campaign.status, 'active');
+
+    assert.equal((await candidateBlockedLogin.req('POST', '/api/login', {
+      username: 'maria.gomez',
+      password: 'CandidatePass123!',
+    })).status, 200);
+
+    // Delete second campaign
+    const id2 = created2.data.campaign.id;
+    const deleted = await admin.req('DELETE', `/api/admin/campaigns/${id2}`);
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.campaigns.length, 1);
+    assert.equal(deleted.data.campaigns[0].id, id1);
+  } finally {
+    await env.cleanup();
+  }
+});

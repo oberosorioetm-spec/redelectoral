@@ -12,6 +12,7 @@ let newMemberRole = 'coordinator';
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
+let adminCampaignDrawer = null; // null | { mode: 'create' | 'edit', campaignId?: number, name: string, scopeType: 'department' | 'municipality', department: string, municipality: string, customMunicipality: string, useCustomMuni: boolean }
 let toastTimer;
 
 const getColombiaCatalog = () => window.COLOMBIA_DIVIPOLA || {};
@@ -49,6 +50,11 @@ const icon = (name, cls = '') => {
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+    play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
   };
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
@@ -529,6 +535,7 @@ async function login(event) {
     const body = Object.fromEntries(new FormData(form));
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
     activeDrawer = null;
+    adminCampaignDrawer = null;
     activeNav = null;
     apiDraft = null;
     apiProbeResult = null;
@@ -653,6 +660,8 @@ function renderAdminDashboard() {
   const counts = overview.counts;
   const chief = overview.accounts.find((a) => a.role === 'chief');
   const candidateLabel = !candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa';
+  const campaignsList = Array.isArray(state.campaigns) ? state.campaigns : (campaign ? [campaign] : []);
+  const campaignSuspended = campaign?.status === 'suspended';
   const scopeText = campaign
     ? (campaign.scope_type === 'department' ? `Departamento · ${campaign.department}` : `Municipio · ${campaign.municipality}`)
     : 'Territorio sin definir';
@@ -669,9 +678,9 @@ function renderAdminDashboard() {
     {
       title: '2. Alcance de campaña',
       detail: campaign ? `${campaign.name} · ${scopeText}` : 'El candidato define departamento o municipio al entrar.',
-      status: campaign ? 'Configurada' : 'Pendiente',
-      tone: campaign ? 'pill-green' : 'pill-amber',
-      actionLabel: 'Ver ficha',
+      status: !campaign ? 'Pendiente' : campaignSuspended ? 'Suspendida' : 'Configurada',
+      tone: !campaign || campaignSuspended ? 'pill-amber' : 'pill-green',
+      actionLabel: 'Ver campañas',
       jump: 'campaign',
     },
     {
@@ -712,8 +721,8 @@ function renderAdminDashboard() {
     )}
     <div class="metrics-strip">
       <div class="metric-pill anim-rise" style="--stagger:1" data-glass>
-        <span>Campaña única</span>
-        <strong>${campaign ? 'Activa' : 'Pendiente'}</strong>
+        <span>Campañas creadas</span>
+        <strong>${campaignsList.length === 0 ? 'Pendiente' : campaignSuspended ? 'Suspendida' : `${campaignsList.length} activa${campaignsList.length === 1 ? '' : 's'}`}</strong>
         <small>${escapeHtml(campaign ? campaign.name : 'Sin configurar')}</small>
       </div>
       <div class="metric-pill anim-rise" style="--stagger:2" data-glass>
@@ -758,7 +767,7 @@ function renderAdminDashboard() {
 
       <section class="glass-card anim-rise" style="--stagger:4" data-glass>
         <details class="glass-accordion" open>
-          ${accordionHead('Ficha de operación', `<span class="pill">${campaign ? 'Activa' : 'Inicial'}</span>`)}
+          ${accordionHead('Ficha de operación', `<span class="pill ${!campaign ? '' : campaignSuspended ? 'pill-amber' : 'pill-green'}">${!campaign ? 'Inicial' : campaignSuspended ? 'Suspendida' : 'Activa'}</span>`)}
           <div class="accordion-body">
             <div class="grouped-list">
               <div class="grouped-row"><span class="kv-label">Campaña</span><strong class="kv-value">${escapeHtml(campaign?.name || 'Pendiente')}</strong></div>
@@ -782,77 +791,341 @@ function renderAdminDashboard() {
   animateCounters();
 }
 
+function buildAdminCampaignDraft(campaign = null) {
+  if (!campaign) {
+    return {
+      mode: 'create',
+      name: '',
+      scopeType: 'department',
+      department: '',
+      municipality: '',
+      customMunicipality: '',
+      useCustomMuni: false,
+    };
+  }
+  const munis = getColombiaMunicipalities(campaign.department);
+  const currentMuni = campaign.municipality || '';
+  const inCatalog = !currentMuni || munis.includes(currentMuni);
+  return {
+    mode: 'edit',
+    campaignId: Number(campaign.id),
+    name: campaign.name || '',
+    scopeType: campaign.scope_type || 'department',
+    department: campaign.department || '',
+    municipality: inCatalog ? currentMuni : '__other__',
+    customMunicipality: inCatalog ? '' : currentMuni,
+    useCustomMuni: Boolean(currentMuni && !inCatalog),
+  };
+}
+
+function renderAdminCampaignEditorForm(draft, formId, submitLabel) {
+  const departments = getColombiaDepartments();
+  const hasKnownDept = !draft.department || departments.includes(draft.department);
+  const municipalities = getColombiaMunicipalities(draft.department);
+  const selectedMuni = draft.useCustomMuni ? '__other__' : draft.municipality;
+
+  return `
+    <form id="${formId}">
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="${formId}-name">Nombre de la campaña</label>
+          <input id="${formId}-name" name="name" required maxlength="80" value="${escapeHtml(draft.name)}" placeholder="Ej. Unidos por Antioquia 2027" />
+        </div>
+        <div class="field span-2">
+          <span class="group-label">Alcance territorial</span>
+          <div class="segmented">
+            <label class="scope-option ${draft.scopeType === 'department' ? 'selected' : ''}">
+              <input type="radio" name="scopeType" value="department" ${draft.scopeType === 'department' ? 'checked' : ''} />
+              <span class="radio-dot"></span>
+              <span class="scope-option-copy"><strong>Departamento</strong><span>Todo el departamento</span></span>
+            </label>
+            <label class="scope-option ${draft.scopeType === 'municipality' ? 'selected' : ''}">
+              <input type="radio" name="scopeType" value="municipality" ${draft.scopeType === 'municipality' ? 'checked' : ''} />
+              <span class="radio-dot"></span>
+              <span class="scope-option-copy"><strong>Municipio</strong><span>Un solo municipio</span></span>
+            </label>
+          </div>
+        </div>
+        <div class="field ${draft.scopeType === 'municipality' ? '' : 'span-2'}">
+          <label for="${formId}-dept">Departamento</label>
+          <select id="${formId}-dept" name="department" required>
+            <option value="">Selecciona un departamento</option>
+            ${!hasKnownDept ? `<option value="${escapeHtml(draft.department)}" selected>${escapeHtml(draft.department)}</option>` : ''}
+            ${departments.map((d) => `<option value="${escapeHtml(d)}" ${draft.department === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+          </select>
+        </div>
+        ${draft.scopeType === 'municipality' ? `
+          <div class="field">
+            <label for="${formId}-muni">Municipio</label>
+            <select id="${formId}-muni" name="municipalitySelect" ${draft.useCustomMuni ? '' : 'required'} ${!draft.department ? 'disabled' : ''}>
+              <option value="">${draft.department ? 'Selecciona un municipio' : 'Elige primero el departamento'}</option>
+              ${municipalities.map((m) => `<option value="${escapeHtml(m)}" ${selectedMuni === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+              <option value="__other__" ${draft.useCustomMuni ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>
+            </select>
+          </div>
+        ` : ''}
+        ${draft.scopeType === 'municipality' && draft.useCustomMuni ? `
+          <div class="field span-2">
+            <label for="${formId}-muni-custom">Nombre del municipio</label>
+            <input id="${formId}-muni-custom" name="customMunicipality" required maxlength="80" value="${escapeHtml(draft.customMunicipality)}" placeholder="Escribe el municipio" />
+          </div>
+        ` : ''}
+      </div>
+      <p class="form-error" id="${formId}-error" role="alert" hidden></p>
+      <div class="inline-drawer-actions">
+        <button class="button button-secondary" type="button" data-cancel-campaign-drawer>Cancelar</button>
+        <button class="button button-primary" type="submit">${escapeHtml(submitLabel)}</button>
+      </div>
+    </form>
+  `;
+}
+
 function renderAdminCampaign() {
-  const campaign = state.campaign;
+  const campaigns = Array.isArray(state.campaigns) && state.campaigns.length
+    ? state.campaigns
+    : (state.campaign ? [state.campaign] : []);
   const candidate = state.candidate;
   const overview = getAdminOverview();
   const chief = overview.accounts.find((a) => a.role === 'chief');
-  const scopeText = campaign
-    ? (campaign.scope_type === 'department' ? `Departamento de ${campaign.department}` : `${campaign.municipality}, ${campaign.department}`)
-    : 'Pendiente';
+
+  const holdersSummary = `Candidato: ${candidate ? `@${candidate.username}` : 'sin crear'} · Jefe: ${chief ? `@${chief.username}` : 'sin crear'} · ${overview.counts.municipalities} municipios · ${overview.counts.localities} barrios/veredas`;
+
+  const campaignListHtml = campaigns.length === 0
+    ? `
+      <div class="notice">${icon('info')}<span>Aún no hay campañas creadas. Puedes crearla directamente aquí o esperar a que el candidato la configure al ingresar.</span></div>
+      <div class="action-row">
+        <button class="button button-primary" type="button" id="open-create-campaign">${icon('plus')} Crear campaña</button>
+        <button class="button button-secondary" type="button" id="go-admin-users">${icon('people')} Ir a Usuarios y contraseñas</button>
+      </div>
+    `
+    : `<div class="campaign-list">
+        ${campaigns.map((c) => {
+          const cid = Number(c.id || 1);
+          const isSuspended = c.status === 'suspended';
+          const isEditing = adminCampaignDrawer?.mode === 'edit' && adminCampaignDrawer.campaignId === cid;
+          const scopeLabel = c.scope_type === 'department' ? 'Departamental' : 'Municipal';
+          const placeLabel = c.scope_type === 'department'
+            ? `Departamento de ${c.department}`
+            : `${c.municipality}, ${c.department}`;
+
+          return `
+            <article class="campaign-item ${isSuspended ? 'is-suspended' : ''}">
+              <div class="campaign-row-head">
+                <div class="campaign-row-main">
+                  <span class="campaign-row-icon">${icon('globe')}</span>
+                  <div class="campaign-row-copy">
+                    <div class="campaign-title-line">
+                      <strong>${escapeHtml(c.name)}</strong>
+                      <span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span>
+                      <span class="pill pill-blue">${scopeLabel}</span>
+                    </div>
+                    <span class="campaign-row-meta">${escapeHtml(placeLabel)}</span>
+                    <span class="campaign-row-sub">${escapeHtml(holdersSummary)}</span>
+                  </div>
+                </div>
+                <div class="campaign-row-actions">
+                  <button class="button button-secondary button-sm" type="button" data-edit-campaign="${cid}">${icon('edit')} Editar</button>
+                  <button class="button ${isSuspended ? 'button-secondary' : 'button-amber'} button-sm" type="button" data-suspend-campaign="${cid}" data-suspended="${isSuspended ? '1' : '0'}">${icon(isSuspended ? 'play' : 'pause')} ${isSuspended ? 'Reactivar' : 'Suspender'}</button>
+                  <button class="button button-danger button-sm" type="button" data-delete-campaign="${cid}">${icon('trash')} Eliminar</button>
+                </div>
+              </div>
+              ${isEditing ? `<div class="inline-drawer">${renderAdminCampaignEditorForm(adminCampaignDrawer, 'edit-campaign-form', 'Guardar cambios')}</div>` : ''}
+            </article>
+          `;
+        }).join('')}
+      </div>`;
 
   renderWithSidebar(`
     ${pageIntro(
-      'Campaña única de la instalación',
-      'Ficha técnica del alcance territorial configurado y sus responsables principales.',
-      'Admin global · Campaña',
+      'Campañas creadas',
+      'Listado de campañas registradas con acciones para editar información, suspender temporalmente o eliminar.',
+      'Admin global · Campañas',
+      `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} ${adminCampaignDrawer?.mode === 'create' ? 'Cerrar formulario' : 'Nueva campaña'}</button>`,
     )}
-    <div class="dash-grid-balanced">
-      <section class="glass-card anim-rise" style="--stagger:1" data-glass>
-        <div class="glass-card-head">
-          <div><h2>${campaign ? escapeHtml(campaign.name) : 'Campaña sin configurar'}</h2><p>${campaign ? escapeHtml(scopeText) : 'Aún no se ha definido el alcance territorial.'}</p></div>
-          <span class="pill ${campaign ? 'pill-green' : 'pill-amber'}">${campaign ? 'Activa' : 'Pendiente'}</span>
-        </div>
-        ${campaign ? `
-          <div class="grouped-list">
-            <div class="grouped-row"><span class="kv-label">Tipo de alcance</span><strong class="kv-value">${campaign.scope_type === 'department' ? 'Departamento completo' : 'Un solo municipio'}</strong></div>
-            <div class="grouped-row"><span class="kv-label">Departamento</span><strong class="kv-value">${escapeHtml(campaign.department)}</strong></div>
-            ${campaign.municipality ? `<div class="grouped-row"><span class="kv-label">Municipio base</span><strong class="kv-value">${escapeHtml(campaign.municipality)}</strong></div>` : ''}
-            <div class="grouped-row"><span class="kv-label">Municipios registrados</span><strong class="kv-value">${overview.counts.municipalities}</strong></div>
-            <div class="grouped-row"><span class="kv-label">Barrios y veredas</span><strong class="kv-value">${overview.counts.localities}</strong></div>
-          </div>
-        ` : `
-          <div class="notice">${icon('info')}<span>Una vez creada la cuenta del candidato, esa persona configura el nombre y territorio de la única campaña al ingresar.</span></div>
-          <div class="action-row"><button class="button button-primary" type="button" id="go-admin-users">${icon('people')} Ir a Usuarios y contraseñas</button></div>
-        `}
-      </section>
 
-      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
-        <details class="glass-accordion" open>
-          ${accordionHead('Titulares de la campaña', '<span class="pill">2 cargos</span>')}
-          <div class="accordion-body">
-            <div class="grouped-list">
-              <div class="grouped-row">
-                <div class="grouped-row-main">
-                  <span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span>
-                  <div class="grouped-row-copy">
-                    <strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong>
-                    <span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span>
-                  </div>
-                </div>
-                <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
-              </div>
-              <div class="grouped-row">
-                <div class="grouped-row-main">
-                  <span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span>
-                  <div class="grouped-row-copy">
-                    <strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong>
-                    <span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span>
-                  </div>
-                </div>
-                <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
-              </div>
-            </div>
-            <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del PRD, el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
-          </div>
-        </details>
+    ${adminCampaignDrawer?.mode === 'create' ? `
+      <section class="glass-card anim-rise" style="--stagger:0;margin-bottom:18px" data-glass>
+        <div class="glass-card-head">
+          <div><h2>Nueva campaña</h2><p>Define nombre, alcance territorial y ubicación oficial.</p></div>
+          <span class="pill pill-blue">Nueva</span>
+        </div>
+        ${renderAdminCampaignEditorForm(adminCampaignDrawer, 'create-campaign-form', 'Crear campaña')}
       </section>
-    </div>
+    ` : ''}
+
+    <section class="glass-card anim-rise" style="--stagger:1" data-glass>
+      <div class="glass-card-head">
+        <div><h2>Lista de campañas</h2><p>Administra el estado operativo y los datos territoriales de cada campaña.</p></div>
+        <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
+      </div>
+      ${campaignListHtml}
+    </section>
+
+    <section class="glass-card anim-rise" style="--stagger:2;margin-top:18px" data-glass>
+      <details class="glass-accordion">
+        ${accordionHead('Titulares de la campaña', '<span class="pill">2 cargos</span>')}
+        <div class="accordion-body">
+          <div class="grouped-list">
+            <div class="grouped-row">
+              <div class="grouped-row-main">
+                <span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span>
+                <div class="grouped-row-copy">
+                  <strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong>
+                  <span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span>
+                </div>
+              </div>
+              <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
+            </div>
+            <div class="grouped-row">
+              <div class="grouped-row-main">
+                <span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span>
+                <div class="grouped-row-copy">
+                  <strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong>
+                  <span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span>
+                </div>
+              </div>
+              <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
+            </div>
+          </div>
+          <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del PRD, el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
+        </div>
+      </details>
+    </section>
   `);
 
+  const openCreate = () => {
+    adminCampaignDrawer = adminCampaignDrawer?.mode === 'create' ? null : buildAdminCampaignDraft(null);
+    render();
+  };
+  document.querySelector('#toggle-create-campaign')?.addEventListener('click', openCreate);
+  document.querySelector('#open-create-campaign')?.addEventListener('click', openCreate);
   document.querySelector('#go-admin-users')?.addEventListener('click', () => {
     activeNav = 'users';
     render();
+  });
+
+  document.querySelectorAll('[data-cancel-campaign-drawer]').forEach((btn) => btn.addEventListener('click', () => {
+    adminCampaignDrawer = null;
+    render();
+  }));
+
+  document.querySelectorAll('[data-edit-campaign]').forEach((btn) => btn.addEventListener('click', () => {
+    const id = Number(btn.dataset.editCampaign);
+    const target = campaigns.find((c) => Number(c.id || 1) === id);
+    if (!target) return;
+    adminCampaignDrawer = adminCampaignDrawer?.mode === 'edit' && adminCampaignDrawer.campaignId === id
+      ? null
+      : buildAdminCampaignDraft(target);
+    render();
+  }));
+
+  document.querySelectorAll('[data-suspend-campaign]').forEach((btn) => btn.addEventListener('click', async () => {
+    const id = Number(btn.dataset.suspendCampaign);
+    const nextSuspended = btn.dataset.suspended !== '1';
+    btn.disabled = true;
+    try {
+      await api(`/api/admin/campaigns/${id}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: nextSuspended }) });
+      await refreshState();
+      showToast(nextSuspended ? 'Campaña suspendida' : 'Campaña reactivada');
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
+  }));
+
+  document.querySelectorAll('[data-delete-campaign]').forEach((btn) => btn.addEventListener('click', () => {
+    const id = Number(btn.dataset.deleteCampaign);
+    const target = campaigns.find((c) => Number(c.id || 1) === id);
+    if (target) confirmDeleteCampaign(target);
+  }));
+
+  const bindDrawerForm = (formId, onSubmit) => {
+    const form = document.querySelector(`#${formId}`);
+    if (!form) return;
+    const errEl = document.querySelector(`#${formId}-error`);
+    const syncDraftInputs = () => {
+      if (!adminCampaignDrawer) return;
+      const fd = new FormData(form);
+      adminCampaignDrawer.name = String(fd.get('name') ?? adminCampaignDrawer.name ?? '');
+      adminCampaignDrawer.department = String(fd.get('department') ?? adminCampaignDrawer.department ?? '');
+      const muniVal = fd.get('municipalitySelect');
+      if (muniVal !== null) {
+        if (muniVal === '__other__') {
+          adminCampaignDrawer.useCustomMuni = true;
+          adminCampaignDrawer.municipality = '__other__';
+        } else {
+          adminCampaignDrawer.useCustomMuni = false;
+          adminCampaignDrawer.municipality = String(muniVal);
+        }
+      }
+      const customVal = fd.get('customMunicipality');
+      if (customVal !== null) adminCampaignDrawer.customMunicipality = String(customVal);
+    };
+
+    form.querySelectorAll('input[name="scopeType"]').forEach((radio) => radio.addEventListener('change', () => {
+      syncDraftInputs();
+      adminCampaignDrawer.scopeType = radio.value;
+      render();
+    }));
+    form.querySelector(`#${formId}-dept`)?.addEventListener('change', (e) => {
+      syncDraftInputs();
+      adminCampaignDrawer.department = e.target.value;
+      adminCampaignDrawer.municipality = '';
+      adminCampaignDrawer.customMunicipality = '';
+      adminCampaignDrawer.useCustomMuni = false;
+      render();
+    });
+    form.querySelector(`#${formId}-muni`)?.addEventListener('change', (e) => {
+      syncDraftInputs();
+      if (e.target.value === '__other__') {
+        adminCampaignDrawer.useCustomMuni = true;
+        adminCampaignDrawer.municipality = '__other__';
+        render();
+        document.querySelector(`#${formId}-muni-custom`)?.focus();
+      } else {
+        adminCampaignDrawer.useCustomMuni = false;
+        adminCampaignDrawer.municipality = e.target.value;
+      }
+    });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errEl.hidden = true;
+      const data = Object.fromEntries(new FormData(form));
+      const muniValue = data.scopeType === 'municipality'
+        ? (data.municipalitySelect && data.municipalitySelect !== '__other__'
+          ? data.municipalitySelect
+          : (data.customMunicipality || '').trim())
+        : null;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      try {
+        await onSubmit({
+          name: data.name,
+          scopeType: data.scopeType,
+          department: data.department,
+          municipality: muniValue,
+        });
+      } catch (error) {
+        errEl.textContent = error.message;
+        errEl.hidden = false;
+        submitBtn.disabled = false;
+      }
+    });
+  };
+
+  bindDrawerForm('create-campaign-form', async (payload) => {
+    await api('/api/admin/campaigns', { method: 'POST', body: JSON.stringify(payload) });
+    adminCampaignDrawer = null;
+    await refreshState();
+    showToast('Campaña creada');
+  });
+
+  bindDrawerForm('edit-campaign-form', async (payload) => {
+    const id = adminCampaignDrawer?.campaignId;
+    await api(`/api/admin/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    adminCampaignDrawer = null;
+    await refreshState();
+    showToast('Campaña actualizada');
   });
 }
 
@@ -1989,7 +2262,58 @@ function bindPasswordToggles() {
   }));
 }
 
-/* ================= Logout Confirmation Modal ================= */
+/* ================= Confirmation Modals ================= */
+function confirmDeleteCampaign(campaign) {
+  if (document.querySelector('#delete-campaign-modal')) return;
+  const modal = document.createElement('div');
+  modal.id = 'delete-campaign-modal';
+  modal.className = 'modal-backdrop';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'delete-campaign-title');
+  modal.innerHTML = `
+    <div class="modal-card">
+      <div class="modal-icon">${icon('trash')}</div>
+      <h2 id="delete-campaign-title">¿Eliminar campaña?</h2>
+      <p>Se eliminará la campaña <strong>${escapeHtml(campaign.name)}</strong> (${escapeHtml(campaign.department)}). Esta acción no se puede deshacer.</p>
+      <div class="modal-actions">
+        <button type="button" class="button button-secondary" id="cancel-delete-campaign">Cancelar</button>
+        <button type="button" class="button button-danger-solid" id="confirm-delete-campaign">Sí, eliminar</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    modal.remove();
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') close();
+  };
+  document.addEventListener('keydown', onKey);
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) close();
+  });
+  modal.querySelector('#cancel-delete-campaign').addEventListener('click', close);
+  modal.querySelector('#confirm-delete-campaign').addEventListener('click', async () => {
+    const confirmBtn = modal.querySelector('#confirm-delete-campaign');
+    confirmBtn.disabled = true;
+    try {
+      await api(`/api/admin/campaigns/${Number(campaign.id || 1)}`, { method: 'DELETE' });
+      close();
+      if (adminCampaignDrawer?.campaignId === Number(campaign.id || 1)) adminCampaignDrawer = null;
+      await refreshState();
+      showToast('Campaña eliminada');
+    } catch (error) {
+      confirmBtn.disabled = false;
+      close();
+      showToast(error.message);
+    }
+  });
+  modal.querySelector('#cancel-delete-campaign').focus();
+}
+
 function confirmLogout() {
   if (document.querySelector('#logout-modal')) return;
   const modal = document.createElement('div');
@@ -2034,6 +2358,7 @@ async function performLogout() {
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch { /* noop */ }
   state = { user: null, csrf: null };
   activeDrawer = null;
+  adminCampaignDrawer = null;
   activeNav = null;
   apiDraft = null;
   apiProbeResult = null;
