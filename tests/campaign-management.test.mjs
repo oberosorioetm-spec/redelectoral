@@ -42,6 +42,7 @@ async function startEnv() {
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   const { port } = app.server.address();
   return {
+    app,
     baseUrl: `http://127.0.0.1:${port}`,
     cleanup: async () => {
       await app.close();
@@ -233,6 +234,42 @@ test('Global admin lists, creates with auto-candidate, edits, manages per-campai
     assert.equal(deleted.data.campaigns.length, 2);
     const afterDeleteState = await admin.req('GET', '/api/state');
     assert.equal(afterDeleteState.data.systemOverview.accounts.filter((a) => a.campaignId === id2).length, 0);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('Global admin state attaches unlinked legacy campaign roles to their campaign instead of global admin', async () => {
+  const env = await startEnv();
+  try {
+    const admin = new Client(env.baseUrl);
+    assert.equal((await admin.req('POST', '/api/login', { username: 'admin', password: 'AdminPassword123!' })).status, 200);
+
+    const created = await admin.req('POST', '/api/admin/campaigns', {
+      name: 'Unidos por Cotorra',
+      candidateName: 'Ober Osorio',
+      candidateDocument: '1065001122',
+      candidatePhone: '3001112233',
+      scopeType: 'municipality',
+      department: 'Córdoba',
+      municipality: 'Cotorra',
+    });
+    assert.equal(created.status, 201);
+    const campId = created.data.campaign.id;
+
+    // Simulate legacy/unmigrated DB rows where users lack campaign_id
+    env.app.db.prepare("INSERT INTO users (display_name, username, role, password_hash, blocked, must_change_password, campaign_id) VALUES ('Líder Legado', 'lider.legado', 'leader', 'x:y', 0, 1, NULL)").run();
+    env.app.db.prepare("UPDATE users SET campaign_id = NULL WHERE role = 'candidate'").run();
+
+    const adminState = await admin.req('GET', '/api/state');
+    const accounts = adminState.data.systemOverview.accounts;
+    const candAcc = accounts.find((a) => a.role === 'candidate');
+    const leaderAcc = accounts.find((a) => a.username === 'lider.legado');
+    const sysAcc = accounts.find((a) => a.role === 'global_admin');
+
+    assert.equal(candAcc.campaignId, campId);
+    assert.equal(leaderAcc.campaignId, campId);
+    assert.equal(sysAcc.campaignId, null);
   } finally {
     await env.cleanup();
   }

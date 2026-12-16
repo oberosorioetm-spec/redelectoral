@@ -963,7 +963,7 @@ function renderAdminDashboard() {
         ${campaignsList.slice(0, 4).map((c) => {
           const cid = Number(c.id || 1);
           const isSuspended = c.status === 'suspended';
-          const userCount = overview.accounts.filter((a) => Number(a.campaignId || 0) === cid).length;
+          const userCount = overview.accounts.filter((a) => Number(a.campaignId || 0) === cid && a.role !== 'global_admin').length;
           const place = c.municipality ? `${c.municipality}, ${c.department}` : c.department;
           const metaLine = c.candidate_name ? `${place} · ${c.candidate_name}` : place;
           return `

@@ -117,8 +117,8 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
     const body = init.body ? JSON.parse(init.body) : null;
 
     if (url.includes('/rest/v1/users') && method === 'POST') {
-      if ('goal_target' in body || 'document_number' in body || 'phone' in body) {
-        return new Response(JSON.stringify({ code: '42703', message: 'column "goal_target" of relation "users" does not exist' }), { status: 400 });
+      if ('goal_target' in body || 'document_number' in body || 'phone' in body || 'campaign_id' in body) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column "campaign_id" of relation "users" does not exist' }), { status: 400 });
       }
       const created = {
         id: nextId++,
@@ -136,8 +136,8 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
     }
 
     if (url.includes('/rest/v1/users') && method === 'PATCH') {
-      if ('goal_target' in body || 'document_number' in body || 'phone' in body) {
-        return new Response(JSON.stringify({ code: '42703', message: 'column "goal_target" of relation "users" does not exist' }), { status: 400 });
+      if ('goal_target' in body || 'document_number' in body || 'phone' in body || 'campaign_id' in body) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column "campaign_id" of relation "users" does not exist' }), { status: 400 });
       }
       const idMatch = url.match(/id=eq\.(\d+)/);
       const uid = idMatch ? Number(idMatch[1]) : 0;
@@ -147,8 +147,8 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
     }
 
     if (url.includes('/rest/v1/users') && method === 'GET') {
-      if (url.includes('document_number') || url.includes('goal_target')) {
-        return new Response(JSON.stringify({ code: '42703', message: 'column users.goal_target does not exist' }), { status: 400 });
+      if (url.includes('document_number') || url.includes('goal_target') || url.includes('campaign_id')) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column users.campaign_id does not exist' }), { status: 400 });
       }
       const idMatch = url.match(/id=eq\.(\d+)/);
       if (idMatch) {
@@ -176,10 +176,12 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
     username: 'ober.lider',
     role: 'leader',
     passwordHash: 'hash',
+    campaignId: 7,
     documentNumber: '102030',
     phone: '3001112233',
     goalTarget: 0,
   });
+  assert.equal(created.campaignId, 7);
   assert.equal(created.documentNumber, '102030');
   assert.equal(created.phone, '3001112233');
   assert.equal(created.goalTarget, 0);
@@ -193,11 +195,16 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
     goalTarget: 120,
   });
   assert.equal(updated.goalTarget, 120);
+  assert.equal(updated.campaignId, 7);
 
   const list = await store.listTeam();
   assert.equal(list[0].goalTarget, 120);
+  assert.equal(list[0].campaignId, 7);
+  const sysAccounts = await store.listSystemAccounts();
+  assert.equal(sysAccounts[0].campaignId, 7);
   const acc = await store.getAccountState('leader');
   assert.equal(acc.goalTarget, 120);
   const byId = await store.findUserById(created.id);
   assert.equal(byId.goal_target, 120);
+  assert.equal(byId.campaign_id, 7);
 });
