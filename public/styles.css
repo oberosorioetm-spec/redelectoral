@@ -1204,6 +1204,91 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   flex-wrap: wrap;
 }
 
+/* ---- Simpatizantes Module & Responsive Layout System ---- */
+.app-shell > *,
+.shell-content > *,
+.glass-card,
+.campaign-item,
+.grouped-row,
+.territory-muni-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.supporter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.supporter-search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.supporter-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px 0 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  font-size: 16px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, .86);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.supporter-search input:focus {
+  outline: none;
+  border-color: rgba(0, 122, 255, .65);
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, .14);
+}
+.supporter-search-ico {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.supporter-search-ico svg { width: 17px; height: 17px; }
+.doc-lookup-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.doc-lookup-row input { flex: 1 1 auto; min-width: 0; }
+.doc-lookup-row .button { flex: none; white-space: nowrap; }
+.api-lookup-banner {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(0, 122, 255, .08);
+  box-shadow: inset 0 0 0 1px rgba(0, 122, 255, .18);
+  display: grid;
+  gap: 10px;
+}
+.api-lookup-banner.is-warn {
+  background: rgba(180, 83, 9, .09);
+  box-shadow: inset 0 0 0 1px rgba(180, 83, 9, .2);
+}
+.api-lookup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.api-lookup-head strong { font-size: 14px; font-weight: 650; color: var(--ink); }
+.api-lookup-banner p { margin: 0; font-size: 13.5px; color: var(--subtle); line-height: 1.45; }
+.api-lookup-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* ---- Team & Territory Grouped Lists ---- */
 .glass-list { display: grid; gap: 12px; }
 .member-card {
@@ -1446,6 +1531,10 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 [hidden] { display: none !important; }
 
+@media (max-width: 1120px) {
+  .app-shell { grid-template-columns: 232px minmax(0, 1fr); gap: 18px; }
+  .dash-grid, .dash-grid-balanced { grid-template-columns: 1fr; }
+}
 @media (max-width: 960px) {
   .app-shell { grid-template-columns: 1fr; gap: 0; }
   .mobile-nav-bar { display: flex; align-items: center; justify-content: space-between; }
@@ -1476,24 +1565,27 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
     transition: opacity .24s ease;
   }
   .sidebar-backdrop.is-open { opacity: 1; pointer-events: auto; }
-  .dash-grid, .dash-grid-balanced { grid-template-columns: 1fr; }
   .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .setup-layout { grid-template-columns: 1fr; }
+  .form-overlay-card { width: min(100%, 740px); max-height: 92dvh; overflow-y: auto; }
 }
 @media (max-width: 680px) {
   .topbar { padding: 10px 12px 0; }
-  .topbar-inner { min-height: 56px; padding: 6px 8px 6px 12px; gap: 10px; }
+  .topbar-inner { min-height: 54px; padding: 6px 8px 6px 12px; gap: 10px; }
   .brand-wordmark span { display: none; }
   .header-user-copy, .header-divider { display: none; }
   .header-user { margin-right: 0; }
   .text-button { min-height: 40px; padding: 0 12px; }
-  .app-main { width: min(100% - 24px, 560px); min-height: calc(100dvh - 62px); padding-top: 22px; }
-  .page-intro { display: block; margin-bottom: 18px; }
-  h1 { font-size: 27px; }
-  .steps-bar { padding: 16px 14px; }
+  .app-main { width: min(100% - 20px, 600px); min-height: calc(100dvh - 62px); padding-top: 18px; padding-bottom: 42px; }
+  .page-intro { display: block; margin-bottom: 16px; }
+  h1 { font-size: 26px; }
+  .glass-card-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .grouped-row-end { justify-content: space-between; width: 100%; }
+  .steps-bar { padding: 14px 12px; }
   .step-label span { display: none; }
   .form-grid, .territory-fields { grid-template-columns: 1fr; }
   .field.span-2 { grid-column: auto; }
+  .doc-lookup-row { flex-direction: column; }
   .form-footer { align-items: stretch; flex-direction: column; gap: 14px; }
   .form-footer .field-hint { flex: none; }
   .form-footer-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
@@ -1503,11 +1595,23 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .summary-item + .summary-item { border-top: 1px solid var(--line); border-left: 0; }
   .complete-actions { flex-direction: column; }
   .complete-actions .button { width: 100%; }
-  .campaign-row-actions { width: 100%; margin-left: 0; }
+  .campaign-item { padding: 15px; }
+  .campaign-row-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .campaign-row-main { flex: none; }
+  .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; }
+  .campaign-row-actions .button { width: 100%; justify-content: center; }
+  .team-filter-bar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .team-filter-chip { flex: none; }
   .team-list-cols { display: none; }
   .metrics-strip-3, .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
-  .form-overlay-card { padding: 22px 18px; border-radius: 24px; }
-  .glass-card, .login-card { padding: 22px; border-radius: 24px; }
+  .form-overlay-backdrop { padding: 12px; }
+  .form-overlay-card { padding: 20px 16px; border-radius: 24px; max-height: 92dvh; overflow-y: auto; }
+  .form-overlay-head h2 { font-size: 20px; }
+  .glass-card, .login-card { padding: 20px 16px; border-radius: 24px; }
+}
+@media (max-width: 380px) {
+  .metrics-strip { grid-template-columns: 1fr; }
+  .campaign-row-actions, .form-footer-actions { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after { animation: none !important; }

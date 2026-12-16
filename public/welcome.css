@@ -556,6 +556,10 @@ body.welcome-active .app-main {
   .w-mock-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .w-cta-banner { flex-direction: column; align-items: flex-start; }
 }
+@media (max-width: 480px) {
+  .w-mock-kpis { grid-template-columns: 1fr; }
+  .w-hero-actions .w-btn { width: 100%; justify-content: center; }
+}
 @media (prefers-reduced-motion: reduce) {
   .w-orb, .w-pulse-dot, .w-nav { animation: none !important; }
   [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }

@@ -17,6 +17,9 @@ let teamCreateOpen = false;
 let teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
 let territoryCreateMode = null; // null | 'municipality' | 'locality'
 let territoryLocalityMuniId = null;
+let supporterFilter = 'all';
+let supporterSearch = '';
+let supporterOverlay = null; // null | { mode: 'create' | 'edit', supporterId?: number, draft: object, lookup?: object | null }
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -133,6 +136,7 @@ const icon = (name, cls = '') => {
     play: '<polygon points="6 4 20 12 6 20 6 4"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   };
   return `<svg class="${cls}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
@@ -203,41 +207,44 @@ function getRoleNavItems() {
       ];
     }
     const totalPeople = (teamCount || 0) + (state?.chief ? 1 : 0);
+    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     return [
       { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
-      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta, verifica y corrige simpatizantes registrados en toda la campaña.' },
+      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Visualiza el avance de metas por coordinador y por líder.' },
       { id: 'election-date', label: 'Fecha de elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Establece o actualiza la fecha única de elección de la campaña.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de cambios, el resumen ejecutivo y descarga reportes completos.' },
     ];
   }
   if (role === 'chief') {
+    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     return [
       { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: false, badge: 'Pronto', description: 'Registra puestos de votación y mesas por municipio para validar la captura.' },
-      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta, corrige y reasigna simpatizantes entre líderes.' },
+      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: false, badge: 'Pronto', description: 'Define metas por coordinador y líder y consulta su avance.' },
       { id: 'witnesses', label: 'Testigos y elección', icon: 'calendar', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas, confirma asistencia y fija la fecha de elección.' },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: false, badge: 'Pronto', description: 'Revisa el historial de auditoría y descarga reportes completos de campaña.' },
     ];
   }
   if (role === 'coordinator') {
+    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     return [
       { id: 'zone', label: 'Mi municipio y líderes', icon: 'pin', live: true },
-      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta, verifica, corrige, retira o reactiva simpatizantes de tus líderes.' },
+      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas de zona', icon: 'target', live: false, badge: 'Pronto', description: 'Revisa el avance de simpatizantes de tu zona y de cada líder a tu cargo.' },
       { id: 'witnesses', label: 'Testigos y barrido', icon: 'shield', live: false, badge: 'Pronto', description: 'Consulta testigos de tu municipio, confirma su asistencia y marca el barrido.' },
       { id: 'reports', label: 'Reportes de zona', icon: 'file', live: false, badge: 'Pronto', description: 'Descarga reportes de simpatizantes, estados y testigos de tu zona.' },
     ];
   }
   if (role === 'leader') {
+    const eligibleSupporters = state?.supportersSummary?.eligible ?? 0;
     return [
       { id: 'territory', label: 'Mi territorio', icon: 'pin', live: true },
-      { id: 'register', label: 'Registrar simpatizante', icon: 'people', live: false, badge: 'Pronto', description: 'Captura nombre, documento, aceptación de apoyo y consulta automática de puesto y mesa.' },
-      { id: 'supporters', label: 'Mis simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta, corrige, verifica o retira los simpatizantes que tienes asignados.' },
+      { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Mi meta', icon: 'target', live: false, badge: 'Pronto', description: 'Visualiza tu meta asignada y el conteo actualizado de registros elegibles.' },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: false, badge: 'Pronto', description: 'Marca o desmarca qué simpatizantes verificados ya votaron en la jornada electoral.' },
     ];
@@ -365,7 +372,8 @@ function render() {
   }
 
   const mayHaveOverlay = (state.user.role === 'global_admin' && (activeNav === 'campaign' || activeNav === 'users'))
-    || (['candidate', 'chief'].includes(state.user.role) && (activeNav === 'team' || activeNav === 'territories'));
+    || (['candidate', 'chief'].includes(state.user.role) && ['team', 'territories', 'supporters'].includes(activeNav))
+    || (['coordinator', 'leader'].includes(state.user.role) && activeNav === 'supporters');
   if (!mayHaveOverlay) closeFocusOverlay();
 
   if (state.user.role === 'global_admin') return renderAdmin();
@@ -421,6 +429,7 @@ function renderWithSidebar(mainHtml) {
     teamCreateOpen = false;
     territoryCreateMode = null;
     territoryLocalityMuniId = null;
+    supporterOverlay = null;
     mobileSidebarOpen = false;
     closeFocusOverlay();
     render();
@@ -654,6 +663,9 @@ async function login(event) {
     adminCampaignDrawer = null;
     adminUserAction = null;
     teamCreateOpen = false;
+    supporterOverlay = null;
+    supporterFilter = 'all';
+    supporterSearch = '';
     activeNav = null;
     apiDraft = null;
     apiProbeResult = null;
@@ -2033,33 +2045,36 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const chiefStatus = !chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa';
   const chiefTone = !chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green';
+  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
 
   return `
     <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:2" data-glass>
         <div class="glass-card-head">
           <div><h2>Simpatizantes y electores</h2><p>Resumen consolidado del apoyo registrado en la campaña.</p></div>
-          <span class="pill pill-blue">0 totales</span>
+          <span class="pill pill-blue">${supSummary.eligible} elegibles</span>
         </div>
         <div class="grouped-list">
           <div class="grouped-row">
             <div class="grouped-row-copy"><strong>Verificados</strong><span>Con puesto, mesa y aceptación confirmada</span></div>
-            <span class="pill pill-green">0</span>
+            <span class="pill pill-green">${supSummary.verified}</span>
           </div>
           <div class="grouped-row">
             <div class="grouped-row-copy"><strong>Pendientes por completar</strong><span>Falta puesto, mesa o ubicación</span></div>
-            <span class="pill pill-amber">0</span>
+            <span class="pill pill-amber">${supSummary.pending}</span>
           </div>
           <div class="grouped-row">
-            <div class="grouped-row-copy"><strong>Inválidos o retirados</strong><span>No cuentan para metas ni barrido</span></div>
-            <span class="pill">0</span>
+            <div class="grouped-row-copy"><strong>Inválidos o retirados</strong><span>No cuentan para metas (${supSummary.invalid} inv. · ${supSummary.retired} ret.)</span></div>
+            <span class="pill">${supSummary.invalid + supSummary.retired}</span>
           </div>
           <div class="grouped-row">
-            <div class="grouped-row-copy"><strong>Votantes confirmados</strong><span>Conteo del barrido en jornada electoral</span></div>
-            <span class="pill pill-blue">0</span>
+            <div class="grouped-row-copy"><strong>Total en lista</strong><span>Incluye elegibles e historial conservado</span></div>
+            <span class="pill pill-blue">${supSummary.total}</span>
           </div>
         </div>
-        <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Este tablero se actualizará en tiempo real apenas se habilite la captura de simpatizantes.</span></div>
+        <div class="action-row">
+          <button class="button button-primary button-sm" type="button" data-jump-tab="supporters">${icon('list')} Gestionar simpatizantes</button>
+        </div>
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:3" data-glass>
@@ -2117,11 +2132,13 @@ function renderManagementDashboard() {
 
   const currentSection = activeNav === 'territories'
     ? 'territories'
-    : activeNav === 'team'
-      ? 'team'
-      : isCandidate
-        ? 'resumen'
-        : 'team';
+    : activeNav === 'supporters'
+      ? 'supporters'
+      : activeNav === 'team'
+        ? 'team'
+        : isCandidate
+          ? 'resumen'
+          : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2130,24 +2147,29 @@ function renderManagementDashboard() {
     newMemberRole = 'coordinator';
   }
 
+  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
   const totalTeamCount = team.length + (chief ? 1 : 0);
   const totalGoalTarget = Number(chief?.goalTarget || 0) + team.reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
   const introTitle = currentSection === 'resumen'
     ? (campaign?.name || 'Resumen de campaña')
     : currentSection === 'team'
       ? 'Equipo y roles'
-      : 'Territorios de campaña';
+      : currentSection === 'supporters'
+        ? 'Simpatizantes'
+        : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
       ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
-      : campaign?.scope_type === 'municipality'
-        ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-        : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+      : currentSection === 'supporters'
+        ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
+        : campaign?.scope_type === 'municipality'
+          ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+          : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
-        <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Simpatizantes</span><strong data-count="0">0</strong><small>0 verificados · 0 pendientes</small></div>
+        <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Simpatizantes</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>${supSummary.verified} verificados · ${supSummary.pending} pendientes</small></div>
         <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Meta de campaña</span><strong data-count="${totalGoalTarget}">${totalGoalTarget}</strong><small>Simpatizantes esperados</small></div>
         <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Equipo activo</span><strong data-count="${totalTeamCount}">${totalTeamCount}</strong><small>${chief ? 'Con jefe' : 'Sin jefe'} · ${coordinators.length} coord. · ${leaders.length} líd.</small></div>
         <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Territorios</span><strong data-count="${municipalities.length}">${municipalities.length}</strong><small>${localities.length} barrios y veredas</small></div>
@@ -2159,7 +2181,9 @@ function renderManagementDashboard() {
           <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
           <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
         </div>`
-      : '';
+      : currentSection === 'supporters'
+        ? renderSupportersMetricsHtml(supSummary)
+        : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2182,7 +2206,9 @@ function renderManagementDashboard() {
     ? renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, witnesses, municipalities, localities })
     : currentSection === 'team'
       ? renderTeamTab({ orderedMembers, coordinators, witnesses, leaders, municipalities, localities, isCandidate, isChief })
-      : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+      : currentSection === 'supporters'
+        ? renderSupportersSection()
+        : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2261,6 +2287,9 @@ function renderManagementDashboard() {
       closeFocusOverlay();
     }
     bindTerritoriesTabEvents();
+  } else if (currentSection === 'supporters') {
+    syncSupportersOverlay();
+    bindSupportersEvents();
   } else {
     closeFocusOverlay();
   }
@@ -2988,6 +3017,19 @@ function bindTerritoriesTabEvents() {
 
 /* ================= Sprint 2: Coordinator Dashboard (#7 & #8) ================= */
 function renderCoordinatorDashboard() {
+  if (activeNav === 'supporters') {
+    const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
+    renderWithSidebar(`
+      ${pageIntro('Simpatizantes de mi zona', 'Consulta, registra, verifica, corrige, retira o reactiva simpatizantes de tus líderes supervisados.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
+      ${renderSupportersMetricsHtml(supSummary)}
+      ${renderSupportersSection()}
+    `);
+    syncSupportersOverlay();
+    bindSupportersEvents();
+    animateCounters();
+    return;
+  }
+
   const assignedMunis = state.assignedMunicipalities?.length
     ? state.assignedMunicipalities
     : (state.assignedMunicipality ? [state.assignedMunicipality] : []);
@@ -3060,6 +3102,19 @@ function renderCoordinatorDashboard() {
 
 /* ================= Sprint 2: Leader & Witness Dashboards ================= */
 function renderLeaderDashboard() {
+  if (activeNav === 'supporters') {
+    const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
+    renderWithSidebar(`
+      ${pageIntro('Mis simpatizantes', 'Registra personas que aceptan apoyar la campaña, consulta su puesto y mesa o completa sus datos manualmente.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
+      ${renderSupportersMetricsHtml(supSummary)}
+      ${renderSupportersSection()}
+    `);
+    syncSupportersOverlay();
+    bindSupportersEvents();
+    animateCounters();
+    return;
+  }
+
   const sup = state.supervisor;
   const locs = state.assignedLocalities || [];
   renderWithSidebar(`
@@ -3074,8 +3129,512 @@ function renderLeaderDashboard() {
             : `<div class="empty-state">Tu coordinador aún no te ha asignado barrios o veredas.</div>`}
         </div>
       </details>
+      <div class="action-row">
+        <button class="button button-primary button-sm" type="button" data-open-supporter-create>${icon('plus')} Registrar simpatizante</button>
+      </div>
     </section>
   `);
+  document.querySelector('[data-open-supporter-create]')?.addEventListener('click', () => {
+    activeNav = 'supporters';
+    openSupporterCreateOverlay();
+    render();
+  });
+}
+
+/* ================= Sprint 3: Simpatizantes Module (#11–#22) ================= */
+function supporterStatusLabel(status) {
+  if (status === 'verified') return { text: 'Verificado', tone: 'pill-green' };
+  if (status === 'invalid') return { text: 'Inválido', tone: 'pill-red' };
+  if (status === 'retired') return { text: 'Retirado', tone: '' };
+  return { text: 'Pendiente', tone: 'pill-amber' };
+}
+
+function formatShortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
+}
+
+function renderSupportersMetricsHtml(supSummary) {
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>Cuentan para metas</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Verificados</span><strong data-count="${supSummary.verified}">${supSummary.verified}</strong><small>Puesto y mesa completos</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Pendientes</span><strong data-count="${supSummary.pending}">${supSummary.pending}</strong><small>Faltan datos por completar</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Inválidos / Retirados</span><strong data-count="${supSummary.invalid + supSummary.retired}">${supSummary.invalid + supSummary.retired}</strong><small>${supSummary.invalid} inv. · ${supSummary.retired} ret.</small></div>
+  </div>`;
+}
+
+function getAvailableLeadersForSupporterForm() {
+  if (state.user.role === 'coordinator') return state.leaders || [];
+  if (['candidate', 'chief'].includes(state.user.role)) return (state.team || []).filter((m) => m.role === 'leader');
+  return [];
+}
+
+function openSupporterCreateOverlay() {
+  const munis = state.territories?.municipalities || [];
+  const defaultMuniId = state.campaign?.scope_type === 'municipality' && munis.length === 1 ? String(munis[0].id) : '';
+  supporterOverlay = {
+    mode: 'create',
+    draft: {
+      documentNumber: '',
+      fullName: '',
+      phone: '',
+      municipalityId: defaultMuniId,
+      localityId: '',
+      pollingPlace: '',
+      pollingTable: '',
+      assignedLeaderId: '',
+      acceptedSupport: false,
+      apiLookupStatus: 'none',
+      apiResultConfirmed: false,
+    },
+    lookup: null,
+  };
+}
+
+function openSupporterEditOverlay(s) {
+  supporterOverlay = {
+    mode: 'edit',
+    supporterId: Number(s.id),
+    supporter: s,
+    draft: {
+      documentNumber: s.documentNumber || '',
+      fullName: s.fullName || '',
+      phone: s.phone || '',
+      municipalityId: s.municipalityId ? String(s.municipalityId) : '',
+      localityId: s.localityId ? String(s.localityId) : '',
+      pollingPlace: s.pollingPlace || '',
+      pollingTable: s.pollingTable || '',
+      assignedLeaderId: s.assignedLeaderId ? String(s.assignedLeaderId) : '',
+      acceptedSupport: true,
+      apiLookupStatus: s.apiLookupStatus || 'none',
+      apiResultConfirmed: Boolean(s.apiResultConfirmed),
+    },
+    lookup: null,
+  };
+}
+
+function renderSupportersSection() {
+  const list = state.supporters || [];
+  const role = state.user.role;
+  const searchTerm = supporterSearch.trim().toLocaleLowerCase('es-CO');
+
+  const counts = {
+    all: list.length,
+    verified: list.filter((s) => s.status === 'verified').length,
+    pending: list.filter((s) => s.status === 'pending').length,
+    invalid: list.filter((s) => s.status === 'invalid').length,
+    retired: list.filter((s) => s.status === 'retired').length,
+  };
+
+  const visible = list.filter((s) => {
+    if (supporterFilter !== 'all' && s.status !== supporterFilter) return false;
+    if (!searchTerm) return true;
+    return [s.fullName, s.documentNumber, s.municipalityName, s.localityName, s.pollingPlace, s.assignedLeaderName]
+      .filter(Boolean)
+      .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
+  });
+
+  const filters = [
+    { id: 'all', label: `Todos (${counts.all})` },
+    { id: 'verified', label: `Verificados (${counts.verified})` },
+    { id: 'pending', label: `Pendientes (${counts.pending})` },
+    { id: 'invalid', label: `Inválidos (${counts.invalid})` },
+    { id: 'retired', label: `Retirados (${counts.retired})` },
+  ];
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Registro y gestión de simpatizantes</h2>
+            <p>Cada ficha conserva quién confirmó la aceptación de apoyo y evita documentos duplicados.</p>
+          </div>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${list.length} ${list.length === 1 ? 'registro' : 'registros'}</span>
+            <button class="button button-primary button-sm" type="button" id="open-create-supporter">${icon('plus')} Nuevo simpatizante</button>
+          </div>
+        </div>
+
+        <div class="supporter-toolbar">
+          <div class="supporter-search">
+            <span class="supporter-search-ico">${icon('search')}</span>
+            <input id="supporter-search-input" type="search" value="${escapeHtml(supporterSearch)}" placeholder="Buscar por nombre, documento o puesto…" aria-label="Buscar simpatizantes" />
+          </div>
+        </div>
+
+        <div class="team-filter-bar" role="tablist" aria-label="Filtrar simpatizantes por estado">
+          ${filters.map((f) => `<button type="button" class="team-filter-chip ${supporterFilter === f.id ? 'is-active' : ''}" data-supporter-filter="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
+        </div>
+
+        ${visible.length === 0
+          ? `<div class="team-list-shell">
+              <div class="team-list-empty">
+                <strong>${list.length === 0 ? 'Aún no hay simpatizantes registrados' : 'No hay resultados con ese filtro'}</strong>
+                <p>${list.length === 0 ? 'Pulsa + Nuevo simpatizante para registrar el documento, confirmar su aceptación y consultar puesto y mesa.' : 'Ajusta el texto de búsqueda o cambia el filtro de estado.'}</p>
+              </div>
+            </div>`
+          : `<div class="campaign-list">
+              ${visible.map((s) => {
+                const st = supporterStatusLabel(s.status);
+                const locParts = [
+                  s.municipalityName || 'Municipio pendiente',
+                  s.localityName ? `${s.localityName} (${s.localityKind || 'ubicación'})` : 'Barrio/vereda pendiente',
+                ];
+                const pollText = s.pollingPlace
+                  ? `Puesto: ${s.pollingPlace}${s.pollingTable ? ` · Mesa ${s.pollingTable}` : ' · Mesa pendiente'}`
+                  : 'Puesto y mesa pendientes por completar';
+                const canToggleInvalid = ['leader', 'coordinator'].includes(role) && s.status !== 'retired';
+                const canReactivate = role === 'coordinator' && s.status === 'retired';
+
+                return `<article class="campaign-item ${s.status === 'retired' || s.status === 'invalid' ? 'is-suspended' : ''}">
+                  <div class="campaign-row-head">
+                    <div class="campaign-row-main">
+                      <span class="member-avatar ${s.status === 'invalid' ? 'is-blocked' : ''}">${escapeHtml(initials(s.fullName))}</span>
+                      <div class="campaign-row-copy">
+                        <div class="campaign-title-line">
+                          <strong>${escapeHtml(s.fullName)}</strong>
+                          <span class="pill ${st.tone}">${escapeHtml(st.text)}</span>
+                          ${s.apiResultConfirmed ? '<span class="pill pill-blue">API confirmada</span>' : ''}
+                        </div>
+                        <div class="team-cred-line">
+                          <span class="team-cred-chip">Doc: ${escapeHtml(s.documentNumber)}</span>
+                          ${s.phone ? `<span class="team-cred-status">Tel: ${escapeHtml(s.phone)}</span>` : '<span class="team-cred-status">Sin teléfono</span>'}
+                          <span class="team-cred-status">· Aceptó apoyo (${escapeHtml(s.acceptedByName)}${formatShortDate(s.acceptedAt) ? ` · ${formatShortDate(s.acceptedAt)}` : ''})</span>
+                        </div>
+                        <span class="campaign-row-meta">${escapeHtml(locParts.join(' · '))}${s.assignedLeaderName ? ` · Líder: ${escapeHtml(s.assignedLeaderName)}` : ''}</span>
+                        <span class="campaign-row-sub">${escapeHtml(pollText)}</span>
+                      </div>
+                    </div>
+                    <div class="campaign-row-actions">
+                      <button class="button button-secondary button-sm" type="button" data-edit-supporter="${s.id}">${icon('edit')} Editar</button>
+                      <button class="button button-secondary button-sm" type="button" data-lookup-supporter="${s.id}">${icon('search')} Consultar API</button>
+                      ${canToggleInvalid
+                        ? (s.status === 'invalid'
+                          ? `<button class="button button-secondary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('check')} Verificar</button>`
+                          : `<button class="button button-amber button-sm" type="button" data-supporter-status="${s.id}:invalid">Inválido</button>`)
+                        : ''}
+                      ${canReactivate
+                        ? `<button class="button button-primary button-sm" type="button" data-supporter-status="${s.id}:verified">${icon('play')} Reactivar</button>`
+                        : ''}
+                      ${s.status !== 'retired'
+                        ? `<button class="button button-danger button-sm" type="button" data-supporter-status="${s.id}:retired">${icon('trash')} Retirar</button>`
+                        : ''}
+                    </div>
+                  </div>
+                </article>`;
+              }).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function renderSupporterOverlayForm() {
+  if (!supporterOverlay) return '';
+  const { mode, draft, lookup, supporter } = supporterOverlay;
+  const munis = state.territories?.municipalities || [];
+  const allLocalities = state.territories?.localities || [];
+  const selectedMuniId = draft.municipalityId ? Number(draft.municipalityId) : null;
+  const filteredLocalities = selectedMuniId
+    ? allLocalities.filter((l) => Number(l.municipalityId) === selectedMuniId)
+    : [];
+  const availableLeaders = getAvailableLeadersForSupporterForm();
+  const canAssignLeader = state.user.role !== 'leader' && availableLeaders.length > 0;
+
+  let lookupBannerHtml = '';
+  if (lookup?.loading) {
+    lookupBannerHtml = `<div class="api-lookup-banner"><div class="api-lookup-head"><strong>Consultando API electoral…</strong><span class="pill pill-blue">En curso</span></div><p>Buscando puesto y mesa para el documento ${escapeHtml(draft.documentNumber)}.</p></div>`;
+  } else if (lookup) {
+    const res = lookup.candidateResult;
+    const isWarn = ['ambiguous', 'not_found', 'error', 'not_configured'].includes(lookup.status);
+    lookupBannerHtml = `
+      <div class="api-lookup-banner ${isWarn ? 'is-warn' : ''}">
+        <div class="api-lookup-head">
+          <strong>${res ? 'Resultado de la API electoral' : 'Consulta sin resultado automático'}</strong>
+          <span class="pill ${res ? 'pill-green' : 'pill-amber'}">${escapeHtml(lookup.status === 'found' ? 'Resultado único' : lookup.status === 'ambiguous' ? 'Ambiguo' : lookup.status === 'partial' ? 'Parcial' : 'Manual')}</span>
+        </div>
+        <p>${escapeHtml(lookup.message || '')}</p>
+        ${res ? `
+          <div class="api-lookup-preview">
+            ${res.fullName ? `<span class="glass-chip">Nombre: <strong>${escapeHtml(res.fullName)}</strong></span>` : ''}
+            ${res.municipalityName ? `<span class="glass-chip">Municipio: <strong>${escapeHtml(res.municipalityName)}</strong></span>` : ''}
+            ${res.pollingPlace ? `<span class="glass-chip">Puesto: <strong>${escapeHtml(res.pollingPlace)}</strong></span>` : ''}
+            ${res.pollingTable ? `<span class="glass-chip">Mesa: <strong>${escapeHtml(res.pollingTable)}</strong></span>` : ''}
+          </div>
+          <div class="action-row" style="margin-top:4px">
+            <button class="button button-primary button-sm" type="button" id="confirm-api-lookup">${icon('check')} Confirmar y aplicar resultado</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  return `
+    <form id="supporter-overlay-form">
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="sup-doc">Número de documento (obligatorio)</label>
+          <div class="doc-lookup-row">
+            <input id="sup-doc" name="documentNumber" required maxlength="30" inputmode="numeric" value="${escapeHtml(draft.documentNumber)}" placeholder="Ej. 1020304050" />
+            <button class="button button-secondary" type="button" id="sup-lookup-btn">${icon('search')} Consultar API</button>
+          </div>
+          ${lookupBannerHtml}
+        </div>
+        <div class="field">
+          <label for="sup-name">Nombre completo (obligatorio)</label>
+          <input id="sup-name" name="fullName" required maxlength="100" value="${escapeHtml(draft.fullName)}" placeholder="Nombre y apellido" />
+        </div>
+        <div class="field">
+          <label for="sup-phone">Teléfono (opcional)</label>
+          <input id="sup-phone" name="phone" type="tel" maxlength="25" inputmode="tel" value="${escapeHtml(draft.phone)}" placeholder="Ej. 3001234567" />
+        </div>
+        <div class="field">
+          <label for="sup-muni">Municipio (opcional)</label>
+          <select id="sup-muni" name="municipalityId">
+            <option value="">Sin definir por ahora</option>
+            ${munis.map((m) => `<option value="${m.id}" ${String(m.id) === String(draft.municipalityId) ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="sup-loc">Barrio o vereda (opcional)</label>
+          <select id="sup-loc" name="localityId" ${!selectedMuniId || filteredLocalities.length === 0 ? 'disabled' : ''}>
+            <option value="">${!selectedMuniId ? 'Selecciona primero un municipio' : filteredLocalities.length === 0 ? 'Sin ubicaciones en este municipio' : 'Sin definir por ahora'}</option>
+            ${filteredLocalities.map((l) => `<option value="${l.id}" ${String(l.id) === String(draft.localityId) ? 'selected' : ''}>${escapeHtml(l.name)} (${escapeHtml(l.kind)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="sup-place">Puesto de votación (opcional)</label>
+          <input id="sup-place" name="pollingPlace" maxlength="120" value="${escapeHtml(draft.pollingPlace)}" placeholder="Ej. Institución Educativa Central" />
+        </div>
+        <div class="field">
+          <label for="sup-table">Mesa de votación (opcional)</label>
+          <input id="sup-table" name="pollingTable" maxlength="30" value="${escapeHtml(draft.pollingTable)}" placeholder="Ej. 14" />
+        </div>
+        ${canAssignLeader ? `
+          <div class="field span-2">
+            <label for="sup-leader">Líder asignado (opcional)</label>
+            <select id="sup-leader" name="assignedLeaderId">
+              <option value="">Sin líder asignado</option>
+              ${availableLeaders.map((l) => `<option value="${l.id}" ${String(l.id) === String(draft.assignedLeaderId) ? 'selected' : ''}>${escapeHtml(l.displayName)} (@${escapeHtml(l.username)})</option>`).join('')}
+            </select>
+          </div>
+        ` : ''}
+      </div>
+
+      ${mode === 'create'
+        ? `<label class="check-row"><input id="sup-accept" type="checkbox" name="acceptedSupport" ${draft.acceptedSupport ? 'checked' : ''} required /><span>Confirmo que esta persona aceptó apoyar la campaña libremente (obligatorio).</span></label>`
+        : `<div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Aceptación de apoyo confirmada por <strong>${escapeHtml(supporter?.acceptedByName || state.user.displayName)}</strong>${formatShortDate(supporter?.acceptedAt) ? ` el ${formatShortDate(supporter.acceptedAt)}` : ''}.</span></div>`}
+
+      <p class="form-error" id="supporter-form-error" role="alert" hidden></p>
+      <div class="form-footer">
+        <span class="field-hint">${mode === 'create' ? 'Si faltan datos de puesto o mesa, se guardará como Pendiente para completarlo luego.' : 'Al completar municipio, puesto y mesa pasará automáticamente a Verificado.'}</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-cancel-supporter-overlay>Cancelar</button>
+          <button class="button button-primary" type="submit">${mode === 'create' ? 'Guardar simpatizante' : 'Guardar cambios'}</button>
+        </div>
+      </div>
+    </form>
+  `;
+}
+
+function syncSupportersOverlay() {
+  if (!supporterOverlay) {
+    closeFocusOverlay();
+    return;
+  }
+  const isEdit = supporterOverlay.mode === 'edit';
+  openFocusOverlay({
+    id: isEdit ? `supporter-edit-${supporterOverlay.supporterId}` : 'supporter-create',
+    title: isEdit ? 'Editar y validar simpatizante' : 'Nuevo simpatizante',
+    subtitle: isEdit
+      ? 'Actualiza los datos, vuelve a consultar la API electoral o completa el puesto y mesa manualmente.'
+      : 'Solo documento, nombre y confirmación de apoyo son obligatorios; los demás datos pueden completarse después.',
+    badge: isEdit ? 'Edición' : 'Nuevo',
+    maxWidth: 840,
+    onClose: () => {
+      supporterOverlay = null;
+      closeFocusOverlay();
+      render();
+    },
+    bodyHtml: renderSupporterOverlayForm(),
+  });
+}
+
+function syncSupporterDraftFromDom() {
+  const form = document.querySelector('#supporter-overlay-form');
+  if (!form || !supporterOverlay) return;
+  const fd = new FormData(form);
+  supporterOverlay.draft = {
+    ...supporterOverlay.draft,
+    documentNumber: String(fd.get('documentNumber') ?? supporterOverlay.draft.documentNumber ?? ''),
+    fullName: String(fd.get('fullName') ?? supporterOverlay.draft.fullName ?? ''),
+    phone: String(fd.get('phone') ?? supporterOverlay.draft.phone ?? ''),
+    municipalityId: String(fd.get('municipalityId') ?? supporterOverlay.draft.municipalityId ?? ''),
+    localityId: String(fd.get('localityId') ?? supporterOverlay.draft.localityId ?? ''),
+    pollingPlace: String(fd.get('pollingPlace') ?? supporterOverlay.draft.pollingPlace ?? ''),
+    pollingTable: String(fd.get('pollingTable') ?? supporterOverlay.draft.pollingTable ?? ''),
+    assignedLeaderId: String(fd.get('assignedLeaderId') ?? supporterOverlay.draft.assignedLeaderId ?? ''),
+    acceptedSupport: supporterOverlay.mode === 'edit' ? true : Boolean(form.querySelector('#sup-accept')?.checked),
+  };
+}
+
+function bindSupportersEvents() {
+  const searchInput = document.querySelector('#supporter-search-input');
+  searchInput?.addEventListener('input', (event) => {
+    const pos = event.currentTarget.selectionStart;
+    supporterSearch = event.currentTarget.value;
+    render();
+    const nextInput = document.querySelector('#supporter-search-input');
+    if (nextInput) {
+      nextInput.focus();
+      try { nextInput.setSelectionRange(pos, pos); } catch { /* ignore */ }
+    }
+  });
+
+  document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    supporterFilter = btn.dataset.supporterFilter;
+    render();
+  }));
+
+  document.querySelector('#open-create-supporter')?.addEventListener('click', () => {
+    openSupporterCreateOverlay();
+    render();
+  });
+
+  document.querySelectorAll('[data-edit-supporter]').forEach((btn) => btn.addEventListener('click', () => {
+    const id = Number(btn.dataset.editSupporter);
+    const s = (state.supporters || []).find((x) => Number(x.id) === id);
+    if (!s) return;
+    openSupporterEditOverlay(s);
+    render();
+  }));
+
+  const runLookup = async () => {
+    syncSupporterDraftFromDom();
+    const doc = supporterOverlay?.draft?.documentNumber?.trim();
+    if (!doc) {
+      showToast('Escribe primero el número de documento');
+      document.querySelector('#sup-doc')?.focus();
+      return;
+    }
+    supporterOverlay.lookup = { loading: true };
+    syncSupportersOverlay();
+    bindSupportersEvents();
+    try {
+      const res = await api('/api/supporters/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ documentNumber: doc }),
+      });
+      supporterOverlay.lookup = res;
+      supporterOverlay.draft.apiLookupStatus = res.status || 'none';
+      syncSupportersOverlay();
+      bindSupportersEvents();
+    } catch (error) {
+      supporterOverlay.lookup = { status: 'error', candidateResult: null, message: error.message };
+      syncSupportersOverlay();
+      bindSupportersEvents();
+    }
+  };
+
+  document.querySelectorAll('[data-lookup-supporter]').forEach((btn) => btn.addEventListener('click', async () => {
+    const id = Number(btn.dataset.lookupSupporter);
+    const s = (state.supporters || []).find((x) => Number(x.id) === id);
+    if (!s) return;
+    openSupporterEditOverlay(s);
+    syncSupportersOverlay();
+    bindSupportersEvents();
+    await runLookup();
+  }));
+
+  document.querySelector('#sup-lookup-btn')?.addEventListener('click', runLookup);
+
+  document.querySelector('#confirm-api-lookup')?.addEventListener('click', () => {
+    syncSupporterDraftFromDom();
+    const res = supporterOverlay?.lookup?.candidateResult;
+    if (!res) return;
+    if (res.fullName && !supporterOverlay.draft.fullName.trim()) supporterOverlay.draft.fullName = res.fullName;
+    if (res.pollingPlace) supporterOverlay.draft.pollingPlace = res.pollingPlace;
+    if (res.pollingTable) supporterOverlay.draft.pollingTable = res.pollingTable;
+    if (res.municipalityName) {
+      const munis = state.territories?.municipalities || [];
+      const match = munis.find((m) => m.name.trim().toLocaleLowerCase('es-CO') === res.municipalityName.trim().toLocaleLowerCase('es-CO'));
+      if (match) supporterOverlay.draft.municipalityId = String(match.id);
+    }
+    supporterOverlay.draft.apiResultConfirmed = true;
+    showToast('Datos electorales aplicados al formulario');
+    syncSupportersOverlay();
+    bindSupportersEvents();
+  });
+
+  document.querySelector('#sup-muni')?.addEventListener('change', () => {
+    syncSupporterDraftFromDom();
+    supporterOverlay.draft.localityId = '';
+    syncSupportersOverlay();
+    bindSupportersEvents();
+  });
+
+  document.querySelector('[data-cancel-supporter-overlay]')?.addEventListener('click', () => {
+    supporterOverlay = null;
+    closeFocusOverlay();
+    render();
+  });
+
+  document.querySelector('#supporter-overlay-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    syncSupporterDraftFromDom();
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#supporter-form-error');
+    errEl.hidden = true;
+    const d = supporterOverlay.draft;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    try {
+      const payload = {
+        documentNumber: d.documentNumber,
+        fullName: d.fullName,
+        phone: d.phone || null,
+        municipalityId: d.municipalityId ? Number(d.municipalityId) : null,
+        localityId: d.localityId ? Number(d.localityId) : null,
+        pollingPlace: d.pollingPlace || null,
+        pollingTable: d.pollingTable || null,
+        assignedLeaderId: d.assignedLeaderId ? Number(d.assignedLeaderId) : null,
+        apiLookupStatus: d.apiLookupStatus || 'none',
+        apiResultConfirmed: Boolean(d.apiResultConfirmed),
+        acceptedSupport: Boolean(d.acceptedSupport),
+      };
+      if (supporterOverlay.mode === 'create') {
+        await api('/api/supporters', { method: 'POST', body: JSON.stringify(payload) });
+        showToast('Simpatizante registrado');
+      } else {
+        await api(`/api/supporters/${supporterOverlay.supporterId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        showToast('Simpatizante actualizado');
+      }
+      supporterOverlay = null;
+      closeFocusOverlay();
+      await refreshState();
+    } catch (error) {
+      submitBtn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+
+  document.querySelectorAll('[data-supporter-status]').forEach((btn) => btn.addEventListener('click', async () => {
+    const [idStr, status] = btn.dataset.supporterStatus.split(':');
+    btn.disabled = true;
+    try {
+      await api(`/api/supporters/${Number(idStr)}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+      await refreshState();
+      const labels = { verified: 'Simpatizante verificado', invalid: 'Marcado como inválido', retired: 'Simpatizante retirado' };
+      showToast(labels[status] || 'Estado actualizado');
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
+  }));
 }
 
 function renderWitnessDashboard() {
@@ -3264,6 +3823,9 @@ async function performLogout() {
   teamCreateOpen = false;
   territoryCreateMode = null;
   territoryLocalityMuniId = null;
+  supporterFilter = 'all';
+  supporterSearch = '';
+  supporterOverlay = null;
   teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
   activeNav = null;
   apiDraft = null;
