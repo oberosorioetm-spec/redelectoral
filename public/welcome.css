@@ -177,20 +177,7 @@ body.welcome-active .app-main {
 .w-nav-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
 }
-.w-link-subtle {
-  min-height: 44px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 590;
-  color: var(--w-subtle);
-  transition: color .2s ease, background .2s ease;
-}
-.w-link-subtle:hover { color: var(--w-ink); background: rgba(10, 20, 41, .05); }
 
 /* ---- Liquid Glass Pill Buttons with Specular Sheen ---- */
 .w-btn {
@@ -578,7 +565,7 @@ body.welcome-active .app-main {
   .w-bento, .w-steps { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .w-nav-links, .w-link-subtle { display: none; }
+  .w-nav-links { display: none; }
   .w-nav { padding: 6px 8px 6px 14px; }
   .w-mock-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .w-cta-banner { flex-direction: column; align-items: flex-start; }

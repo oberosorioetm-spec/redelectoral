@@ -367,8 +367,7 @@ function renderWelcome() {
           <a href="#organizacion">Cómo funciona</a>
         </div>
         <div class="w-nav-actions">
-          <a class="w-link-subtle" href="./?acceso=1">Iniciar sesión</a>
-          <a class="w-btn w-btn-primary w-btn-sm" href="./?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
+          <a class="w-btn w-btn-primary w-btn-sm" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
         </div>
       </nav>
     </div>
