@@ -89,13 +89,6 @@ CREATE TABLE IF NOT EXISTS public.supporters (
   UNIQUE (campaign_id, document_number)
 );
 
--- 010_election_date.sql
-ALTER TABLE public.campaigns
-  ADD COLUMN IF NOT EXISTS election_date text,
-  ADD COLUMN IF NOT EXISTS election_date_updated_by_name text,
-  ADD COLUMN IF NOT EXISTS election_date_updated_by_role text,
-  ADD COLUMN IF NOT EXISTS election_date_updated_at text;
-
 -- 011_audit_logs.sql
 CREATE TABLE IF NOT EXISTS public.audit_logs (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

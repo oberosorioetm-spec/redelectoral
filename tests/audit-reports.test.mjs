@@ -138,6 +138,7 @@ async function setupHierarchy(baseUrl) {
       m2: m2.data.municipality.id,
       loc1: loc1.data.locality.id,
       loc2: loc2.data.locality.id,
+      c1: c1.data.member.id,
       l1: l1.data.member.id,
       l2: l2.data.member.id,
     },
@@ -149,7 +150,7 @@ test('#26 Key campaign mutations record audit entries with author/timestamp and 
   try {
     const { admin, candidate, chief, coord1, leader1, ids } = await setupHierarchy(env.baseUrl);
 
-    await chief.req('PUT', '/api/campaign/election-date', { electionDate: '2027-10-24' });
+    assert.equal((await chief.req('PUT', `/api/coordinators/${ids.c1}/municipality`, { municipalityIds: [ids.m1] })).status, 200);
     await chief.req('PATCH', `/api/goals/${ids.l1}`, { goalTarget: 75 });
     const s1 = await leader1.req('POST', '/api/supporters', {
       documentNumber: '77700011',
@@ -167,7 +168,7 @@ test('#26 Key campaign mutations record audit entries with author/timestamp and 
     const candAudit = await candidate.req('GET', '/api/audit');
     assert.equal(candAudit.status, 200);
     assert.ok(Array.isArray(candAudit.data.logs));
-    assert.ok(candAudit.data.logs.some((log) => log.action === 'election_date_updated' && log.actorName === 'Carlos Jefe'));
+    assert.ok(candAudit.data.logs.some((log) => log.entityType === 'territory' && log.actorName === 'Carlos Jefe'));
     assert.ok(candAudit.data.logs.some((log) => log.action === 'goal_updated' && log.actorName === 'Carlos Jefe'));
     assert.ok(candAudit.data.logs.some((log) => log.action === 'supporter_status_changed' && log.actorName === 'Coord Uno'));
 
