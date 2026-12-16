@@ -59,7 +59,7 @@ const icon = (name, cls = '') => {
     trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
   };
-  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
+  return `<svg class="${cls}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
 
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -2092,7 +2092,7 @@ function renderTeamTab({ chief, team, coordinators, municipalities, localities, 
           </div>
           <p class="form-error" id="team-form-error" role="alert" hidden></p>
           <div class="form-footer" style="margin-top:16px;padding-top:14px">
-            <span class="field-hint">${icon('shield')} Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
+            <span class="field-hint">Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="button button-secondary button-sm" type="button" data-cancel-team-create>Cancelar</button>
               <button class="button button-primary button-sm" type="submit">Crear integrante</button>
