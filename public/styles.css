@@ -107,8 +107,18 @@ button:disabled { opacity: .52; cursor: wait; }
   100% { transform: scale(1); }
 }
 .anim-rise {
-  animation: glassRise .52s var(--ease-out) both;
-  animation-delay: calc(var(--stagger, 0) * 55ms);
+  animation: glassRise .36s var(--ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 32ms);
+}
+body.fast-render .anim-rise,
+body.fast-render .anim-rise * {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.button:active:not(:disabled) {
+  transform: scale(.97);
+  transition-duration: .08s;
 }
 
 /* ---- Floating Liquid Glass Topbar ---- */

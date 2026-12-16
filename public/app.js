@@ -25,8 +25,10 @@ let goalSearch = '';
 let goalEditOverlay = null; // null | { memberId: number, displayName: string, username: string, role: string, eligible: number, currentTarget: number, draftTarget: string }
 let sweepFilter = 'all'; // 'all' | 'pending' | 'voted'
 let sweepSearch = '';
+let witnessAssignId = null;
 let auditEntityFilter = 'all';
 let auditSearch = '';
+let nextRenderAnimate = true;
 let newLocalityKind = 'barrio';
 let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
@@ -58,8 +60,10 @@ function resetSessionUiState() {
   goalEditOverlay = null;
   sweepFilter = 'all';
   sweepSearch = '';
+  witnessAssignId = null;
   auditEntityFilter = 'all';
   auditSearch = '';
+  nextRenderAnimate = true;
   disclosureState.clear();
   activeNav = null;
   apiDraft = null;
@@ -68,11 +72,39 @@ function resetSessionUiState() {
   closeFocusOverlay();
 }
 
+function recomputeSupportersSummary(list = state?.supporters || []) {
+  const verifiedList = list.filter((s) => s.status === 'verified');
+  const verified = verifiedList.length;
+  const pending = list.filter((s) => s.status === 'pending').length;
+  const invalid = list.filter((s) => s.status === 'invalid').length;
+  const retired = list.filter((s) => s.status === 'retired').length;
+  const voted = verifiedList.filter((s) => s.voted).length;
+  return { total: list.length, eligible: verified + pending, verified, pending, invalid, retired, voted, pendingVote: verified - voted };
+}
+
+function patchMemberGoalLocally(memberId, goalTarget) {
+  const mid = Number(memberId);
+  if (state?.chief && Number(state.chief.id) === mid) state.chief.goalTarget = goalTarget;
+  if (Array.isArray(state?.team)) {
+    const m = state.team.find((x) => Number(x.id) === mid);
+    if (m) m.goalTarget = goalTarget;
+  }
+  if (Array.isArray(state?.leaders)) {
+    const l = state.leaders.find((x) => Number(x.id) === mid);
+    if (l) l.goalTarget = goalTarget;
+  }
+}
+
+function renderFast() {
+  nextRenderAnimate = false;
+  render();
+}
+
 function bindSearchInput(selector, onValue) {
   document.querySelector(selector)?.addEventListener('input', (event) => {
     const pos = event.currentTarget.selectionStart;
     onValue(event.currentTarget.value);
-    render();
+    renderFast();
     const restored = document.querySelector(selector);
     if (restored) {
       restored.focus();
@@ -106,6 +138,7 @@ function ensureDisclosureDelegation() {
     if (!key) return;
     disclosureState.set(key, target.open);
     syncDisclosureBulkButtons();
+  requestAnimationFrame(() => { nextRenderAnimate = false; });
   }, true);
 
   app.addEventListener('click', (event) => {
@@ -122,6 +155,7 @@ function ensureDisclosureDelegation() {
       disclosureState.set(el.dataset.disclosureKey, nextOpen);
     });
     syncDisclosureBulkButtons();
+  requestAnimationFrame(() => { nextRenderAnimate = false; });
   });
 }
 
@@ -321,6 +355,10 @@ function getRoleNavItems() {
   const supSummary = state?.supportersSummary || { eligible: 0, verified: 0, voted: 0 };
   const sweepBadge = `${supSummary.voted ?? 0}/${supSummary.verified ?? 0}`;
 
+  const stationsCount = (state?.pollingStations || []).length;
+  const witnessesTotal = (state?.team || []).filter((m) => m.role === 'witness').length;
+  const coordWitnessCount = (state?.witnessAssignments || []).length;
+
   if (role === 'global_admin') {
     const totalUsers = state?.systemOverview?.counts?.totalUsers ?? null;
     const apiReady = Boolean(state?.apiConfig?.baseUrl);
@@ -353,8 +391,10 @@ function getRoleNavItems() {
       { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
+      { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: true, badge: String(stationsCount) },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
+      { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(witnessesTotal) },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
@@ -367,11 +407,11 @@ function getRoleNavItems() {
     return [
       { id: 'team', label: 'Equipo y cuentas', icon: 'people', live: true, badge: teamCount !== null ? String(teamCount) : null },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
-      { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: false, badge: 'Pronto', description: 'Registra puestos de votación y mesas por municipio para validar la captura.' },
+      { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: true, badge: String(stationsCount) },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
-      { id: 'witnesses', label: 'Testigos', icon: 'shield', live: false, badge: 'Pronto', description: 'Asigna testigos a mesas y confirma su asistencia el día electoral.' },
+      { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(witnessesTotal) },
       { id: 'audit', label: 'Auditoría y reportes', icon: 'file', live: true, badge: String(auditCount) },
     ];
   }
@@ -383,6 +423,7 @@ function getRoleNavItems() {
       { id: 'zone', label: 'Mi municipio y líderes', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
       { id: 'goals', label: 'Metas de zona', icon: 'target', live: true, badge: goalsPctBadge },
+      { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(coordWitnessCount) },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'reports', label: 'Reportes de zona', icon: 'file', live: true, badge: String(eligibleSupporters) },
     ];
@@ -400,7 +441,7 @@ function getRoleNavItems() {
   }
   return [
     { id: 'mesa', label: 'Mi mesa asignada', icon: 'pin', live: true },
-    { id: 'sweep', label: 'Lista y barrido', icon: 'check', live: false, badge: 'Pronto', description: 'Consulta únicamente la lista de simpatizantes de tu mesa y marca quiénes ya votaron.' },
+    { id: 'sweep', label: 'Lista y barrido', icon: 'check', live: true, badge: sweepBadge },
   ];
 }
 
@@ -457,7 +498,7 @@ function bindTiltShowcase() {
 }
 
 function animateCounters() {
-  if (prefersReducedMotion()) return;
+  if (prefersReducedMotion() || !nextRenderAnimate) return;
   document.querySelectorAll('[data-count]').forEach((el) => {
     const target = Number(el.dataset.count);
     if (!Number.isFinite(target) || target <= 0) return;
@@ -522,10 +563,11 @@ function render() {
   }
 
   const mayHaveOverlay = (state.user.role === 'global_admin' && (activeNav === 'campaign' || activeNav === 'users'))
-    || (['candidate', 'chief'].includes(state.user.role) && ['team', 'territories', 'supporters', 'goals'].includes(activeNav))
+    || (['candidate', 'chief'].includes(state.user.role) && ['team', 'territories', 'supporters', 'goals', 'witnesses'].includes(activeNav))
     || (state.user.role === 'coordinator' && ['supporters', 'goals'].includes(activeNav))
     || (state.user.role === 'leader' && activeNav === 'supporters');
   if (!mayHaveOverlay) closeFocusOverlay();
+  document.body.classList.toggle('fast-render', !nextRenderAnimate);
 
   if (state.user.role === 'global_admin') return renderAdmin();
   if (state.user.role === 'candidate') return renderCandidate();
@@ -572,6 +614,7 @@ function renderWithSidebar(mainHtml) {
     </div>
   `;
   syncDisclosureBulkButtons();
+  requestAnimationFrame(() => { nextRenderAnimate = false; });
 
   document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.nav;
@@ -589,6 +632,7 @@ function renderWithSidebar(mainHtml) {
     auditSearch = '';
     mobileSidebarOpen = false;
     closeFocusOverlay();
+    nextRenderAnimate = true;
     render();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
@@ -2289,19 +2333,23 @@ function renderManagementDashboard() {
 
   const currentSection = activeNav === 'territories'
     ? 'territories'
-    : activeNav === 'supporters'
-      ? 'supporters'
-      : activeNav === 'goals'
-        ? 'goals'
-        : activeNav === 'sweep'
-          ? 'sweep'
-          : activeNav === 'audit'
-            ? 'audit'
-            : activeNav === 'team'
-              ? 'team'
-              : isCandidate
-                ? 'resumen'
-                : 'team';
+    : activeNav === 'stations'
+      ? 'stations'
+      : activeNav === 'supporters'
+        ? 'supporters'
+        : activeNav === 'goals'
+          ? 'goals'
+          : activeNav === 'witnesses'
+            ? 'witnesses'
+            : activeNav === 'sweep'
+              ? 'sweep'
+              : activeNav === 'audit'
+                ? 'audit'
+                : activeNav === 'team'
+                  ? 'team'
+                  : isCandidate
+                    ? 'resumen'
+                    : 'team';
 
   if (isCandidate && !chief && !['coordinator', 'leader', 'witness', 'chief'].includes(newMemberRole)) {
     newMemberRole = 'chief';
@@ -2313,34 +2361,45 @@ function renderManagementDashboard() {
   const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
   const totalTeamCount = team.length + (chief ? 1 : 0);
   const totalGoalTarget = Number(chief?.goalTarget || 0) + team.reduce((sum, m) => sum + Number(m.goalTarget || 0), 0);
+  const stations = state.pollingStations || [];
+  const witnessAssignments = state.witnessAssignments || [];
+  const totalTablesConfigured = stations.reduce((sum, st) => sum + Number(st.tablesCount || 0), 0);
   const introTitle = currentSection === 'resumen'
     ? (campaign?.name || 'Resumen de campaña')
     : currentSection === 'team'
       ? 'Equipo y roles'
-      : currentSection === 'supporters'
-        ? 'Simpatizantes'
-        : currentSection === 'goals'
-          ? 'Metas de campaña'
-          : currentSection === 'sweep'
-            ? 'Barrido electoral'
-            : currentSection === 'audit'
-              ? 'Auditoría y reportes'
-              : 'Territorios de campaña';
+      : currentSection === 'stations'
+        ? 'Puestos y mesas'
+        : currentSection === 'supporters'
+          ? 'Simpatizantes'
+          : currentSection === 'goals'
+            ? 'Metas de campaña'
+            : currentSection === 'witnesses'
+              ? 'Testigos electorales'
+              : currentSection === 'sweep'
+                ? 'Barrido electoral'
+                : currentSection === 'audit'
+                  ? 'Auditoría y reportes'
+                  : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
     ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
     : currentSection === 'team'
       ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
-      : currentSection === 'supporters'
-        ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
-        : currentSection === 'goals'
-          ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
-          : currentSection === 'sweep'
-            ? 'Marca o desmarca votantes verificados y consulta el conteo automático por puesto y mesa (excluye inválidos y retirados).'
-            : currentSection === 'audit'
-              ? 'Resumen ejecutivo por territorio, descargas Excel de campaña y trazabilidad de cambios con autor y fecha.'
-              : campaign?.scope_type === 'municipality'
-                ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
-                : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
+      : currentSection === 'stations'
+        ? 'Configura puestos de votación y cantidad de mesas por municipio para validar la captura de simpatizantes y asignar testigos.'
+        : currentSection === 'supporters'
+          ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
+          : currentSection === 'goals'
+            ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
+            : currentSection === 'witnesses'
+              ? 'Asigna cada testigo a una única mesa, registra asistencia (asistió / no asistió) y libera mesas ante inasistencia.'
+              : currentSection === 'sweep'
+                ? 'Marca o desmarca votantes verificados y consulta el conteo automático por puesto y mesa (excluye inválidos y retirados).'
+                : currentSection === 'audit'
+                  ? 'Resumen ejecutivo por territorio, descargas Excel de campaña y trazabilidad de cambios con autor y fecha.'
+                  : campaign?.scope_type === 'municipality'
+                    ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+                    : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
     ? `<div class="metrics-strip">
@@ -2356,15 +2415,24 @@ function renderManagementDashboard() {
           <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Testigos</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
           <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Barrios y veredas</span><strong data-count="${localities.length}">${localities.length}</strong></div>
         </div>`
-      : currentSection === 'supporters'
-        ? renderSupportersMetricsHtml(supSummary)
-        : currentSection === 'goals'
-          ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
-          : currentSection === 'sweep'
-            ? renderSweepMetricsHtml(state.supporters || [], supSummary)
-            : currentSection === 'audit'
-              ? renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities })
-              : '';
+      : currentSection === 'stations'
+        ? `<div class="metrics-strip">
+            <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Puestos configurados</span><strong data-count="${stations.length}">${stations.length}</strong></div>
+            <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mesas habilitadas</span><strong data-count="${totalTablesConfigured}">${totalTablesConfigured}</strong></div>
+            <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Municipios cubiertos</span><strong data-count="${new Set(stations.map((s) => s.municipalityId)).size}">${new Set(stations.map((s) => s.municipalityId)).size}</strong></div>
+            <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Testigos disponibles</span><strong data-count="${witnesses.length}">${witnesses.length}</strong></div>
+          </div>`
+        : currentSection === 'witnesses'
+          ? renderWitnessMetricsHtml(witnesses, witnessAssignments)
+          : currentSection === 'supporters'
+            ? renderSupportersMetricsHtml(supSummary)
+            : currentSection === 'goals'
+              ? renderGoalsMetricsHtml({ supSummary, coordinators, leaders })
+              : currentSection === 'sweep'
+                ? renderSweepMetricsHtml(state.supporters || [], supSummary)
+                : currentSection === 'audit'
+                  ? renderAuditReportsMetricsHtml({ supSummary, coordinators, leaders, municipalities, localities })
+                  : '';
 
   const orderedMembers = [
     ...(isCandidate && chief ? [{
@@ -2387,15 +2455,19 @@ function renderManagementDashboard() {
     ? renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, witnesses, municipalities, localities })
     : currentSection === 'team'
       ? renderTeamTab({ orderedMembers, coordinators, witnesses, leaders, municipalities, localities, isCandidate, isChief })
-      : currentSection === 'supporters'
-        ? renderSupportersSection()
-        : currentSection === 'goals'
-          ? renderManagementGoalsSection({ coordinators, leaders })
-          : currentSection === 'sweep'
-            ? renderSweepSection({ isScopedRole: false })
-            : currentSection === 'audit'
-              ? renderAuditReportsSection({ municipalities, localities, coordinators, leaders })
-              : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
+      : currentSection === 'stations'
+        ? renderStationsSection({ municipalities, stations })
+        : currentSection === 'supporters'
+          ? renderSupportersSection()
+          : currentSection === 'goals'
+            ? renderManagementGoalsSection({ coordinators, leaders })
+            : currentSection === 'witnesses'
+              ? renderWitnessManagementSection({ witnesses, stations, assignments: witnessAssignments, canAssign: true })
+              : currentSection === 'sweep'
+                ? renderSweepSection({ isScopedRole: false })
+                : currentSection === 'audit'
+                  ? renderAuditReportsSection({ municipalities, localities, coordinators, leaders })
+                  : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
     ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
@@ -2474,12 +2546,18 @@ function renderManagementDashboard() {
       closeFocusOverlay();
     }
     bindTerritoriesTabEvents();
+  } else if (currentSection === 'stations') {
+    closeFocusOverlay();
+    bindStationsEvents();
   } else if (currentSection === 'supporters') {
     syncSupportersOverlay();
     bindSupportersEvents();
   } else if (currentSection === 'goals') {
     syncGoalEditOverlay();
     bindGoalsEvents();
+  } else if (currentSection === 'witnesses') {
+    syncWitnessAssignOverlay(witnesses, stations);
+    bindWitnessManagementEvents(witnesses, stations);
   } else if (currentSection === 'sweep') {
     closeFocusOverlay();
     bindSweepEvents();
@@ -3243,6 +3321,16 @@ function renderCoordinatorDashboard() {
     renderCoordinatorGoalsDashboard();
     return;
   }
+  if (activeNav === 'witnesses') {
+    const assignments = state.witnessAssignments || [];
+    renderWithSidebar(`
+      ${pageIntro('Testigos de mi zona', 'Consulta los testigos asignados a mesas de tus municipios y confirma o corrige su asistencia.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
+      ${renderWitnessMetricsHtml([], assignments, { isCoordinator: true })}
+      ${renderWitnessManagementSection({ witnesses: [], stations: state.pollingStations || [], assignments, canAssign: false })}
+    `);
+    bindWitnessManagementEvents([], state.pollingStations || []);
+    return;
+  }
   if (activeNav === 'sweep') {
     renderScopedSweepDashboard({
       title: 'Barrido electoral de zona',
@@ -3598,6 +3686,14 @@ function renderSupporterOverlayForm() {
   const filteredLocalities = selectedMuniId
     ? allLocalities.filter((l) => Number(l.municipalityId) === selectedMuniId)
     : [];
+  const allStations = state.pollingStations || [];
+  const muniStations = selectedMuniId
+    ? allStations.filter((st) => Number(st.municipalityId) === selectedMuniId)
+    : allStations;
+  const matchedStation = muniStations.find((st) => st.name.trim().toLocaleLowerCase('es-CO') === String(draft.pollingPlace || '').trim().toLocaleLowerCase('es-CO'));
+  const tableSuggestions = matchedStation
+    ? Array.from({ length: Math.min(50, matchedStation.tablesCount) }, (_, idx) => String(idx + 1))
+    : [];
   const availableLeaders = getAvailableLeadersForSupporterForm();
   const canAssignLeader = state.user.role !== 'leader' && availableLeaders.length > 0;
 
@@ -3664,11 +3760,13 @@ function renderSupporterOverlayForm() {
         </div>
         <div class="field">
           <label for="sup-place">Puesto de votación (opcional)</label>
-          <input id="sup-place" name="pollingPlace" maxlength="120" value="${escapeHtml(draft.pollingPlace)}" placeholder="Ej. Institución Educativa Central" />
+          <input id="sup-place" name="pollingPlace" list="sup-stations-list" maxlength="120" value="${escapeHtml(draft.pollingPlace)}" placeholder="${muniStations.length ? 'Elige un puesto configurado…' : 'Ej. Institución Educativa Central'}" />
+          <datalist id="sup-stations-list">${muniStations.map((st) => `<option value="${escapeHtml(st.name)}">`).join('')}</datalist>
         </div>
         <div class="field">
           <label for="sup-table">Mesa de votación (opcional)</label>
-          <input id="sup-table" name="pollingTable" maxlength="30" value="${escapeHtml(draft.pollingTable)}" placeholder="Ej. 14" />
+          <input id="sup-table" name="pollingTable" list="sup-tables-list" maxlength="30" value="${escapeHtml(draft.pollingTable)}" placeholder="${matchedStation ? `1 a ${matchedStation.tablesCount}` : 'Ej. 14'}" />
+          <datalist id="sup-tables-list">${tableSuggestions.map((t) => `<option value="${t}">`).join('')}</datalist>
         </div>
         ${canAssignLeader ? `
           <div class="field span-2">
@@ -3853,15 +3951,20 @@ function bindSupportersEvents() {
         acceptedSupport: Boolean(d.acceptedSupport),
       };
       if (supporterOverlay.mode === 'create') {
-        await api('/api/supporters', { method: 'POST', body: JSON.stringify(payload) });
+        const res = await api('/api/supporters', { method: 'POST', body: JSON.stringify(payload) });
+        if (res?.supporter) state.supporters = [res.supporter, ...(state.supporters || [])];
         showToast('Simpatizante registrado');
       } else {
-        await api(`/api/supporters/${supporterOverlay.supporterId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        const res = await api(`/api/supporters/${supporterOverlay.supporterId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        if (res?.supporter) {
+          state.supporters = (state.supporters || []).map((s) => (Number(s.id) === Number(res.supporter.id) ? res.supporter : s));
+        }
         showToast('Simpatizante actualizado');
       }
+      state.supportersSummary = recomputeSupportersSummary(state.supporters || []);
       supporterOverlay = null;
       closeFocusOverlay();
-      await refreshState();
+      renderFast();
     } catch (error) {
       submitBtn.disabled = false;
       errEl.hidden = false;
@@ -3871,14 +3974,30 @@ function bindSupportersEvents() {
 
   document.querySelectorAll('[data-supporter-status]').forEach((btn) => btn.addEventListener('click', async () => {
     const [idStr, status] = btn.dataset.supporterStatus.split(':');
-    btn.disabled = true;
+    const sid = Number(idStr);
+    const list = state.supporters || [];
+    const target = list.find((x) => Number(x.id) === sid);
+    if (!target) return;
+    const prevSnapshot = { ...target };
+    const optimisticStatus = status === 'verified'
+      ? (target.municipalityId && target.pollingPlace && target.pollingTable ? 'verified' : 'pending')
+      : status;
+    target.status = optimisticStatus;
+    state.supportersSummary = recomputeSupportersSummary(list);
+    renderFast();
     try {
-      await api(`/api/supporters/${Number(idStr)}/status`, { method: 'POST', body: JSON.stringify({ status }) });
-      await refreshState();
+      const res = await api(`/api/supporters/${sid}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+      if (res?.supporter) {
+        Object.assign(target, res.supporter);
+        state.supportersSummary = recomputeSupportersSummary(state.supporters || []);
+        renderFast();
+      }
       const labels = { verified: 'Simpatizante verificado', invalid: 'Marcado como inválido', retired: 'Simpatizante retirado' };
       showToast(labels[status] || 'Estado actualizado');
     } catch (error) {
-      btn.disabled = false;
+      Object.assign(target, prevSnapshot);
+      state.supportersSummary = recomputeSupportersSummary(list);
+      renderFast();
       showToast(error.message);
     }
   }));
@@ -4349,16 +4468,18 @@ function bindGoalOverlayEvents() {
     const originalText = submitBtn.textContent;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Guardando…';
-    const editedKey = `goal:${goalEditOverlay.memberId}`;
+    const editedId = goalEditOverlay.memberId;
+    const editedKey = `goal:${editedId}`;
     try {
-      await api(`/api/goals/${goalEditOverlay.memberId}`, {
+      const res = await api(`/api/goals/${editedId}`, {
         method: 'PATCH',
         body: JSON.stringify({ goalTarget: val }),
       });
       disclosureState.set(editedKey, true);
+      patchMemberGoalLocally(editedId, res?.member?.goalTarget ?? val);
       goalEditOverlay = null;
       closeFocusOverlay();
-      await refreshState();
+      renderFast();
       showToast(`Meta guardada (${val} simpatizantes)`);
     } catch (error) {
       submitBtn.disabled = false;
@@ -4936,37 +5057,407 @@ function bindSweepEvents() {
   document.querySelectorAll('[data-toggle-sweep]').forEach((btn) => btn.addEventListener('click', async () => {
     const supporterId = Number(btn.dataset.toggleSweep);
     const nextVoted = btn.dataset.nextVoted === 'true';
-    btn.disabled = true;
+    const list = state.supporters || [];
+    const target = list.find((s) => Number(s.id) === supporterId);
+    if (!target) return;
+    const prevSnapshot = { ...target };
+    target.voted = nextVoted;
+    target.votedByName = nextVoted ? state.user.displayName : null;
+    target.votedAt = nextVoted ? new Date().toISOString() : null;
+    state.supportersSummary = recomputeSupportersSummary(list);
+    renderFast();
     try {
-      await api(`/api/supporters/${supporterId}/sweep`, {
+      const res = await api(`/api/supporters/${supporterId}/sweep`, {
         method: 'POST',
         body: JSON.stringify({ voted: nextVoted }),
       });
-      await refreshState();
+      if (res?.supporter) {
+        Object.assign(target, res.supporter);
+        state.supportersSummary = recomputeSupportersSummary(state.supporters || []);
+        renderFast();
+      }
       showToast(nextVoted ? 'Voto registrado en el barrido' : 'Marca de voto deshecha');
     } catch (error) {
-      btn.disabled = false;
+      Object.assign(target, prevSnapshot);
+      state.supportersSummary = recomputeSupportersSummary(list);
+      renderFast();
       showToast(error.message);
     }
   }));
 }
 
-function renderScopedSweepDashboard({ title, subtitle, eyebrow }) {
-  const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0, voted: 0 };
-  renderWithSidebar(`
-    ${pageIntro(title, subtitle, eyebrow)}
-    ${renderSweepMetricsHtml(state.supporters || [], supSummary)}
-    ${renderSweepSection({ isScopedRole: state.user.role === 'leader' })}
-  `);
-  bindSweepEvents();
-  animateCounters();
+/* ================= Puestos, Mesas (#10) y Testigos (#29-#32) ================= */
+function renderStationsSection({ municipalities, stations }) {
+  return `
+    <div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Registrar puesto de votación y mesas</h2>
+            <p>Al registrar puestos para un municipio, los simpatizantes y testigos solo podrán usar mesas habilitadas allí.</p>
+          </div>
+          <span class="pill pill-blue">${stations.length} puestos</span>
+        </div>
+        ${municipalities.length === 0
+          ? `<div class="empty-state">Agrega primero al menos un municipio en Territorios para crear puestos de votación.</div>`
+          : `<form id="station-create-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="st-muni">Municipio</label>
+                  <select id="st-muni" name="municipalityId" required>
+                    ${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="st-name">Nombre del puesto</label>
+                  <input id="st-name" name="name" required maxlength="120" placeholder="Ej. I.E. Central" />
+                </div>
+                <div class="field">
+                  <label for="st-tables">Cantidad de mesas</label>
+                  <input id="st-tables" name="tablesCount" type="number" min="1" max="500" step="1" required value="5" />
+                </div>
+              </div>
+              <p class="form-error" id="station-form-error" role="alert" hidden></p>
+              <div class="inline-drawer-actions">
+                <button class="button button-primary button-sm" type="submit">${icon('plus')} Agregar puesto</button>
+              </div>
+            </form>`}
+      </section>
+
+      <section class="glass-card anim-rise" style="--stagger:3" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Puestos configurados</h2>
+            <p>Mesas del 1 hasta N disponibles automáticamente en registros y asignación de testigos.</p>
+          </div>
+          <span class="pill pill-green">${stations.reduce((s, x) => s + Number(x.tablesCount || 0), 0)} mesas</span>
+        </div>
+        ${stations.length === 0
+          ? `<div class="empty-state">Aún no hay puestos configurados. Registra el primero arriba.</div>`
+          : `<div class="grouped-list">
+              ${stations.map((st) => `
+                <div class="grouped-row">
+                  <div class="grouped-row-copy">
+                    <strong>${escapeHtml(st.name)}</strong>
+                    <span>${escapeHtml(st.municipalityName)} · Mesas 1 a ${st.tablesCount}</span>
+                  </div>
+                  <div class="grouped-row-end">
+                    <span class="pill pill-blue">${st.tablesCount} ${st.tablesCount === 1 ? 'mesa' : 'mesas'}</span>
+                    <button type="button" class="button button-danger button-sm" data-delete-station="${st.id}">${icon('trash')} Quitar</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function bindStationsEvents() {
+  document.querySelector('#station-create-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#station-form-error');
+    errEl.hidden = true;
+    const fd = new FormData(form);
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const res = await api('/api/polling-stations', {
+        method: 'POST',
+        body: JSON.stringify({
+          municipalityId: Number(fd.get('municipalityId')),
+          name: String(fd.get('name') || ''),
+          tablesCount: Number(fd.get('tablesCount')),
+        }),
+      });
+      if (res?.station) {
+        state.pollingStations = [...(state.pollingStations || []), res.station]
+          .sort((a, b) => a.municipalityName.localeCompare(b.municipalityName, 'es-CO') || a.name.localeCompare(b.name, 'es-CO'));
+      }
+      renderFast();
+      showToast('Puesto y mesas registrados');
+    } catch (error) {
+      btn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+
+  document.querySelectorAll('[data-delete-station]').forEach((btn) => btn.addEventListener('click', async () => {
+    const id = Number(btn.dataset.deleteStation);
+    const prev = [...(state.pollingStations || [])];
+    state.pollingStations = prev.filter((st) => Number(st.id) !== id);
+    renderFast();
+    try {
+      await api(`/api/polling-stations/${id}`, { method: 'DELETE' });
+      showToast('Puesto eliminado');
+    } catch (error) {
+      state.pollingStations = prev;
+      renderFast();
+      showToast(error.message);
+    }
+  }));
+}
+
+function attendanceMeta(status) {
+  if (status === 'attended') return { label: 'Asistió', tone: 'pill-green' };
+  if (status === 'absent') return { label: 'No asistió', tone: 'pill-red' };
+  return { label: 'Pendiente', tone: 'pill-amber' };
+}
+
+function renderWitnessMetricsHtml(witnesses, assignments, { isCoordinator = false } = {}) {
+  const assignedCount = assignments.filter((a) => a.active && a.attendanceStatus !== 'absent').length;
+  const attendedCount = assignments.filter((a) => a.attendanceStatus === 'attended').length;
+  const absentCount = assignments.filter((a) => a.attendanceStatus === 'absent').length;
+  const totalCount = isCoordinator ? assignments.length : witnesses.length;
+
+  return `<div class="metrics-strip">
+    <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>${isCoordinator ? 'Testigos en zona' : 'Testigos creados'}</span><strong data-count="${totalCount}">${totalCount}</strong></div>
+    <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mesas cubiertas</span><strong data-count="${assignedCount}">${assignedCount}</strong><small>Asignación activa</small></div>
+    <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Asistieron</span><strong data-count="${attendedCount}">${attendedCount}</strong></div>
+    <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>No asistieron</span><strong data-count="${absentCount}">${absentCount}</strong><small>Mesas liberadas</small></div>
+  </div>`;
+}
+
+function renderWitnessManagementSection({ witnesses, stations, assignments, canAssign }) {
+  const byWitnessId = new Map(assignments.map((a) => [Number(a.witnessUserId), a]));
+  const rows = canAssign
+    ? witnesses.map((w) => ({
+        witnessUserId: w.id,
+        witnessName: w.displayName,
+        witnessUsername: w.username,
+        assignment: byWitnessId.get(Number(w.id)) || null,
+      }))
+    : assignments.map((a) => ({
+        witnessUserId: a.witnessUserId,
+        witnessName: a.witnessName,
+        witnessUsername: a.witnessUsername,
+        assignment: a,
+      }));
+
+  return `
+    <div class="dash-stack">
+      <section class="glass-card anim-rise" style="--stagger:2" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>${canAssign ? 'Asignación y asistencia de testigos' : 'Asistencia de testigos en tu zona'}</h2>
+            <p>${canAssign
+              ? 'Cada mesa admite un testigo activo. Si marcas "No asistió", la mesa queda disponible para reasignar.'
+              : 'Confirma si el testigo asistió o no asistió a la mesa asignada en tus municipios.'}</p>
+          </div>
+          <span class="pill pill-blue">${rows.length} ${rows.length === 1 ? 'testigo' : 'testigos'}</span>
+        </div>
+        ${canAssign && stations.length === 0 ? `<div class="notice">${icon('info')}<span>Configura primero los puestos y mesas en <strong>Puestos y mesas</strong> para poder asignar testigos.</span></div>` : ''}
+        ${rows.length === 0
+          ? `<div class="empty-state">${canAssign ? 'Crea cuentas con rol Testigo en Equipo para asignarlas aquí.' : 'No hay testigos asignados en tus municipios por ahora.'}</div>`
+          : `<div class="campaign-list">
+              ${rows.map((r) => {
+                const a = r.assignment;
+                const meta = a ? attendanceMeta(a.attendanceStatus) : { label: 'Sin mesa', tone: '' };
+                const subtitle = a
+                  ? `@${r.witnessUsername} · ${a.pollingPlace} · Mesa ${a.pollingTable}${a.municipalityName ? ` (${a.municipalityName})` : ''}${a.attendanceStatus === 'absent' ? ' · Mesa liberada' : ''}`
+                  : `@${r.witnessUsername} · Pendiente de asignar a una mesa`;
+                return `
+                  <article class="campaign-item sweep-voter-row">
+                    <div class="sweep-voter-main">
+                      <span class="member-avatar">${escapeHtml(initials(r.witnessName))}</span>
+                      <div class="sweep-voter-copy">
+                        <div class="sweep-voter-head">
+                          <strong>${escapeHtml(r.witnessName)}</strong>
+                          <span class="pill ${meta.tone}">${escapeHtml(meta.label)}</span>
+                        </div>
+                        <p>${escapeHtml(subtitle)}</p>
+                      </div>
+                    </div>
+                    <div class="campaign-row-actions">
+                      ${canAssign && stations.length > 0 ? `<button type="button" class="button button-primary button-sm" data-open-witness-assign="${r.witnessUserId}">${icon('pin')} ${a && a.attendanceStatus !== 'absent' ? 'Cambiar mesa' : 'Asignar mesa'}</button>` : ''}
+                      ${a ? `
+                        <button type="button" class="button button-secondary button-sm" data-witness-attendance="${r.witnessUserId}:attended" ${a.attendanceStatus === 'attended' ? 'disabled' : ''}>${icon('check')} Asistió</button>
+                        <button type="button" class="button button-amber button-sm" data-witness-attendance="${r.witnessUserId}:absent" ${a.attendanceStatus === 'absent' ? 'disabled' : ''}>No asistió</button>
+                      ` : ''}
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function syncWitnessAssignOverlay(witnesses, stations) {
+  if (!witnessAssignId) {
+    closeFocusOverlay();
+    return;
+  }
+  const witness = witnesses.find((w) => Number(w.id) === Number(witnessAssignId));
+  if (!witness) {
+    witnessAssignId = null;
+    closeFocusOverlay();
+    return;
+  }
+  const firstStation = stations[0];
+  openFocusOverlay({
+    id: `witness-assign-${witness.id}`,
+    title: `Asignar mesa · ${witness.displayName}`,
+    subtitle: `Selecciona puesto y mesa para @${witness.username}. Solo se admite un testigo activo por mesa.`,
+    badge: 'Testigo',
+    maxWidth: 560,
+    onClose: () => {
+      witnessAssignId = null;
+      closeFocusOverlay();
+      renderFast();
+    },
+    bodyHtml: `
+      <form id="witness-assign-form">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="wa-station">Puesto de votación</label>
+            <select id="wa-station" name="stationId" required>
+              ${stations.map((st) => `<option value="${st.id}">${escapeHtml(st.municipalityName)} · ${escapeHtml(st.name)} (${st.tablesCount} mesas)</option>`).join('')}
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="wa-table">Número de mesa</label>
+            <input id="wa-table" name="pollingTable" type="number" min="1" max="${firstStation ? firstStation.tablesCount : 500}" step="1" required value="1" />
+          </div>
+        </div>
+        <p class="form-error" id="wa-form-error" role="alert" hidden></p>
+        <div class="form-footer">
+          <span class="field-hint">Si hay otro testigo activo en esa mesa, el sistema lo impedirá.</span>
+          <div class="form-footer-actions">
+            <button type="button" class="button button-secondary" data-cancel-wa>Cancelar</button>
+            <button type="submit" class="button button-primary">Guardar asignación</button>
+          </div>
+        </div>
+      </form>
+    `,
+  });
+}
+
+function bindWitnessManagementEvents(witnesses, stations) {
+  document.querySelectorAll('[data-open-witness-assign]').forEach((btn) => btn.addEventListener('click', () => {
+    witnessAssignId = Number(btn.dataset.openWitnessAssign);
+    syncWitnessAssignOverlay(witnesses, stations);
+    bindWitnessManagementEvents(witnesses, stations);
+  }));
+
+  document.querySelector('[data-cancel-wa]')?.addEventListener('click', () => {
+    witnessAssignId = null;
+    closeFocusOverlay();
+    renderFast();
+  });
+
+  document.querySelector('#wa-station')?.addEventListener('change', (e) => {
+    const st = stations.find((x) => Number(x.id) === Number(e.currentTarget.value));
+    const tableIn = document.querySelector('#wa-table');
+    if (st && tableIn) tableIn.max = String(st.tablesCount);
+  });
+
+  document.querySelector('#witness-assign-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!witnessAssignId) return;
+    const form = event.currentTarget;
+    const errEl = document.querySelector('#wa-form-error');
+    errEl.hidden = true;
+    const fd = new FormData(form);
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/witnesses/${witnessAssignId}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({
+          stationId: Number(fd.get('stationId')),
+          pollingTable: String(fd.get('pollingTable') || ''),
+        }),
+      });
+      if (res?.assignment) {
+        const list = (state.witnessAssignments || []).filter((a) => Number(a.witnessUserId) !== Number(witnessAssignId));
+        state.witnessAssignments = [...list, res.assignment];
+      }
+      witnessAssignId = null;
+      closeFocusOverlay();
+      renderFast();
+      showToast('Testigo asignado a la mesa');
+    } catch (error) {
+      btn.disabled = false;
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  });
+
+  document.querySelectorAll('[data-witness-attendance]').forEach((btn) => btn.addEventListener('click', async () => {
+    const [widStr, attendanceStatus] = btn.dataset.witnessAttendance.split(':');
+    const wid = Number(widStr);
+    const list = state.witnessAssignments || [];
+    const target = list.find((a) => Number(a.witnessUserId) === wid);
+    if (!target) return;
+    const prev = { ...target };
+    target.attendanceStatus = attendanceStatus;
+    target.active = attendanceStatus !== 'absent';
+    renderFast();
+    try {
+      const res = await api(`/api/witnesses/${wid}/attendance`, {
+        method: 'POST',
+        body: JSON.stringify({ attendanceStatus }),
+      });
+      if (res?.assignment) {
+        Object.assign(target, res.assignment);
+        renderFast();
+      }
+      showToast(attendanceStatus === 'attended' ? 'Asistencia confirmada' : 'Marcado como no asistió (mesa liberada)');
+    } catch (error) {
+      Object.assign(target, prev);
+      renderFast();
+      showToast(error.message);
+    }
+  }));
 }
 
 function renderWitnessDashboard() {
+  if (activeNav === 'sweep') {
+    renderScopedSweepDashboard({
+      title: 'Lista y barrido de mi mesa',
+      subtitle: 'Solo ves simpatizantes verificados de tu mesa asignada; marca o deshaz quiénes ya votaron.',
+      eyebrow: `Testigo · ${state.campaign?.name || 'Campaña'}`,
+    });
+    return;
+  }
+
+  const a = state.witnessAssignment;
+  const supSummary = state.supportersSummary || { verified: 0, voted: 0 };
+  const meta = a ? attendanceMeta(a.attendanceStatus) : { label: 'Sin asignar', tone: 'pill-amber' };
+
   renderWithSidebar(`
-    ${pageIntro(`Hola, ${state.user.displayName}`, 'Tu cuenta de testigo electoral está activa. Las asignaciones de mesa se habilitarán en la etapa electoral.', `Testigo · ${state.campaign?.name || 'Campaña'}`)}
-    <section class="complete-layout"><div class="complete-card anim-rise" style="--stagger:1" data-glass><span class="success-mark">${icon('check')}</span><h1>Acceso confirmado</h1><p>Cuando el jefe de campaña te asigne una mesa, verás aquí la lista de simpatizantes correspondiente.</p></div></section>
+    ${pageIntro(`Hola, ${state.user.displayName}`, a ? `Mesa asignada: ${a.pollingPlace} · Mesa ${a.pollingTable}.` : 'Tu cuenta de testigo está lista; espera a que el jefe te asigne una mesa.', `Testigo · ${state.campaign?.name || 'Campaña'}`)}
+    <div class="metrics-strip">
+      <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Puesto</span><strong style="font-size:18px">${escapeHtml(a?.pollingPlace || 'Pendiente')}</strong><small>${escapeHtml(a?.municipalityName || 'Sin asignar')}</small></div>
+      <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mesa</span><strong>${escapeHtml(a?.pollingTable || '—')}</strong></div>
+      <div class="metric-pill anim-rise" style="--stagger:3" data-glass><span>Asistencia</span><strong style="font-size:18px">${escapeHtml(meta.label)}</strong></div>
+      <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Votos en mi mesa</span><strong>${supSummary.voted || 0}/${supSummary.verified || 0}</strong><small>Conteo automático</small></div>
+    </div>
+    <section class="glass-card anim-rise" style="max-width:740px;--stagger:2" data-glass>
+      <div class="glass-card-head">
+        <div>
+          <h2>Estado de tu asignación</h2>
+          <p>${a && a.active && a.attendanceStatus !== 'absent'
+            ? 'Tienes acceso activo a la lista de simpatizantes verificados de esta mesa.'
+            : 'Cuando tengas una mesa asignada activa, podrás marcar el barrido de votación desde Lista y barrido.'}</p>
+        </div>
+        <span class="pill ${meta.tone}">${escapeHtml(meta.label)}</span>
+      </div>
+      ${a && a.active && a.attendanceStatus !== 'absent'
+        ? `<div class="action-row" style="margin-top:0"><button type="button" class="button button-primary button-sm" id="witness-go-sweep">${icon('check')} Abrir lista y barrido de mesa</button></div>`
+        : ''}
+    </section>
   `);
+
+  document.querySelector('#witness-go-sweep')?.addEventListener('click', () => {
+    activeNav = 'sweep';
+    nextRenderAnimate = true;
+    render();
+  });
 }
 
 function bindPasswordToggles() {
