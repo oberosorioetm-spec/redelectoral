@@ -727,7 +727,6 @@ function renderAdminDashboard() {
       'Panel general',
       'Resumen claro de tus campañas, cuentas vinculadas y servicio de consulta.',
       'Admin global · Resumen',
-      `<button class="button button-primary button-sm" type="button" data-dash-new-campaign>${icon('plus')} Nueva campaña</button>`,
     )}
 
     <div class="metrics-strip metrics-strip-3">
@@ -961,7 +960,6 @@ function renderAdminCampaign() {
       'Campañas',
       'Registra nuevas campañas con los datos del candidato y administra su estado o edición desde la lista.',
       'Admin global · Campañas',
-      `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} ${adminCampaignDrawer?.mode === 'create' ? 'Cerrar formulario' : 'Nueva campaña'}</button>`,
     )}
 
     ${adminCampaignDrawer?.mode === 'create' ? `
@@ -977,7 +975,10 @@ function renderAdminCampaign() {
     <section class="glass-card anim-rise" style="--stagger:1" data-glass>
       <div class="glass-card-head">
         <div><h2>Lista de campañas</h2><p>Edita la información, suspende temporalmente o elimina una campaña desde el lado derecho.</p></div>
-        <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
+        <div class="grouped-row-end">
+          <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
+          ${campaigns.length > 0 ? `<button class="button button-primary button-sm" type="button" id="toggle-create-campaign">${icon('plus')} ${adminCampaignDrawer?.mode === 'create' ? 'Cerrar' : 'Nueva campaña'}</button>` : ''}
+        </div>
       </div>
       ${campaignListHtml}
     </section>
