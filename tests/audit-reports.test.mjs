@@ -3,7 +3,27 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { createApp } from '../lib/app.mjs';
+
+function extractZipEntryText(zipBuf, entryName) {
+  let offset = 0;
+  while (offset + 30 <= zipBuf.length && zipBuf.readUInt32LE(offset) === 0x04034b50) {
+    const method = zipBuf.readUInt16LE(offset + 8);
+    const compSize = zipBuf.readUInt32LE(offset + 18);
+    const nameLen = zipBuf.readUInt16LE(offset + 26);
+    const extraLen = zipBuf.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLen + extraLen;
+    const name = zipBuf.subarray(nameStart, nameStart + nameLen).toString('utf8');
+    const payload = zipBuf.subarray(dataStart, dataStart + compSize);
+    if (name === entryName) {
+      return (method === 8 ? inflateRawSync(payload) : payload).toString('utf8');
+    }
+    offset = dataStart + compSize;
+  }
+  return null;
+}
 
 async function startTestApp() {
   const dir = mkdtempSync(join(tmpdir(), 'red-electoral-audit-'));
@@ -213,27 +233,45 @@ test('#37 CSV report downloads enforce role boundaries and escape spreadsheet fo
       acceptedSupport: true,
     })).status, 201);
 
-    // Candidate and Chief receive all campaign supporters and sanitized CSV
-    const candCsv = await candidate.req('GET', '/api/reports/export?scope=supporters');
+    // Candidate and Chief receive native Excel (.xlsx) with separate cells AND sanitized CSV
+    const xlsxRes = await fetch(`${env.baseUrl}/api/reports/export?scope=supporters`, {
+      headers: { Cookie: candidate.cookie },
+    });
+    assert.equal(xlsxRes.status, 200);
+    assert.ok(xlsxRes.headers.get('content-type').includes('spreadsheetml.sheet'));
+    assert.match(xlsxRes.headers.get('content-disposition') || '', /\.xlsx"/);
+    const xlsxBuf = Buffer.from(await xlsxRes.arrayBuffer());
+    assert.equal(xlsxBuf.subarray(0, 2).toString('utf8'), 'PK');
+    const sheetXml = extractZipEntryText(xlsxBuf, 'xl/worksheets/sheet1.xml');
+    assert.ok(sheetXml);
+    assert.ok(sheetXml.includes('<c r="A1"'));
+    assert.ok(sheetXml.includes('<c r="B1"'));
+    assert.ok(sheetXml.includes('<c r="C1"'));
+    assert.ok(sheetXml.includes('88800011'));
+    assert.ok(sheetXml.includes('88800022'));
+    assert.ok(sheetXml.includes('&apos;=HYPERLINK'));
+
+    const candCsv = await candidate.req('GET', '/api/reports/export?scope=supporters&format=csv');
     assert.equal(candCsv.status, 200);
     assert.ok(candCsv.headers.get('content-type').includes('text/csv'));
+    assert.ok(candCsv.data.includes(';'));
     assert.ok(candCsv.data.includes('88800011'));
     assert.ok(candCsv.data.includes('88800022'));
     assert.ok(candCsv.data.includes("'=HYPERLINK"));
 
-    const chiefGoalsCsv = await chief.req('GET', '/api/reports/export?scope=goals');
+    const chiefGoalsCsv = await chief.req('GET', '/api/reports/export?scope=goals&format=csv');
     assert.equal(chiefGoalsCsv.status, 200);
     assert.ok(chiefGoalsCsv.data.includes('Líder Uno'));
     assert.ok(chiefGoalsCsv.data.includes('Líder Dos'));
 
     // Coordinator receives ONLY their own zone (88800011 / Líder Uno) and NEVER 88800022 / Líder Dos
-    const coordSupCsv = await coord1.req('GET', '/api/reports/export?scope=supporters');
+    const coordSupCsv = await coord1.req('GET', '/api/reports/export?scope=supporters&format=csv');
     assert.equal(coordSupCsv.status, 200);
     assert.ok(coordSupCsv.data.includes('88800011'));
     assert.ok(!coordSupCsv.data.includes('88800022'));
     assert.ok(!coordSupCsv.data.includes('Pedro Zona Dos'));
 
-    const coordGoalsCsv = await coord1.req('GET', '/api/reports/export?scope=goals');
+    const coordGoalsCsv = await coord1.req('GET', '/api/reports/export?scope=goals&format=csv');
     assert.equal(coordGoalsCsv.status, 200);
     assert.ok(coordGoalsCsv.data.includes('Líder Uno'));
     assert.ok(!coordGoalsCsv.data.includes('Líder Dos'));

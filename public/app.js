@@ -4378,12 +4378,12 @@ function formatDateTimeCo(iso) {
   });
 }
 
-async function downloadCsvReport(scope, button = null) {
+async function downloadExcelReport(scope, button = null) {
   if (button) button.disabled = true;
   try {
-    const res = await fetch(`/api/reports/export?scope=${encodeURIComponent(scope)}`, {
+    const res = await fetch(`/api/reports/export?scope=${encodeURIComponent(scope)}&format=xlsx`, {
       credentials: 'same-origin',
-      headers: { Accept: 'text/csv' },
+      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -4394,12 +4394,12 @@ async function downloadCsvReport(scope, button = null) {
     const link = document.createElement('a');
     const stamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `redelectoral-${scope}-${stamp}.csv`;
+    link.download = `redelectoral-${scope}-${stamp}.xlsx`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('Reporte CSV descargado');
+    showToast('Reporte Excel descargado');
   } catch (error) {
     showToast(error.message);
   } finally {
@@ -4414,8 +4414,8 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       title: isCoordinator ? 'Simpatizantes de mi zona' : 'Simpatizantes completo',
       desc: isCoordinator
         ? 'Incluye solo registros de tus líderes supervisados o capturados por ti, con puesto, mesa, estado y aceptación.'
-        : 'Listado completo de campaña con documento, contacto, territorio, puesto, mesa, estado y líder asignado.',
-      badge: 'CSV',
+        : 'Listado completo de campaña con cada dato en su columna: documento, contacto, territorio, puesto, mesa y líder.',
+      badge: 'Excel',
     },
     {
       scope: 'goals',
@@ -4423,7 +4423,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       desc: isCoordinator
         ? 'Metas, elegibles válidos, excluidos y porcentaje de tus líderes a cargo.'
         : 'Comparativo de metas definidas, elegibles, excluidos y porcentaje por coordinador y líder.',
-      badge: 'CSV',
+      badge: 'Excel',
     },
     {
       scope: 'territories',
@@ -4431,7 +4431,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       desc: isCoordinator
         ? 'Municipios asignados a tu coordinación, barrios/veredas y cobertura de simpatizantes.'
         : 'Desglose por municipio con barrios/veredas, coordinadores, líderes y simpatizantes elegibles.',
-      badge: 'CSV',
+      badge: 'Excel',
     },
   ];
 
@@ -4447,7 +4447,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
             <h3>${escapeHtml(card.title)}</h3>
             <p>${escapeHtml(card.desc)}</p>
           </div>
-          <button class="button button-primary button-sm" type="button" data-download-report="${card.scope}">${icon('file')} Descargar CSV</button>
+          <button class="button button-primary button-sm" type="button" data-download-report="${card.scope}">${icon('file')} Descargar Excel</button>
         </article>
       `).join('')}
     </div>
@@ -4504,9 +4504,9 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
         <div class="glass-card-head">
           <div>
             <h2>Descarga de reportes de campaña</h2>
-            <p>Exporta en CSV compatible con Excel los datos completos de simpatizantes, metas y territorio.</p>
+            <p>Exporta en Excel (.xlsx) con cada dato en su propia celda para simpatizantes, metas y territorio.</p>
           </div>
-          <span class="pill pill-green">Excel / UTF-8</span>
+          <span class="pill pill-green">Excel (.xlsx)</span>
         </div>
         ${renderReportDownloadCards({ isCoordinator: false })}
       </section>
@@ -4631,7 +4631,7 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
 
 function bindAuditReportsEvents() {
   document.querySelectorAll('[data-download-report]').forEach((btn) => btn.addEventListener('click', () => {
-    downloadCsvReport(btn.dataset.downloadReport, btn);
+    downloadExcelReport(btn.dataset.downloadReport, btn);
   }));
   document.querySelectorAll('[data-audit-filter]').forEach((btn) => btn.addEventListener('click', () => {
     auditEntityFilter = btn.dataset.auditFilter;
@@ -4657,7 +4657,7 @@ function renderCoordinatorReportsDashboard() {
   const leaders = state.leaders || [];
 
   renderWithSidebar(`
-    ${pageIntro('Reportes de mi zona', 'Descarga en CSV únicamente los simpatizantes, metas y territorios pertenecientes a tu coordinación.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
+    ${pageIntro('Reportes de mi zona', 'Descarga en Excel (.xlsx) únicamente los simpatizantes, metas y territorios pertenecientes a tu coordinación.', `Coordinador · ${state.campaign?.name || 'Campaña'}`)}
     <div class="metrics-strip">
       <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles de zona</span><strong data-count="${supSummary.eligible}">${supSummary.eligible}</strong><small>${supSummary.verified} verif. · ${supSummary.pending} pend.</small></div>
       <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Excluidos</span><strong data-count="${supSummary.invalid + supSummary.retired}">${supSummary.invalid + supSummary.retired}</strong><small>${supSummary.invalid} inv. · ${supSummary.retired} ret.</small></div>
@@ -4668,9 +4668,9 @@ function renderCoordinatorReportsDashboard() {
       <div class="glass-card-head">
         <div>
           <h2>Exportar reportes de zona</h2>
-          <p>Cada descarga respeta el alcance estricto de tus municipios y líderes supervisados.</p>
+          <p>Cada archivo Excel organiza cada dato en columnas independientes respetando el alcance de tus municipios y líderes.</p>
         </div>
-        <span class="pill pill-green">Excel / UTF-8</span>
+        <span class="pill pill-green">Excel (.xlsx)</span>
       </div>
       ${renderReportDownloadCards({ isCoordinator: true })}
     </section>
