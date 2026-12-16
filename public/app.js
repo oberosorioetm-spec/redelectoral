@@ -489,15 +489,6 @@ function renderWelcome() {
         <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ahora ${icon('arrow')}</a>
       </div>
     </section>
-
-    <footer class="w-footer">
-      <a class="w-brand" href="./" aria-label="Red Electoral, inicio">
-        <span class="w-brand-mark">${icon('people')}</span>
-        <span class="w-brand-text"><strong>Red Electoral</strong><small>Plataforma de campaña regional</small></span>
-      </a>
-      <span>Acceso privado para equipos autorizados</span>
-      <a class="w-btn w-btn-glass w-btn-sm" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
-    </footer>
   </div>`;
 
   bindScrollReveals();
