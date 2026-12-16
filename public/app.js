@@ -2,7 +2,7 @@ const app = document.querySelector('#app');
 const headerUser = document.querySelector('#header-user');
 const toast = document.querySelector('#toast');
 let state = null;
-let campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '' };
+let campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '', customMunicipality: '' };
 let activeNav = null;
 let mobileSidebarOpen = false;
 let adminUserFilter = 'all';
@@ -10,8 +10,21 @@ let apiDraft = null;
 let apiProbeResult = null;
 let newMemberRole = 'coordinator';
 let newLocalityKind = 'barrio';
+let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
 let toastTimer;
+
+const getColombiaCatalog = () => window.COLOMBIA_DIVIPOLA || {};
+const getColombiaDepartments = () => Object.keys(getColombiaCatalog());
+const getColombiaMunicipalities = (department) => {
+  if (!department) return [];
+  const catalog = getColombiaCatalog();
+  if (catalog[department]) return catalog[department];
+  const target = department.trim().toLocaleLowerCase('es-CO');
+  const match = Object.keys(catalog).find((k) => k.toLocaleLowerCase('es-CO') === target);
+  return match ? catalog[match] : [];
+};
+const accordionHead = (title, badgeHtml = '') => `<summary><span>${escapeHtml(title)}</span><span class="accordion-meta">${badgeHtml}<span class="accordion-chevron" aria-hidden="true">${icon('chevron')}</span></span></summary>`;
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const isStaticPreview = () => location.hostname.endsWith('github.io');
@@ -35,6 +48,7 @@ const icon = (name, cls = '') => {
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
   };
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
@@ -729,38 +743,42 @@ function renderAdminDashboard() {
 
     <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-        <div class="glass-card-head">
-          <div><h2>Estado de la instalación</h2><p>Secuencia de puesta en marcha de la plataforma.</p></div>
-        </div>
-        <div class="grouped-list">
-          ${steps.map((s) => `
-            <div class="grouped-row">
-              <div class="grouped-row-copy">
-                <strong>${escapeHtml(s.title)}</strong>
-                <span>${escapeHtml(s.detail)}</span>
-              </div>
-              <div class="grouped-row-end">
-                <span class="pill ${s.tone}">${escapeHtml(s.status)}</span>
-                ${s.actionLabel ? `<button class="button button-secondary button-sm" type="button" data-admin-jump="${s.jump}">${escapeHtml(s.actionLabel)}</button>` : ''}
-              </div>
+        <details class="glass-accordion" open>
+          ${accordionHead('Estado de la instalación', `<span class="pill pill-blue">${steps.filter((s) => s.tone === 'pill-green').length}/${steps.length}</span>`)}
+          <div class="accordion-body">
+            <div class="grouped-list">
+              ${steps.map((s) => `
+                <div class="grouped-row">
+                  <div class="grouped-row-copy">
+                    <strong>${escapeHtml(s.title)}</strong>
+                    <span>${escapeHtml(s.detail)}</span>
+                  </div>
+                  <div class="grouped-row-end">
+                    <span class="pill ${s.tone}">${escapeHtml(s.status)}</span>
+                    ${s.actionLabel ? `<button class="button button-secondary button-sm" type="button" data-admin-jump="${s.jump}">${escapeHtml(s.actionLabel)}</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
             </div>
-          `).join('')}
-        </div>
+          </div>
+        </details>
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <div class="glass-card-head">
-          <div><h2>Ficha de operación</h2><p>Resumen de configuración y accesos directos.</p></div>
-        </div>
-        <div class="grouped-list">
-          <div class="grouped-row"><span class="kv-label">Campaña</span><strong class="kv-value">${escapeHtml(campaign?.name || 'Pendiente')}</strong></div>
-          <div class="grouped-row"><span class="kv-label">Alcance</span><strong class="kv-value">${escapeHtml(scopeText)}</strong></div>
-          <div class="grouped-row"><span class="kv-label">Tu cuenta</span><strong class="kv-value">@${escapeHtml(state.user.username)}</strong></div>
-        </div>
-        <div class="action-row">
-          <button class="button button-primary" type="button" data-admin-jump="users">${icon('people')} Usuarios y contraseñas</button>
-          <button class="button button-secondary" type="button" data-admin-jump="campaign">${icon('globe')} Ver campaña</button>
-        </div>
+        <details class="glass-accordion" open>
+          ${accordionHead('Ficha de operación', `<span class="pill">${campaign ? 'Activa' : 'Inicial'}</span>`)}
+          <div class="accordion-body">
+            <div class="grouped-list">
+              <div class="grouped-row"><span class="kv-label">Campaña</span><strong class="kv-value">${escapeHtml(campaign?.name || 'Pendiente')}</strong></div>
+              <div class="grouped-row"><span class="kv-label">Alcance</span><strong class="kv-value">${escapeHtml(scopeText)}</strong></div>
+              <div class="grouped-row"><span class="kv-label">Tu cuenta</span><strong class="kv-value">@${escapeHtml(state.user.username)}</strong></div>
+            </div>
+            <div class="action-row">
+              <button class="button button-primary" type="button" data-admin-jump="users">${icon('people')} Usuarios y contraseñas</button>
+              <button class="button button-secondary" type="button" data-admin-jump="campaign">${icon('globe')} Ver campaña</button>
+            </div>
+          </div>
+        </details>
       </section>
     </div>
   `);
@@ -808,30 +826,34 @@ function renderAdminCampaign() {
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:2" data-glass>
-        <div class="glass-card-head"><div><h2>Titulares de la campaña</h2><p>Responsables de administración operativa.</p></div></div>
-        <div class="grouped-list">
-          <div class="grouped-row">
-            <div class="grouped-row-main">
-              <span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span>
-              <div class="grouped-row-copy">
-                <strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong>
-                <span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span>
+        <details class="glass-accordion" open>
+          ${accordionHead('Titulares de la campaña', '<span class="pill">2 cargos</span>')}
+          <div class="accordion-body">
+            <div class="grouped-list">
+              <div class="grouped-row">
+                <div class="grouped-row-main">
+                  <span class="member-avatar">${candidate ? escapeHtml(initials(candidate.display_name)) : '—'}</span>
+                  <div class="grouped-row-copy">
+                    <strong>${candidate ? escapeHtml(candidate.display_name) : 'Candidato sin crear'}</strong>
+                    <span>${candidate ? `@${escapeHtml(candidate.username)} · Candidato` : 'Créalo en Usuarios y contraseñas'}</span>
+                  </div>
+                </div>
+                <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
+              </div>
+              <div class="grouped-row">
+                <div class="grouped-row-main">
+                  <span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span>
+                  <div class="grouped-row-copy">
+                    <strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong>
+                    <span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span>
+                  </div>
+                </div>
+                <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
               </div>
             </div>
-            <span class="pill ${!candidate ? 'pill-amber' : candidate.blocked ? 'pill-red' : 'pill-green'}">${!candidate ? 'Pendiente' : candidate.blocked ? 'Bloqueada' : 'Activa'}</span>
+            <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del PRD, el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
           </div>
-          <div class="grouped-row">
-            <div class="grouped-row-main">
-              <span class="member-avatar">${chief ? escapeHtml(initials(chief.displayName)) : '—'}</span>
-              <div class="grouped-row-copy">
-                <strong>${chief ? escapeHtml(chief.displayName) : 'Jefe de campaña sin crear'}</strong>
-                <span>${chief ? `@${escapeHtml(chief.username)} · Jefe de campaña` : 'Lo crea el candidato al terminar configuración'}</span>
-              </div>
-            </div>
-            <span class="pill ${!chief ? 'pill-amber' : chief.blocked ? 'pill-red' : 'pill-green'}">${!chief ? 'Pendiente' : chief.blocked ? 'Bloqueada' : 'Activa'}</span>
-          </div>
-        </div>
-        <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por reglas del PRD, el Admin global no visualiza simpatizantes ni reportes internos de campaña.</span></div>
+        </details>
       </section>
     </div>
   `);
@@ -848,6 +870,9 @@ function renderAdminUsers(error = '') {
   const filteredAccounts = overview.accounts.filter((acc) => {
     if (adminUserFilter === 'leadership') return ['global_admin', 'candidate', 'chief'].includes(acc.role);
     if (adminUserFilter === 'field') return ['coordinator', 'leader', 'witness'].includes(acc.role);
+    if (['global_admin', 'candidate', 'chief', 'coordinator', 'leader', 'witness'].includes(adminUserFilter)) {
+      return acc.role === adminUserFilter;
+    }
     return true;
   });
 
@@ -885,50 +910,56 @@ function renderAdminUsers(error = '') {
   const ownPasswordCard = `
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <details class="glass-accordion">
-        <summary>
-          <span>Mi contraseña maestra (@${escapeHtml(state.user.username)})</span>
-          <span class="pill">Cambiar</span>
-        </summary>
-        <form id="admin-own-pass-form">
-          <div class="form-grid">
-            <div class="field span-2"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
-            <div class="field span-2"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
-          </div>
-          <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
-          <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
-        </form>
+        ${accordionHead(`Mi contraseña maestra (@${state.user.username})`, '<span class="pill">Cambiar</span>')}
+        <div class="accordion-body">
+          <form id="admin-own-pass-form">
+            <div class="form-grid">
+              <div class="field span-2"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
+              <div class="field span-2"><label for="admin-confirm-pass">Confirmar contraseña</label><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /></div>
+            </div>
+            <p class="form-error" id="admin-own-pass-error" role="alert" hidden></p>
+            <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Actualizar mi contraseña</button></div>
+          </form>
+        </div>
       </details>
     </section>
   `;
 
   const directoryCard = `
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-      <div class="glass-card-head">
-        <div><h2>Directorio de usuarios</h2><p>Estado de acceso de todas las cuentas del sistema.</p></div>
-        <span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>
-      </div>
-      <div class="segmented segmented-3" style="margin-bottom:14px">
-        <button type="button" class="scope-option ${adminUserFilter === 'all' ? 'selected' : ''}" data-user-filter="all">Todos (${overview.accounts.length})</button>
-        <button type="button" class="scope-option ${adminUserFilter === 'leadership' ? 'selected' : ''}" data-user-filter="leadership">Dirección</button>
-        <button type="button" class="scope-option ${adminUserFilter === 'field' ? 'selected' : ''}" data-user-filter="field">Equipo</button>
-      </div>
-      ${filteredAccounts.length === 0
-        ? `<div class="empty-state">Aún no hay cuentas en esta categoría.</div>`
-        : `<div class="grouped-list">
-            ${filteredAccounts.map((acc) => `
-              <div class="grouped-row">
-                <div class="grouped-row-main">
-                  <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
-                  <div class="grouped-row-copy"><strong>${escapeHtml(acc.displayName)}</strong><span>@${escapeHtml(acc.username)}</span></div>
-                </div>
-                <div class="grouped-row-end">
-                  <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
-                  <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
-                </div>
-              </div>
-            `).join('')}
-          </div>`}
-      <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Las cuentas de coordinadores, líderes y testigos se crean y restablecen desde los perfiles de Candidato y Jefe de campaña.</span></div>
+      <details class="glass-accordion" open>
+        ${accordionHead('Directorio de usuarios', `<span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>`)}
+        <div class="accordion-body">
+          <div class="field" style="margin-bottom:14px">
+            <label for="admin-user-filter">Filtrar por rol</label>
+            <select id="admin-user-filter">
+              <option value="all" ${adminUserFilter === 'all' ? 'selected' : ''}>Todos los usuarios (${overview.accounts.length})</option>
+              <option value="leadership" ${adminUserFilter === 'leadership' ? 'selected' : ''}>Dirección (Admin, Candidato y Jefe)</option>
+              <option value="field" ${adminUserFilter === 'field' ? 'selected' : ''}>Equipo en territorio (Coordinadores, Líderes y Testigos)</option>
+              <option value="coordinator" ${adminUserFilter === 'coordinator' ? 'selected' : ''}>Solo Coordinadores</option>
+              <option value="leader" ${adminUserFilter === 'leader' ? 'selected' : ''}>Solo Líderes</option>
+              <option value="witness" ${adminUserFilter === 'witness' ? 'selected' : ''}>Solo Testigos</option>
+            </select>
+          </div>
+          ${filteredAccounts.length === 0
+            ? `<div class="empty-state">Aún no hay cuentas en esta categoría.</div>`
+            : `<div class="grouped-list">
+                ${filteredAccounts.map((acc) => `
+                  <div class="grouped-row">
+                    <div class="grouped-row-main">
+                      <span class="member-avatar ${acc.blocked ? 'is-blocked' : ''}">${escapeHtml(initials(acc.displayName))}</span>
+                      <div class="grouped-row-copy"><strong>${escapeHtml(acc.displayName)}</strong><span>@${escapeHtml(acc.username)}</span></div>
+                    </div>
+                    <div class="grouped-row-end">
+                      <span class="pill pill-blue">${escapeHtml(roleLabel(acc.role))}</span>
+                      <span class="pill ${acc.blocked ? 'pill-red' : acc.mustChangePassword ? 'pill-amber' : 'pill-green'}">${acc.blocked ? 'Bloqueada' : acc.mustChangePassword ? 'Clave temporal' : 'Activa'}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>`}
+          <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('info')}<span>Las cuentas de coordinadores, líderes y testigos se crean y restablecen desde los perfiles de Candidato y Jefe de campaña.</span></div>
+        </div>
+      </details>
     </section>
   `;
 
@@ -955,10 +986,10 @@ function renderAdminUsers(error = '') {
     document.querySelector('#candidate-block')?.addEventListener('click', toggleCandidateBlock);
     document.querySelector('#reset-candidate')?.addEventListener('click', showResetForm);
   }
-  document.querySelectorAll('[data-user-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    adminUserFilter = btn.dataset.userFilter;
+  document.querySelector('#admin-user-filter')?.addEventListener('change', (event) => {
+    adminUserFilter = event.currentTarget.value;
     renderAdminUsers();
-  }));
+  });
   document.querySelector('#admin-own-pass-form')?.addEventListener('submit', updateOwnAdminPassword);
   if (error) {
     const target = document.querySelector('#candidate-error');
@@ -1043,23 +1074,23 @@ function renderAdminApiConfig() {
               <p class="field-hint">Solo URLs públicas (http:// o https://). Se bloquean direcciones locales o internas.</p>
             </div>
             <div class="field">
-              <span class="group-label">Método HTTP</span>
-              <div class="segmented">
-                <button type="button" class="scope-option ${draft.httpMethod === 'GET' ? 'selected' : ''}" data-api-method="GET">GET</button>
-                <button type="button" class="scope-option ${draft.httpMethod === 'POST' ? 'selected' : ''}" data-api-method="POST">POST</button>
-              </div>
+              <label for="api-method">Método HTTP</label>
+              <select id="api-method" name="httpMethod">
+                <option value="GET" ${draft.httpMethod === 'GET' ? 'selected' : ''}>GET</option>
+                <option value="POST" ${draft.httpMethod === 'POST' ? 'selected' : ''}>POST</option>
+              </select>
             </div>
             <div class="field">
               <label for="api-doc-param">Campo de documento</label>
               <input id="api-doc-param" name="docParam" required pattern="[A-Za-z0-9._-]{1,50}" placeholder="documento" value="${escapeHtml(draft.docParam)}" />
             </div>
             <div class="field span-2">
-              <span class="group-label">Autenticación</span>
-              <div class="segmented segmented-3">
-                <button type="button" class="scope-option ${draft.authType === 'none' ? 'selected' : ''}" data-api-auth="none">Ninguna</button>
-                <button type="button" class="scope-option ${draft.authType === 'bearer' ? 'selected' : ''}" data-api-auth="bearer">Bearer</button>
-                <button type="button" class="scope-option ${draft.authType === 'header' ? 'selected' : ''}" data-api-auth="header">Header</button>
-              </div>
+              <label for="api-auth">Autenticación</label>
+              <select id="api-auth" name="authType">
+                <option value="none" ${draft.authType === 'none' ? 'selected' : ''}>Ninguna</option>
+                <option value="bearer" ${draft.authType === 'bearer' ? 'selected' : ''}>Bearer Token</option>
+                <option value="header" ${draft.authType === 'header' ? 'selected' : ''}>Header personalizado</option>
+              </select>
             </div>
             ${draft.authType === 'header' ? `
               <div class="field span-2">
@@ -1107,17 +1138,19 @@ function renderAdminApiConfig() {
         </section>
 
         <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-          <div class="glass-card-head">
-            <div><h2>Resultado de la prueba</h2><p>${probe ? escapeHtml(probe.message || 'Última comprobación registrada.') : 'Aquí verás la respuesta real que devuelve el proveedor.'}</p></div>
-            ${probe ? `<span class="pill ${probe.status === 'ok' ? 'pill-green' : 'pill-red'}">${probe.status === 'ok' ? `HTTP ${probe.httpCode || 200}` : (probe.httpCode ? `Error ${probe.httpCode}` : 'Sin conexión')}</span>` : ''}
-          </div>
-          ${!probe
-            ? `<div class="empty-state">Todavía no se ha ejecutado ninguna prueba de conexión.</div>`
-            : `${probe.detectedFields?.length ? `
-                <span class="group-label">Campos detectados en la respuesta</span>
-                <div class="chip-grid" style="margin-bottom:12px">${probe.detectedFields.map((f) => `<span class="glass-chip">${escapeHtml(f)}</span>`).join('')}</div>
-              ` : ''}
-              ${probe.responsePreview ? `<pre class="code-glass">${escapeHtml(probe.responsePreview)}</pre>` : ''}`}
+          <details class="glass-accordion" open>
+            ${accordionHead('Resultado de la prueba', probe ? `<span class="pill ${probe.status === 'ok' ? 'pill-green' : 'pill-red'}">${probe.status === 'ok' ? `HTTP ${probe.httpCode || 200}` : (probe.httpCode ? `Error ${probe.httpCode}` : 'Sin conexión')}</span>` : '')}
+            <div class="accordion-body">
+              ${!probe
+                ? `<div class="empty-state">Todavía no se ha ejecutado ninguna prueba de conexión.</div>`
+                : `<p class="field-hint" style="margin-bottom:10px">${escapeHtml(probe.message || 'Última comprobación registrada.')}</p>
+                  ${probe.detectedFields?.length ? `
+                    <span class="group-label">Campos detectados en la respuesta</span>
+                    <div class="chip-grid" style="margin-bottom:12px">${probe.detectedFields.map((f) => `<span class="glass-chip">${escapeHtml(f)}</span>`).join('')}</div>
+                  ` : ''}
+                  ${probe.responsePreview ? `<pre class="code-glass">${escapeHtml(probe.responsePreview)}</pre>` : ''}`}
+            </div>
+          </details>
         </section>
       </div>
     </div>
@@ -1136,16 +1169,16 @@ function renderAdminApiConfig() {
     };
   };
 
-  document.querySelectorAll('[data-api-method]').forEach((btn) => btn.addEventListener('click', () => {
+  document.querySelector('#api-method')?.addEventListener('change', (event) => {
     syncDraftFromDom();
-    apiDraft.httpMethod = btn.dataset.apiMethod;
+    apiDraft.httpMethod = event.currentTarget.value;
     renderAdminApiConfig();
-  }));
-  document.querySelectorAll('[data-api-auth]').forEach((btn) => btn.addEventListener('click', () => {
+  });
+  document.querySelector('#api-auth')?.addEventListener('change', (event) => {
     syncDraftFromDom();
-    apiDraft.authType = btn.dataset.apiAuth;
+    apiDraft.authType = event.currentTarget.value;
     renderAdminApiConfig();
-  }));
+  });
 
   document.querySelector('#api-config-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1226,31 +1259,32 @@ function renderAdminApiUsage() {
     </div>
 
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-      <div class="glass-card-head">
-        <div><h2>Consultas por usuario</h2><p>Únicamente nombre de usuario y total de consultas ejecutadas.</p></div>
-        <span class="pill pill-blue">${usage.totalQueries} totales</span>
-      </div>
-      ${usage.byUser.length === 0
-        ? `<div class="empty-state">Aún no se registran consultas de equipo hacia la API electoral.</div>`
-        : `<div class="grouped-list">
-            ${usage.byUser.map((row) => {
-              const pct = Math.max(8, Math.round((row.queryCount / maxCount) * 100));
-              return `<div class="grouped-row">
-                <div class="grouped-row-main">
-                  <span class="member-avatar">${escapeHtml(initials(row.username))}</span>
-                  <div class="grouped-row-copy">
-                    <strong>@${escapeHtml(row.username)}</strong>
-                    <span>Usuario del equipo</span>
-                  </div>
-                </div>
-                <div class="grouped-row-end">
-                  <div class="usage-meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
-                  <span class="pill pill-blue">${row.queryCount} ${row.queryCount === 1 ? 'consulta' : 'consultas'}</span>
-                </div>
-              </div>`;
-            }).join('')}
-          </div>`}
-      <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por política de privacidad del PRD, esta pantalla nunca muestra cédulas consultadas, puestos devueltos ni detalles de simpatizantes.</span></div>
+      <details class="glass-accordion" open>
+        ${accordionHead('Consultas por usuario', `<span class="pill pill-blue">${usage.totalQueries} totales</span>`)}
+        <div class="accordion-body">
+          ${usage.byUser.length === 0
+            ? `<div class="empty-state">Aún no se registran consultas de equipo hacia la API electoral.</div>`
+            : `<div class="grouped-list">
+                ${usage.byUser.map((row) => {
+                  const pct = Math.max(8, Math.round((row.queryCount / maxCount) * 100));
+                  return `<div class="grouped-row">
+                    <div class="grouped-row-main">
+                      <span class="member-avatar">${escapeHtml(initials(row.username))}</span>
+                      <div class="grouped-row-copy">
+                        <strong>@${escapeHtml(row.username)}</strong>
+                        <span>Usuario del equipo</span>
+                      </div>
+                    </div>
+                    <div class="grouped-row-end">
+                      <div class="usage-meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
+                      <span class="pill pill-blue">${row.queryCount} ${row.queryCount === 1 ? 'consulta' : 'consultas'}</span>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>`}
+          <div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Por política de privacidad del PRD, esta pantalla nunca muestra cédulas consultadas, puestos devueltos ni detalles de simpatizantes.</span></div>
+        </div>
+      </details>
     </section>
   `);
   animateCounters();
@@ -1309,42 +1343,95 @@ function renderCandidate(error = '') {
 
 function renderCampaignForm(error = '') {
   const scopeType = campaignDraft.scopeType;
-  const territoryFields = scopeType === 'department'
-    ? `<div class="territory-fields one-col"><div class="field"><label for="department">Departamento</label><input id="department" name="department" required maxlength="80" placeholder="Ej. Antioquia" autocomplete="address-level1" value="${escapeHtml(campaignDraft.department)}" /><p class="field-hint">La campaña abarcará los municipios de este departamento.</p></div></div>`
-    : `<div class="territory-fields"><div class="field"><label for="department">Departamento</label><input id="department" name="department" required maxlength="80" placeholder="Ej. Antioquia" autocomplete="address-level1" value="${escapeHtml(campaignDraft.department)}" /></div><div class="field"><label for="municipality">Municipio</label><input id="municipality" name="municipality" required maxlength="80" placeholder="Ej. Medellín" autocomplete="address-level2" value="${escapeHtml(campaignDraft.municipality)}" /></div></div>`;
-  const content = `<div class="step-heading"><h2>Define el alcance de tu campaña</h2><p>Elige un departamento completo o un municipio como territorio inicial.</p></div>
+  const departments = getColombiaDepartments();
+  const municipalities = getColombiaMunicipalities(campaignDraft.department);
+  const isOtherMuni = campaignDraft.municipality === '__other__' || (campaignDraft.municipality && !municipalities.includes(campaignDraft.municipality));
+
+  const deptSelect = `<div class="field">
+    <label for="department">Departamento</label>
+    <select id="department" name="department" required>
+      <option value="">Selecciona un departamento…</option>
+      ${departments.map((d) => `<option value="${escapeHtml(d)}" ${d === campaignDraft.department ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+    </select>
+    ${scopeType === 'department' ? '<p class="field-hint">La campaña abarcará los municipios de este departamento.</p>' : ''}
+  </div>`;
+
+  const muniSelect = scopeType === 'municipality'
+    ? `<div class="field">
+        <label for="municipality-select">Municipio</label>
+        <select id="municipality-select" ${!campaignDraft.department ? 'disabled' : ''} required>
+          <option value="">${campaignDraft.department ? 'Selecciona un municipio…' : 'Elige primero el departamento'}</option>
+          ${municipalities.map((m) => `<option value="${escapeHtml(m)}" ${m === campaignDraft.municipality ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
+          ${campaignDraft.department ? `<option value="__other__" ${isOtherMuni ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>` : ''}
+        </select>
+      </div>
+      ${isOtherMuni ? `<div class="field span-2"><label for="municipality-custom">Nombre del municipio</label><input id="municipality-custom" name="customMunicipality" required maxlength="80" placeholder="Escribe el municipio" value="${escapeHtml(campaignDraft.customMunicipality || (campaignDraft.municipality !== '__other__' ? campaignDraft.municipality : ''))}" /></div>` : ''}`
+    : '';
+
+  const territoryFields = `<div class="territory-fields ${scopeType === 'department' ? 'one-col' : ''}">${deptSelect}${muniSelect}</div>`;
+  const content = `<div class="step-heading"><h2>Define el alcance de tu campaña</h2><p>Elige en las listas desplegables el alcance, departamento y municipio de tu campaña.</p></div>
     <form id="campaign-form"><div class="field"><label for="campaign-name">Nombre de campaña</label><input id="campaign-name" name="name" required maxlength="80" placeholder="Ej. Unidos por el territorio" value="${escapeHtml(campaignDraft.name)}" /></div>
-    <div class="field" style="margin-top:18px"><span class="group-label">¿Qué territorio cubrirá?</span><div class="segmented" role="group" aria-label="Tipo de territorio"><button class="scope-option ${scopeType === 'department' ? 'selected' : ''}" type="button" data-scope="department" aria-pressed="${scopeType === 'department'}"><span class="radio-dot"></span><span class="scope-option-copy"><strong>Un departamento</strong><span>Varios municipios</span></span></button><button class="scope-option ${scopeType === 'municipality' ? 'selected' : ''}" type="button" data-scope="municipality" aria-pressed="${scopeType === 'municipality'}"><span class="radio-dot"></span><span class="scope-option-copy"><strong>Un municipio</strong><span>Una sola localidad</span></span></button></div></div>
+    <div class="field" style="margin-top:18px">
+      <label for="campaign-scope">¿Qué territorio cubrirá?</label>
+      <select id="campaign-scope" name="scopeType">
+        <option value="department" ${scopeType === 'department' ? 'selected' : ''}>Un departamento (varios municipios)</option>
+        <option value="municipality" ${scopeType === 'municipality' ? 'selected' : ''}>Un municipio (una sola localidad)</option>
+      </select>
+    </div>
     <div id="territory-fields">${territoryFields}</div>
     ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
     <div class="form-footer"><p class="privacy-note">${icon('globe')} La campaña tendrá un solo alcance territorial y un solo candidato.</p><button class="button button-primary" type="submit">Guardar territorio ${icon('arrow')}</button></div></form>`;
   renderShell({ title: 'Prepara la campaña', description: 'Define el territorio y crea el equipo inicial con el acceso correcto.', eyebrow: 'Candidato · Paso 2 de 3', step: 2, content });
-  document.querySelectorAll('[data-scope]').forEach((button) => button.addEventListener('click', () => {
-    const form = document.querySelector('#campaign-form');
-    campaignDraft.name = form.elements.name.value;
-    campaignDraft.department = form.elements.department?.value || '';
-    campaignDraft.municipality = form.elements.municipality?.value || '';
-    campaignDraft.scopeType = button.dataset.scope;
-    renderCampaignForm();
-  }));
+
   const nameInput = document.querySelector('#campaign-name');
-  nameInput.addEventListener('input', () => { campaignDraft.name = nameInput.value; const preview = document.querySelector('.preview-campaign-name'); if (preview) preview.textContent = nameInput.value || 'Nombre de campaña'; });
-  document.querySelector('#department')?.addEventListener('input', (event) => { campaignDraft.department = event.currentTarget.value; });
-  document.querySelector('#municipality')?.addEventListener('input', (event) => { campaignDraft.municipality = event.currentTarget.value; });
+  nameInput.addEventListener('input', () => {
+    campaignDraft.name = nameInput.value;
+    const preview = document.querySelector('.preview-campaign-name');
+    if (preview) preview.textContent = nameInput.value || 'Nombre de campaña';
+  });
+  document.querySelector('#campaign-scope')?.addEventListener('change', (event) => {
+    campaignDraft.scopeType = event.currentTarget.value;
+    if (campaignDraft.scopeType === 'department') {
+      campaignDraft.municipality = '';
+      campaignDraft.customMunicipality = '';
+    }
+    renderCampaignForm();
+  });
+  document.querySelector('#department')?.addEventListener('change', (event) => {
+    campaignDraft.department = event.currentTarget.value;
+    campaignDraft.municipality = '';
+    campaignDraft.customMunicipality = '';
+    renderCampaignForm();
+  });
+  document.querySelector('#municipality-select')?.addEventListener('change', (event) => {
+    campaignDraft.municipality = event.currentTarget.value;
+    if (campaignDraft.municipality !== '__other__') campaignDraft.customMunicipality = '';
+    renderCampaignForm();
+  });
+  document.querySelector('#municipality-custom')?.addEventListener('input', (event) => {
+    campaignDraft.customMunicipality = event.currentTarget.value;
+  });
   document.querySelector('#campaign-form').addEventListener('submit', saveCampaign);
 }
 
 async function saveCampaign(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  const data = Object.fromEntries(new FormData(form));
-  data.scopeType = campaignDraft.scopeType;
-  if (data.scopeType === 'department') data.municipality = '';
+  const scopeType = campaignDraft.scopeType;
+  const municipality = scopeType === 'municipality'
+    ? (campaignDraft.municipality === '__other__' ? campaignDraft.customMunicipality.trim() : (campaignDraft.municipality || campaignDraft.customMunicipality.trim()))
+    : '';
+  const data = {
+    name: form.elements.name.value,
+    scopeType,
+    department: campaignDraft.department,
+    municipality,
+  };
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
     await api('/api/campaign', { method: 'POST', body: JSON.stringify(data) });
-    campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '' };
+    campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '', customMunicipality: '' };
     await refreshState();
     showToast('Territorio de campaña guardado');
   } catch (error) { renderCampaignForm(error.message); }
@@ -1426,19 +1513,25 @@ function renderTeamTab({ team, coordinators, municipalities, localities, isCandi
       ? `<div class="field span-2"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
 
+  const roleGroups = [
+    ['coordinator', 'Coordinadores', team.filter((m) => m.role === 'coordinator')],
+    ['leader', 'Líderes', team.filter((m) => m.role === 'leader')],
+    ['witness', 'Testigos', team.filter((m) => m.role === 'witness')],
+  ];
+
   return `<div class="dash-grid">
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
       <div class="glass-card-head"><div><h2>Nueva cuenta</h2><p>Crea coordinadores, líderes o testigos con contraseña temporal.</p></div></div>
       <form id="create-member-form">
-        <div class="field" style="margin-bottom:14px">
-          <span class="group-label">Rol</span>
-          <div class="segmented segmented-3">
-            <button type="button" class="scope-option ${newMemberRole === 'coordinator' ? 'selected' : ''}" data-member-role="coordinator">Coordinador</button>
-            <button type="button" class="scope-option ${newMemberRole === 'leader' ? 'selected' : ''}" data-member-role="leader">Líder</button>
-            <button type="button" class="scope-option ${newMemberRole === 'witness' ? 'selected' : ''}" data-member-role="witness">Testigo</button>
-          </div>
-        </div>
         <div class="form-grid">
+          <div class="field span-2">
+            <label for="m-role">Rol</label>
+            <select id="m-role" name="role">
+              <option value="coordinator" ${newMemberRole === 'coordinator' ? 'selected' : ''}>Coordinador</option>
+              <option value="leader" ${newMemberRole === 'leader' ? 'selected' : ''}>Líder</option>
+              <option value="witness" ${newMemberRole === 'witness' ? 'selected' : ''}>Testigo</option>
+            </select>
+          </div>
           <div class="field span-2"><label for="m-name">Nombre completo</label><input id="m-name" name="displayName" required maxlength="80" placeholder="Nombre y apellido" /></div>
           <div class="field span-2"><label for="m-user">Usuario único</label><input id="m-user" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]{3,40}" autocomplete="off" placeholder="Ej. marta.coord" /></div>
           ${roleExtraField}
@@ -1453,10 +1546,25 @@ function renderTeamTab({ team, coordinators, municipalities, localities, isCandi
     </section>
 
     <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-      <div class="glass-card-head"><div><h2>Equipo de campaña</h2><p>Edita datos, bloquea accesos o gestiona asignaciones.</p></div></div>
-      ${team.length === 0
-        ? `<div class="empty-state">Todavía no hay cuentas en el equipo. Crea el primer coordinador, líder o testigo.</div>`
-        : `<div class="glass-list">${team.map((m, idx) => renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChief })).join('')}</div>`}
+      <details class="glass-accordion" open>
+        ${accordionHead('Equipo de campaña', `<span class="pill pill-blue">${team.length} cuentas</span>`)}
+        <div class="accordion-body">
+          ${team.length === 0
+            ? `<div class="empty-state">Todavía no hay cuentas en el equipo. Crea el primer coordinador, líder o testigo.</div>`
+            : `<div class="glass-list">
+                ${roleGroups.map(([, title, members]) => `
+                  <details class="glass-accordion nested-accordion" ${members.length ? 'open' : ''}>
+                    ${accordionHead(title, `<span class="pill">${members.length}</span>`)}
+                    <div class="accordion-body">
+                      ${members.length === 0
+                        ? `<p class="field-hint">Sin cuentas en este rol todavía.</p>`
+                        : `<div class="glass-list">${members.map((m, idx) => renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChief })).join('')}</div>`}
+                    </div>
+                  </details>
+                `).join('')}
+              </div>`}
+        </div>
+      </details>
     </section>
   </div>`;
 }
@@ -1543,10 +1651,10 @@ function renderMemberCard(m, idx, { coordinators, localities, isCandidate, isChi
 }
 
 function bindTeamTabEvents() {
-  document.querySelectorAll('[data-member-role]').forEach((btn) => btn.addEventListener('click', () => {
-    newMemberRole = btn.dataset.memberRole;
+  document.querySelector('#m-role')?.addEventListener('change', (event) => {
+    newMemberRole = event.currentTarget.value;
     renderManagementDashboard();
-  }));
+  });
 
   document.querySelector('#create-member-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1631,12 +1739,29 @@ function bindTeamTabEvents() {
 
 function renderTerritoriesTab({ campaign, municipalities, localities, coordinators }) {
   const isDept = campaign?.scope_type === 'department';
+  const catalogMunis = isDept ? getColombiaMunicipalities(campaign?.department) : [];
+  const existingNames = new Set(municipalities.map((m) => m.name.trim().toLocaleLowerCase('es-CO')));
+  const availableMunis = catalogMunis.filter((m) => !existingNames.has(m.toLocaleLowerCase('es-CO')));
+  const showCatalogSelect = availableMunis.length > 0 && !muniCustomMode;
+
   return `<div class="dash-grid">
     <div class="dash-stack">
       ${isDept ? `<section class="glass-card anim-rise" style="--stagger:3" data-glass>
         <div class="glass-card-head"><div><h2>Agregar municipio</h2><p>Dentro de ${escapeHtml(campaign.department)}.</p></div></div>
         <form id="add-muni-form">
-          <div class="field"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>
+          ${catalogMunis.length > 0
+            ? `<div class="field">
+                <label for="muni-select">Municipio</label>
+                <select id="muni-select" name="selectedName" ${showCatalogSelect ? 'required' : ''}>
+                  <option value="">Selecciona un municipio…</option>
+                  ${availableMunis.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}
+                  <option value="__other__" ${muniCustomMode ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>
+                </select>
+              </div>`
+            : ''}
+          ${!showCatalogSelect
+            ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>`
+            : ''}
           <p class="form-error" id="muni-error" role="alert" hidden></p>
           <div class="inline-drawer-actions"><button class="button button-primary" type="submit">Guardar municipio</button></div>
         </form>
@@ -1650,11 +1775,11 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
               <div class="form-grid">
                 <div class="field span-2"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
                 <div class="field span-2">
-                  <span class="group-label">Tipo</span>
-                  <div class="segmented">
-                    <button type="button" class="scope-option ${newLocalityKind === 'barrio' ? 'selected' : ''}" data-loc-kind="barrio">Barrio</button>
-                    <button type="button" class="scope-option ${newLocalityKind === 'vereda' ? 'selected' : ''}" data-loc-kind="vereda">Vereda</button>
-                  </div>
+                  <label for="loc-kind">Tipo de ubicación</label>
+                  <select id="loc-kind" name="kind">
+                    <option value="barrio" ${newLocalityKind === 'barrio' ? 'selected' : ''}>Barrio</option>
+                    <option value="vereda" ${newLocalityKind === 'vereda' ? 'selected' : ''}>Vereda</option>
+                  </select>
                 </div>
                 <div class="field span-2"><label for="loc-name">Nombre</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
               </div>
@@ -1666,54 +1791,71 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
 
     <div class="dash-stack">
       <section class="glass-card anim-rise" style="--stagger:4" data-glass>
-        <div class="glass-card-head"><div><h2>Municipios asignados a coordinadores</h2><p>Asigna o cambia el municipio de cada coordinador.</p></div></div>
-        ${coordinators.length === 0
-          ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
-          : `<div class="glass-list">${coordinators.map((c) => `
-              <div class="member-card" data-glass>
-                <div class="member-top">
-                  <div class="member-main"><span class="member-avatar">${escapeHtml(initials(c.displayName))}</span><div class="member-meta"><strong>${escapeHtml(c.displayName)}</strong><span>@${escapeHtml(c.username)}</span></div></div>
-                  <div class="field" style="min-width:190px">
-                    <select aria-label="Municipio para ${escapeHtml(c.displayName)}" data-assign-coord-muni="${c.id}">
-                      <option value="">Sin municipio</option>
-                      ${municipalities.map((m) => `<option value="${m.id}" ${m.id === c.municipalityId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-                    </select>
-                  </div>
-                </div>
-              </div>`).join('')}</div>`}
+        <details class="glass-accordion" open>
+          ${accordionHead('Municipios asignados a coordinadores', `<span class="pill pill-blue">${coordinators.length}</span>`)}
+          <div class="accordion-body">
+            ${coordinators.length === 0
+              ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
+              : `<div class="glass-list">${coordinators.map((c) => `
+                  <div class="member-card" data-glass>
+                    <div class="member-top">
+                      <div class="member-main"><span class="member-avatar">${escapeHtml(initials(c.displayName))}</span><div class="member-meta"><strong>${escapeHtml(c.displayName)}</strong><span>@${escapeHtml(c.username)}</span></div></div>
+                      <div class="field" style="min-width:200px">
+                        <select aria-label="Municipio para ${escapeHtml(c.displayName)}" data-assign-coord-muni="${c.id}">
+                          <option value="">Sin municipio</option>
+                          ${municipalities.map((m) => `<option value="${m.id}" ${m.id === c.municipalityId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+                        </select>
+                      </div>
+                    </div>
+                  </div>`).join('')}</div>`}
+          </div>
+        </details>
       </section>
 
       <section class="glass-card anim-rise" style="--stagger:5" data-glass>
-        <div class="glass-card-head"><div><h2>Territorio registrado</h2><p>Consulta los municipios y sus barrios o veredas.</p></div></div>
-        ${municipalities.length === 0
-          ? `<div class="empty-state">Todavía no hay municipios registrados.</div>`
-          : `<div class="glass-list">${municipalities.map((m) => {
-              const locs = localities.filter((l) => l.municipalityId === m.id);
-              return `<div class="member-card" data-glass>
-                <div class="member-top"><strong>${escapeHtml(m.name)}</strong><span class="pill">${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'}</span></div>
-                ${locs.length
-                  ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>`
-                  : `<p class="field-hint" style="margin-top:8px">Sin barrios ni veredas registrados aún.</p>`}
-              </div>`;
-            }).join('')}</div>`}
+        <details class="glass-accordion" open>
+          ${accordionHead('Territorio registrado', `<span class="pill pill-blue">${municipalities.length} municipios</span>`)}
+          <div class="accordion-body">
+            ${municipalities.length === 0
+              ? `<div class="empty-state">Todavía no hay municipios registrados.</div>`
+              : `<div class="glass-list">${municipalities.map((m) => {
+                  const locs = localities.filter((l) => l.municipalityId === m.id);
+                  return `<details class="glass-accordion nested-accordion">
+                    ${accordionHead(m.name, `<span class="pill">${locs.length} ${locs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>`)}
+                    <div class="accordion-body">
+                      ${locs.length
+                        ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></span>`).join('')}</div>`
+                        : `<p class="field-hint">Sin barrios ni veredas registrados aún.</p>`}
+                    </div>
+                  </details>`;
+                }).join('')}</div>`}
+          </div>
+        </details>
       </section>
     </div>
   </div>`;
 }
 
 function bindTerritoriesTabEvents() {
-  document.querySelectorAll('[data-loc-kind]').forEach((btn) => btn.addEventListener('click', () => {
-    newLocalityKind = btn.dataset.locKind;
-    renderManagementDashboard();
-  }));
+  document.querySelector('#muni-select')?.addEventListener('change', (event) => {
+    muniCustomMode = event.currentTarget.value === '__other__';
+    if (muniCustomMode) renderManagementDashboard();
+  });
+
+  document.querySelector('#loc-kind')?.addEventListener('change', (event) => {
+    newLocalityKind = event.currentTarget.value;
+  });
 
   document.querySelector('#add-muni-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
+    const raw = Object.fromEntries(new FormData(form));
+    const name = raw.name?.trim() || (raw.selectedName && raw.selectedName !== '__other__' ? raw.selectedName.trim() : '');
     const errEl = document.querySelector('#muni-error');
     errEl.hidden = true;
     try {
-      await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify({ name }) });
+      muniCustomMode = false;
       await refreshState();
       showToast('Municipio registrado');
     } catch (error) {
@@ -1774,24 +1916,29 @@ function renderCoordinatorDashboard() {
       <div class="metric-pill anim-rise" style="--stagger:4" data-glass><span>Con territorio</span><strong data-count="${leaders.filter((l) => l.localities.length > 0).length}">${leaders.filter((l) => l.localities.length > 0).length}</strong></div>
     </div>
     <section class="glass-card anim-rise" style="--stagger:3" data-glass>
-      <div class="glass-card-head"><div><h2>Líderes y territorios asignados</h2><p>Solo puedes asignar barrios y veredas pertenecientes a tu municipio.</p></div></div>
-      ${leaders.length === 0
-        ? `<div class="empty-state">Todavía no tienes líderes asignados bajo tu supervisión.</div>`
-        : `<div class="glass-list">${leaders.map((leader, idx) => {
-            const selectedIds = new Set((leader.localities || []).map((l) => l.id));
-            return `<form class="member-card anim-rise" style="--stagger:${Math.min(idx + 3, 10)}" data-coord-leader-form="${leader.id}" data-glass>
-              <div class="member-top">
-                <div class="member-main"><span class="member-avatar">${escapeHtml(initials(leader.displayName))}</span><div class="member-meta"><strong>${escapeHtml(leader.displayName)}</strong><span>@${escapeHtml(leader.username)}</span></div></div>
-                <span class="pill ${leader.localities.length ? 'pill-green' : ''}">${leader.localities.length} ${leader.localities.length === 1 ? 'territorio' : 'territorios'}</span>
-              </div>
-              ${!muni
-                ? `<p class="field-hint" style="margin-top:10px">Necesitas un municipio asignado para distribuir barrios y veredas.</p>`
-                : localities.length === 0
-                  ? `<p class="field-hint" style="margin-top:10px">Aún no hay barrios ni veredas registrados en ${escapeHtml(muni.name)}.</p>`
-                  : `<div class="chip-grid">${localities.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></label>`).join('')}</div>
-                     <div class="inline-drawer-actions"><button class="button button-primary button-sm" type="submit">Guardar asignación</button></div>`}
-            </form>`;
-          }).join('')}</div>`}
+      <details class="glass-accordion" open>
+        ${accordionHead('Líderes y territorios asignados', `<span class="pill pill-blue">${leaders.length} líderes</span>`)}
+        <div class="accordion-body">
+          ${leaders.length === 0
+            ? `<div class="empty-state">Todavía no tienes líderes asignados bajo tu supervisión.</div>`
+            : `<div class="glass-list">${leaders.map((leader, idx) => {
+                const selectedIds = new Set((leader.localities || []).map((l) => l.id));
+                return `<form class="member-card anim-rise" style="--stagger:${Math.min(idx + 3, 10)}" data-coord-leader-form="${leader.id}" data-glass>
+                  <details class="glass-accordion nested-accordion">
+                    ${accordionHead(`${leader.displayName} (@${leader.username})`, `<span class="pill ${leader.localities.length ? 'pill-green' : ''}">${leader.localities.length} ${leader.localities.length === 1 ? 'territorio' : 'territorios'}</span>`)}
+                    <div class="accordion-body">
+                      ${!muni
+                        ? `<p class="field-hint">Necesitas un municipio asignado para distribuir barrios y veredas.</p>`
+                        : localities.length === 0
+                          ? `<p class="field-hint">Aún no hay barrios ni veredas registrados en ${escapeHtml(muni.name)}.</p>`
+                          : `<div class="chip-grid">${localities.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></label>`).join('')}</div>
+                             <div class="inline-drawer-actions"><button class="button button-primary button-sm" type="submit">Guardar asignación</button></div>`}
+                    </div>
+                  </details>
+                </form>`;
+              }).join('')}</div>`}
+        </div>
+      </details>
     </section>
   `);
 
@@ -1820,10 +1967,15 @@ function renderLeaderDashboard() {
   renderWithSidebar(`
     ${pageIntro(`Hola, ${state.user.displayName}`, 'Aquí ves tu coordinador y los barrios o veredas asignados para tu trabajo en territorio.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
     <section class="glass-card anim-rise" style="max-width:740px;--stagger:1" data-glass>
-      <div class="glass-card-head"><div><h2>Tu asignación vigente</h2><p>${sup ? `Supervisado por ${escapeHtml(sup.displayName)}${sup.municipalityName ? ` · ${escapeHtml(sup.municipalityName)}` : ''}` : 'Pendiente de asignación de coordinador.'}</p></div></div>
-      ${locs.length
-        ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)} · ${escapeHtml(l.municipalityName)}</small></span>`).join('')}</div>`
-        : `<div class="empty-state">Tu coordinador aún no te ha asignado barrios o veredas.</div>`}
+      <details class="glass-accordion" open>
+        ${accordionHead('Tu asignación vigente', `<span class="pill pill-blue">${locs.length} territorios</span>`)}
+        <div class="accordion-body">
+          <p class="field-hint" style="margin-bottom:12px">${sup ? `Supervisado por ${escapeHtml(sup.displayName)}${sup.municipalityName ? ` · ${escapeHtml(sup.municipalityName)}` : ''}` : 'Pendiente de asignación de coordinador.'}</p>
+          ${locs.length
+            ? `<div class="chip-grid">${locs.map((l) => `<span class="glass-chip">${escapeHtml(l.name)} <small>${escapeHtml(l.kind)} · ${escapeHtml(l.municipalityName)}</small></span>`).join('')}</div>`
+            : `<div class="empty-state">Tu coordinador aún no te ha asignado barrios o veredas.</div>`}
+        </div>
+      </details>
     </section>
   `);
 }
