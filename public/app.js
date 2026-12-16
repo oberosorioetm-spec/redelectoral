@@ -38,6 +38,14 @@ let overlayKeyBound = false;
 let toastTimer;
 let disclosureState = new Map();
 let disclosureDelegatedBound = false;
+let liveEventSource = null;
+let liveStatus = 'idle'; // 'idle' | 'connecting' | 'live' | 'reconnecting'
+let liveSyncTimer = null;
+let liveSyncInFlight = false;
+let pendingLiveSync = false;
+let suppressLiveUntil = 0;
+let lastLiveKey = '';
+let liveFocusBound = false;
 
 const isDisclosureOpen = (key, defaultOpen = false) => (
   disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
@@ -200,6 +208,7 @@ function closeFocusOverlay() {
   if (overlayRoot) overlayRoot.innerHTML = '';
   document.body.classList.remove('overlay-open');
   activeOverlayClose = null;
+  if (pendingLiveSync) scheduleLiveSync(90);
 }
 
 function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onClose, maxWidth = 680 }) {
@@ -329,7 +338,9 @@ function showToast(message) {
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state?.csrf && options.method && options.method !== 'GET') headers['X-CSRF-Token'] = state.csrf;
+  const isMutation = Boolean(options.method && options.method !== 'GET');
+  if (state?.csrf && isMutation) headers['X-CSRF-Token'] = state.csrf;
+  if (isMutation) suppressLiveUntil = Date.now() + 500;
   const response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -339,6 +350,121 @@ async function api(path, options = {}) {
     throw err;
   }
   return body;
+}
+
+const isEditingActiveForm = () => (
+  document.body.classList.contains('overlay-open')
+  || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')
+);
+
+function updateLivePillDom() {
+  const pill = document.querySelector('#live-status-pill');
+  if (!pill) return;
+  pill.dataset.status = liveStatus;
+  const label = liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando';
+  pill.setAttribute('aria-label', `Estado de sincronización: ${label}`);
+  const textEl = pill.querySelector('.live-label');
+  if (textEl) textEl.textContent = label;
+}
+
+function disconnectLiveEvents() {
+  clearTimeout(liveSyncTimer);
+  liveSyncTimer = null;
+  pendingLiveSync = false;
+  lastLiveKey = '';
+  liveStatus = 'idle';
+  if (liveEventSource) {
+    try { liveEventSource.close(); } catch { /* noop */ }
+    liveEventSource = null;
+  }
+  updateLivePillDom();
+}
+
+function bindLiveFocusFlush() {
+  if (liveFocusBound) return;
+  liveFocusBound = true;
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(90);
+    }, 30);
+  });
+}
+
+function scheduleLiveSync(delay = 180) {
+  clearTimeout(liveSyncTimer);
+  if (!state?.user || state.user.mustChangePassword || isStaticPreview()) return;
+  if (isEditingActiveForm()) {
+    pendingLiveSync = true;
+    return;
+  }
+  liveSyncTimer = setTimeout(async () => {
+    if (liveSyncInFlight) {
+      pendingLiveSync = true;
+      return;
+    }
+    if (isEditingActiveForm()) {
+      pendingLiveSync = true;
+      return;
+    }
+    liveSyncInFlight = true;
+    pendingLiveSync = false;
+    try {
+      const fresh = await api('/api/state');
+      if (!fresh?.user) {
+        state = fresh;
+        disconnectLiveEvents();
+        renderFast();
+        return;
+      }
+      state = fresh;
+      if (isEditingActiveForm()) {
+        pendingLiveSync = true;
+        return;
+      }
+      renderFast();
+    } catch {
+      // Ignore transient network hiccup; EventSource retries automatically
+    } finally {
+      liveSyncInFlight = false;
+      if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(120);
+    }
+  }, delay);
+}
+
+function connectLiveEvents() {
+  bindLiveFocusFlush();
+  if (!state?.user || state.user.mustChangePassword || isStaticPreview() || typeof EventSource !== 'function') {
+    disconnectLiveEvents();
+    return;
+  }
+  const key = `${state.user.id || ''}:${state.user.role || ''}:${state.campaign?.id || ''}`;
+  if (liveEventSource && lastLiveKey === key && liveEventSource.readyState !== EventSource.CLOSED) {
+    updateLivePillDom();
+    return;
+  }
+  disconnectLiveEvents();
+  lastLiveKey = key;
+  liveStatus = 'connecting';
+  updateLivePillDom();
+  const es = new EventSource('/api/events');
+  liveEventSource = es;
+  es.addEventListener('ready', () => {
+    if (liveEventSource !== es) return;
+    liveStatus = 'live';
+    updateLivePillDom();
+  });
+  es.addEventListener('update', () => {
+    if (liveEventSource !== es) return;
+    liveStatus = 'live';
+    updateLivePillDom();
+    if (Date.now() < suppressLiveUntil) return;
+    scheduleLiveSync(180);
+  });
+  es.addEventListener('error', () => {
+    if (liveEventSource !== es) return;
+    liveStatus = es.readyState === EventSource.CLOSED ? 'idle' : 'reconnecting';
+    updateLivePillDom();
+  });
 }
 
 async function refreshState() {
@@ -528,9 +654,13 @@ function renderHeader() {
   const subText = roleText.toLowerCase() === String(state.user.displayName || '').trim().toLowerCase()
     ? `@${state.user.username}`
     : roleText;
+  const liveStatusText = liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando';
+  const liveBadgeHtml = (!state.user.mustChangePassword && !isStaticPreview())
+    ? `<span class="live-pill" id="live-status-pill" data-status="${escapeHtml(liveStatus)}" title="Sincronización automática en tiempo real" aria-label="Estado de sincronización: ${escapeHtml(liveStatusText)}"><span class="live-dot" aria-hidden="true"></span><span class="live-label">${escapeHtml(liveStatusText)}</span></span>`
+    : '';
   headerUser.hidden = false;
   headerUser.style.display = 'flex';
-  headerUser.innerHTML = `<div class="header-user-pill"><span class="header-avatar">${escapeHtml(initials(state.user.displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(state.user.displayName)}</strong><span>${escapeHtml(subText)}</span></span><span class="header-divider" aria-hidden="true"></span><button class="text-button" id="logout-button" type="button" aria-label="Cerrar sesión">${icon('logout')}<span>Salir</span></button></div>`;
+  headerUser.innerHTML = `${liveBadgeHtml}<div class="header-user-pill"><span class="header-avatar">${escapeHtml(initials(state.user.displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(state.user.displayName)}</strong><span>${escapeHtml(subText)}</span></span><span class="header-divider" aria-hidden="true"></span><button class="text-button" id="logout-button" type="button" aria-label="Cerrar sesión">${icon('logout')}<span>Salir</span></button></div>`;
   document.querySelector('#logout-button')?.addEventListener('click', confirmLogout);
 }
 
@@ -542,6 +672,7 @@ function render() {
   document.body.classList.toggle('welcome-active', welcomeMode);
   document.body.classList.toggle('has-sidebar', hasSidebar);
   document.querySelector('.topbar').hidden = welcomeMode;
+  connectLiveEvents();
   renderHeader();
   if (!state?.user) {
     closeFocusOverlay();
@@ -5630,6 +5761,7 @@ function confirmLogout() {
 }
 
 async function performLogout() {
+  disconnectLiveEvents();
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch { /* noop */ }
   state = { user: null, csrf: null };
   resetSessionUiState();
