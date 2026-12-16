@@ -975,9 +975,12 @@ function renderAdminCampaignEditorForm(draft, formId, submitLabel) {
         ` : ''}
       </div>
       <p class="form-error" id="${formId}-error" role="alert" hidden></p>
-      <div class="inline-drawer-actions">
-        <button class="button button-secondary" type="button" data-cancel-campaign-drawer>Cancelar</button>
-        <button class="button button-primary" type="submit">${escapeHtml(submitLabel)}</button>
+      <div class="form-footer">
+        <span class="field-hint">Al guardar se actualizará la información y cobertura DIVIPOLA de la campaña.</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-cancel-campaign-drawer>Cancelar</button>
+          <button class="button button-primary" type="submit">${escapeHtml(submitLabel)}</button>
+        </div>
       </div>
     </form>
   `;
@@ -1081,7 +1084,7 @@ function renderAdminCampaign() {
       subtitle: 'Completa los datos de la campaña y del candidato.',
       badge: isEdit ? 'Edición' : 'Nueva',
       bodyHtml: renderAdminCampaignEditorForm(adminCampaignDrawer, formId, isEdit ? 'Guardar cambios' : 'Crear campaña'),
-      maxWidth: 680,
+      maxWidth: 840,
       onClose: () => {
         adminCampaignDrawer = null;
         closeFocusOverlay();
@@ -1421,7 +1424,7 @@ function renderAdminUsers() {
       title: 'Agregar usuario a campaña',
       subtitle: `Se creará vinculado directamente a "${targetCampaign.name}" con clave temporal de primer ingreso.`,
       badge: targetCampaign.name,
-      maxWidth: 640,
+      maxWidth: 800,
       onClose: () => {
         adminUserAction = null;
         closeFocusOverlay();
@@ -1456,9 +1459,12 @@ function renderAdminUsers() {
             </div>
           </div>
           <p class="form-error" id="camp-user-err-${cid}" role="alert" hidden></p>
-          <div class="inline-drawer-actions">
-            <button class="button button-secondary" type="button" data-cancel-admin-user-action>Cancelar</button>
-            <button class="button button-primary" type="submit">Crear usuario y clave</button>
+          <div class="form-footer">
+            <span class="field-hint">Se generará acceso vinculado exclusivamente a esta campaña.</span>
+            <div class="form-footer-actions">
+              <button class="button button-secondary" type="button" data-cancel-admin-user-action>Cancelar</button>
+              <button class="button button-primary" type="submit">Crear usuario y clave</button>
+            </div>
           </div>
         </form>
       `,
@@ -2180,7 +2186,7 @@ function renderManagementDashboard() {
         title: 'Nuevo integrante',
         subtitle: 'Completa su documento, teléfono y meta para generar su usuario y contraseña temporal automáticamente.',
         badge: 'Nuevo',
-        maxWidth: 680,
+        maxWidth: 840,
         onClose: () => {
           teamCreateOpen = false;
           closeFocusOverlay();
@@ -2190,9 +2196,9 @@ function renderManagementDashboard() {
       });
     } else if (activeMember && ['edit', 'reset', 'localities'].includes(activeDrawer?.type)) {
       const overlayMeta = {
-        edit: { title: 'Editar integrante', subtitle: `Actualiza los datos y meta de ${activeMember.displayName}.`, badge: roleLabel(activeMember.role), maxWidth: 660 },
-        reset: { title: 'Restablecer contraseña', subtitle: `Genera una nueva clave temporal para @${activeMember.username}.`, badge: 'Credenciales', maxWidth: 540 },
-        localities: { title: 'Territorios asignados', subtitle: `Selecciona barrios o veredas para ${activeMember.displayName}.`, badge: 'Líder', maxWidth: 620 },
+        edit: { title: 'Editar integrante', subtitle: `Actualiza los datos y meta de ${activeMember.displayName}.`, badge: roleLabel(activeMember.role), maxWidth: 820 },
+        reset: { title: 'Restablecer contraseña', subtitle: `Genera una nueva clave temporal para @${activeMember.username}.`, badge: 'Credenciales', maxWidth: 680 },
+        localities: { title: 'Territorios asignados', subtitle: `Selecciona barrios o veredas para ${activeMember.displayName}.`, badge: 'Líder', maxWidth: 720 },
       }[activeDrawer.type];
       openFocusOverlay({
         id: `team-action-${activeDrawer.type}-${activeMember.id}`,
@@ -2217,7 +2223,7 @@ function renderManagementDashboard() {
           ? `Habilita un nuevo municipio dentro de ${campaign.department}.`
           : 'Registra ubicaciones disponibles para asignar a líderes territoriales.',
         badge: territoryCreateMode === 'municipality' ? 'Municipio' : 'Ubicación',
-        maxWidth: 560,
+        maxWidth: 680,
         onClose: () => {
           territoryCreateMode = null;
           muniCustomMode = false;
@@ -2241,9 +2247,9 @@ function renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municip
   const canCreateChief = isCandidate && !chief;
   const effectiveRole = (newMemberRole === 'chief' && !canCreateChief) ? 'coordinator' : newMemberRole;
   const roleExtraField = effectiveRole === 'coordinator'
-    ? `<div class="field span-2"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
+    ? `<div class="field"><label for="m-muni">Municipio asignado (opcional)</label><select id="m-muni" name="municipalityId"><option value="">Asignar después</option>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>`
     : effectiveRole === 'leader'
-      ? `<div class="field span-2"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
+      ? `<div class="field"><label for="m-coord">Coordinador supervisor</label><select id="m-coord" name="coordinatorId"><option value="">Seleccionar coordinador…</option>${coordinators.map((c) => `<option value="${c.id}">${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>`
       : '';
 
   return `
@@ -2265,9 +2271,9 @@ function renderTeamCreateOverlayForm({ isCandidate, chief, coordinators, municip
         ${roleExtraField}
       </div>
       <p class="form-error" id="team-form-error" role="alert" hidden></p>
-      <div class="form-footer" style="margin-top:16px;padding-top:14px">
+      <div class="form-footer">
         <span class="field-hint">Su usuario y clave temporal se mostrarán al crear la cuenta para que la cambie al entrar.</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="form-footer-actions">
           <button class="button button-secondary" type="button" data-cancel-team-create>Cancelar</button>
           <button class="button button-primary" type="submit">Crear integrante</button>
         </div>
@@ -2348,9 +2354,12 @@ function renderTeamMemberActionOverlayForm(m, type, { coordinators, localities, 
         <div class="field ${m.role === 'leader' ? '' : 'span-2'}"><label for="edit-goal-${m.id}">Meta de simpatizantes / electores</label><input id="edit-goal-${m.id}" name="goalTarget" type="number" min="0" max="1000000" step="1" value="${Number(m.goalTarget || 0)}" /></div>
         ${m.role === 'leader' ? `<div class="field"><label for="edit-coord-${m.id}">Coordinador supervisor</label><select id="edit-coord-${m.id}" name="coordinatorId"><option value="">Sin coordinador</option>${coordinators.map((c) => `<option value="${c.id}" ${c.id === m.coordinatorId ? 'selected' : ''}>${escapeHtml(c.displayName)}${c.municipalityName ? ` · ${escapeHtml(c.municipalityName)}` : ''}</option>`).join('')}</select></div>` : ''}
       </div>
-      <div class="inline-drawer-actions">
-        <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
-        <button class="button button-primary" type="submit">Guardar cambios</button>
+      <div class="form-footer">
+        <span class="field-hint">Los cambios de datos y meta se reflejarán de inmediato en la lista del equipo.</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar cambios</button>
+        </div>
       </div>
     </form>`;
   }
@@ -2364,9 +2373,12 @@ function renderTeamMemberActionOverlayForm(m, type, { coordinators, localities, 
         </div>
         <p class="field-hint">Al guardarla se mostrará la nueva clave para compartirla; el integrante deberá cambiarla al entrar.</p>
       </div>
-      <div class="inline-drawer-actions">
-        <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
-        <button class="button button-primary" type="submit">Restablecer clave</button>
+      <div class="form-footer">
+        <span class="field-hint">Se cerrarán sesiones abiertas con la clave anterior.</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
+          <button class="button button-primary" type="submit">Restablecer clave</button>
+        </div>
       </div>
     </form>`;
   }
@@ -2381,9 +2393,12 @@ function renderTeamMemberActionOverlayForm(m, type, { coordinators, localities, 
           ? `<div class="notice">${icon('info')}<span>No hay barrios o veredas registrados en ${escapeHtml(sup.municipalityName)}.</span></div>`
           : `<span class="group-label">Barrios y veredas en ${escapeHtml(sup.municipalityName)}</span>
              <div class="chip-grid">${allowedLocs.map((l) => `<label class="glass-chip glass-chip-check ${selectedIds.has(l.id) ? 'is-selected' : ''}"><input type="checkbox" name="localityIds" value="${l.id}" ${selectedIds.has(l.id) ? 'checked' : ''} />${escapeHtml(l.name)} <small>${escapeHtml(l.kind)}</small></label>`).join('')}</div>`}
-      <div class="inline-drawer-actions">
-        <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
-        ${allowedLocs.length ? `<button class="button button-primary" type="submit">Guardar territorios</button>` : ''}
+      <div class="form-footer">
+        <span class="field-hint">Los barrios o veredas seleccionados determinan la cobertura del líder.</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-close-drawer>Cancelar</button>
+          ${allowedLocs.length ? `<button class="button button-primary" type="submit">Guardar territorios</button>` : ''}
+        </div>
       </div>
     </form>`;
   }
@@ -2656,9 +2671,12 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
           ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>`
           : ''}
         <p class="form-error" id="muni-error" role="alert" hidden></p>
-        <div class="inline-drawer-actions">
-          <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
-          <button class="button button-primary" type="submit">Guardar municipio</button>
+        <div class="form-footer">
+          <span class="field-hint">Quedará disponible para asignar coordinadores, barrios y veredas.</span>
+          <div class="form-footer-actions">
+            <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
+            <button class="button button-primary" type="submit">Guardar municipio</button>
+          </div>
         </div>
       </form>
     `;
@@ -2667,8 +2685,8 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
   return `
     <form id="add-locality-form">
       <div class="form-grid">
-        <div class="field span-2"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
-        <div class="field span-2">
+        <div class="field"><label for="loc-muni">Municipio</label><select id="loc-muni" name="municipalityId" required>${municipalities.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
+        <div class="field">
           <label for="loc-kind">Tipo de ubicación</label>
           <select id="loc-kind" name="kind">
             <option value="barrio" ${newLocalityKind === 'barrio' ? 'selected' : ''}>Barrio</option>
@@ -2678,9 +2696,12 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode }) {
         <div class="field span-2"><label for="loc-name">Nombre</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
       </div>
       <p class="form-error" id="loc-error" role="alert" hidden></p>
-      <div class="inline-drawer-actions">
-        <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
-        <button class="button button-primary" type="submit">Agregar ubicación</button>
+      <div class="form-footer">
+        <span class="field-hint">Podrás vincular esta ubicación a los líderes del municipio correspondiente.</span>
+        <div class="form-footer-actions">
+          <button class="button button-secondary" type="button" data-cancel-territory-create>Cancelar</button>
+          <button class="button button-primary" type="submit">Agregar ubicación</button>
+        </div>
       </div>
     </form>
   `;
