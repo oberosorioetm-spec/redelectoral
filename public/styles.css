@@ -2130,8 +2130,8 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   .campaign-row-main { flex: none; width: 100%; }
   .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; }
   .campaign-row-actions .button { width: 100%; justify-content: center; white-space: normal; padding: 8px 10px; text-align: center; line-height: 1.2; }
-  .team-filter-bar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
-  .team-filter-chip { flex: none; }
+  .team-filter-bar { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+  .team-filter-chip { flex: 0 1 auto; min-height: 40px; }
   .team-list-cols { display: none; }
   .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
   .form-overlay-backdrop { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }

@@ -107,3 +107,97 @@ test('createApp refuses silent SQLite fallback in production or partial Supabase
     if (prevAllow === undefined) delete process.env.ALLOW_LOCAL_SQLITE; else process.env.ALLOW_LOCAL_SQLITE = prevAllow;
   }
 });
+
+test('createSupabaseRestStore preserves member goalTarget, documentNumber, and phone when profile columns are not yet migrated', async () => {
+  const users = [];
+  let nextId = 10;
+
+  const fakeFetch = async (url, init = {}) => {
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : null;
+
+    if (url.includes('/rest/v1/users') && method === 'POST') {
+      if ('goal_target' in body || 'document_number' in body || 'phone' in body) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column "goal_target" of relation "users" does not exist' }), { status: 400 });
+      }
+      const created = {
+        id: nextId++,
+        display_name: body.display_name,
+        username: body.username,
+        role: body.role,
+        password_hash: body.password_hash,
+        must_change_password: body.must_change_password,
+        municipality_id: body.municipality_id ?? null,
+        coordinator_id: body.coordinator_id ?? null,
+        blocked: false,
+      };
+      users.push(created);
+      return new Response(JSON.stringify([created]), { status: 201 });
+    }
+
+    if (url.includes('/rest/v1/users') && method === 'PATCH') {
+      if ('goal_target' in body || 'document_number' in body || 'phone' in body) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column "goal_target" of relation "users" does not exist' }), { status: 400 });
+      }
+      const idMatch = url.match(/id=eq\.(\d+)/);
+      const uid = idMatch ? Number(idMatch[1]) : 0;
+      const target = users.find((u) => u.id === uid);
+      if (target) Object.assign(target, body);
+      return new Response(null, { status: 204 });
+    }
+
+    if (url.includes('/rest/v1/users') && method === 'GET') {
+      if (url.includes('document_number') || url.includes('goal_target')) {
+        return new Response(JSON.stringify({ code: '42703', message: 'column users.goal_target does not exist' }), { status: 400 });
+      }
+      const idMatch = url.match(/id=eq\.(\d+)/);
+      if (idMatch) {
+        const u = users.find((row) => row.id === Number(idMatch[1]));
+        return new Response(JSON.stringify(u ? [u] : []), { status: 200 });
+      }
+      const roleMatch = url.match(/role=eq\.([a-z_]+)/);
+      if (roleMatch) {
+        return new Response(JSON.stringify(users.filter((u) => u.role === roleMatch[1])), { status: 200 });
+      }
+      return new Response(JSON.stringify(users), { status: 200 });
+    }
+
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+
+  const store = createSupabaseRestStore({
+    url: 'https://example.supabase.co',
+    secretKey: 'sb_secret_test',
+    fetchImpl: fakeFetch,
+  });
+
+  const created = await store.createUser({
+    displayName: 'Ober Osorio',
+    username: 'ober.lider',
+    role: 'leader',
+    passwordHash: 'hash',
+    documentNumber: '102030',
+    phone: '3001112233',
+    goalTarget: 0,
+  });
+  assert.equal(created.documentNumber, '102030');
+  assert.equal(created.phone, '3001112233');
+  assert.equal(created.goalTarget, 0);
+
+  const updated = await store.updateTeamMember(created.id, {
+    displayName: created.displayName,
+    username: created.username,
+    coordinatorId: null,
+    documentNumber: created.documentNumber,
+    phone: created.phone,
+    goalTarget: 120,
+  });
+  assert.equal(updated.goalTarget, 120);
+
+  const list = await store.listTeam();
+  assert.equal(list[0].goalTarget, 120);
+  const acc = await store.getAccountState('leader');
+  assert.equal(acc.goalTarget, 120);
+  const byId = await store.findUserById(created.id);
+  assert.equal(byId.goal_target, 120);
+});

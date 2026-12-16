@@ -4267,42 +4267,7 @@ function syncGoalEditOverlay() {
   });
 }
 
-function bindGoalsEvents() {
-  document.querySelectorAll('[data-goal-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    goalRoleFilter = btn.dataset.goalFilter;
-    render();
-  }));
-
-  document.querySelector('#goal-search-input')?.addEventListener('input', (event) => {
-    goalSearch = event.currentTarget.value;
-    const caret = event.currentTarget.selectionStart;
-    render();
-    const restored = document.querySelector('#goal-search-input');
-    if (restored) {
-      restored.focus();
-      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
-    }
-  });
-
-  document.querySelectorAll('[data-edit-goal]').forEach((btn) => btn.addEventListener('click', () => {
-    const memberId = Number(btn.dataset.editGoal);
-    const eligible = Number(btn.dataset.goalEligible || 0);
-    const allPool = [...(state.team || []), ...(state.leaders || [])];
-    const member = allPool.find((m) => Number(m.id) === memberId);
-    if (!member) return;
-    goalEditOverlay = {
-      memberId,
-      displayName: member.displayName,
-      username: member.username,
-      role: member.role || 'leader',
-      eligible,
-      currentTarget: Number(member.goalTarget || 0),
-      draftTarget: String(Number(member.goalTarget || 0)),
-    };
-    syncGoalEditOverlay();
-    bindGoalsEvents();
-  }));
-
+function bindGoalOverlayEvents() {
   document.querySelector('[data-cancel-goal-overlay]')?.addEventListener('click', () => {
     goalEditOverlay = null;
     closeFocusOverlay();
@@ -4313,7 +4278,8 @@ function bindGoalsEvents() {
   const updateGoalPreview = () => {
     if (!targetInput || !goalEditOverlay) return;
     goalEditOverlay.draftTarget = targetInput.value;
-    const val = Math.max(0, Number(targetInput.value || 0));
+    const raw = String(targetInput.value || '').trim();
+    const val = raw === '' ? 0 : Math.max(0, Number(raw) || 0);
     const pct = val > 0 ? Math.min(999, Math.round((goalEditOverlay.eligible / val) * 100)) : 0;
     const previewEl = document.querySelector('#goal-live-pct');
     if (previewEl) previewEl.innerHTML = `Cumplimiento proyectado: <strong>${pct}%</strong>`;
@@ -4339,24 +4305,80 @@ function bindGoalsEvents() {
     const form = event.currentTarget;
     const errEl = document.querySelector('#goal-form-error');
     errEl.hidden = true;
+    const rawVal = String(new FormData(form).get('goalTarget') ?? '').trim();
+    const val = rawVal === '' ? NaN : Number(rawVal);
+    if (!Number.isInteger(val) || val < 0 || val > 1000000) {
+      errEl.hidden = false;
+      errEl.textContent = 'Ingresa un número entero válido entre 0 y 1.000.000.';
+      targetInput?.focus();
+      return;
+    }
     const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
     submitBtn.disabled = true;
+    submitBtn.textContent = 'Guardando…';
+    const editedKey = `goal:${goalEditOverlay.memberId}`;
     try {
-      const val = Number(new FormData(form).get('goalTarget'));
       await api(`/api/goals/${goalEditOverlay.memberId}`, {
         method: 'PATCH',
         body: JSON.stringify({ goalTarget: val }),
       });
+      disclosureOpenState.set(editedKey, true);
       goalEditOverlay = null;
       closeFocusOverlay();
       await refreshState();
-      showToast('Meta actualizada');
+      showToast(`Meta guardada (${val} simpatizantes)`);
     } catch (error) {
       submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
       errEl.hidden = false;
       errEl.textContent = error.message;
     }
   });
+}
+
+function bindGoalsEvents() {
+  document.querySelectorAll('[data-goal-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    goalRoleFilter = btn.dataset.goalFilter;
+    render();
+  }));
+
+  document.querySelector('#goal-search-input')?.addEventListener('input', (event) => {
+    goalSearch = event.currentTarget.value;
+    const caret = event.currentTarget.selectionStart;
+    render();
+    const restored = document.querySelector('#goal-search-input');
+    if (restored) {
+      restored.focus();
+      if (typeof caret === 'number') restored.setSelectionRange(caret, caret);
+    }
+  });
+
+  document.querySelectorAll('[data-edit-goal]').forEach((btn) => btn.addEventListener('click', () => {
+    const memberId = Number(btn.dataset.editGoal);
+    const eligible = Number(btn.dataset.goalEligible || 0);
+    const allPool = [
+      ...(state.team || []),
+      ...(state.leaders || []),
+      ...(state.chief ? [{ ...state.chief, role: 'chief' }] : []),
+    ];
+    const member = allPool.find((m) => Number(m.id) === memberId);
+    if (!member) return;
+    const existingTarget = Number(member.goalTarget || 0);
+    goalEditOverlay = {
+      memberId,
+      displayName: member.displayName,
+      username: member.username,
+      role: member.role || 'leader',
+      eligible,
+      currentTarget: existingTarget,
+      draftTarget: existingTarget > 0 ? String(existingTarget) : '',
+    };
+    syncGoalEditOverlay();
+    bindGoalOverlayEvents();
+  }));
+
+  if (goalEditOverlay) bindGoalOverlayEvents();
 }
 
 /* ================= Sprint 4: Auditoría y Reportes (#26, #36, #37) ================= */
