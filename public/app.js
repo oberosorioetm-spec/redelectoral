@@ -784,8 +784,11 @@ function renderWithSidebar(mainHtml) {
     if (existingShell && existingContent && sameNav) {
       const campStrong = existingShell.querySelector('.sidebar-role-head strong');
       if (campStrong) campStrong.textContent = campaignName;
-      const userSpan = existingShell.querySelector('.sidebar-role-head span');
+      const userSpan = existingShell.querySelector('.sidebar-role-head > span');
       if (userSpan) userSpan.textContent = `@${state.user.username}`;
+      existingShell.querySelector('.sidebar')?.classList.toggle('is-open', mobileSidebarOpen);
+      document.querySelector('#sidebar-backdrop')?.classList.toggle('is-open', mobileSidebarOpen);
+      document.querySelector('#open-mobile-nav')?.setAttribute('aria-expanded', String(mobileSidebarOpen));
       existingBtns.forEach((btn, idx) => {
         const item = navItems[idx];
         const isActive = activeNav === item.id;
@@ -868,11 +871,13 @@ function renderWithSidebar(mainHtml) {
     mobileSidebarOpen = true;
     document.querySelector('.sidebar')?.classList.add('is-open');
     document.querySelector('#sidebar-backdrop')?.classList.add('is-open');
+    document.querySelector('#open-mobile-nav')?.setAttribute('aria-expanded', 'true');
   });
   document.querySelector('#sidebar-backdrop')?.addEventListener('click', () => {
     mobileSidebarOpen = false;
     document.querySelector('.sidebar')?.classList.remove('is-open');
     document.querySelector('#sidebar-backdrop')?.classList.remove('is-open');
+    document.querySelector('#open-mobile-nav')?.setAttribute('aria-expanded', 'false');
   });
 }
 
@@ -4043,6 +4048,7 @@ function syncSupportersOverlay() {
     },
     bodyHtml: renderSupporterOverlayForm(),
   });
+  bindSupporterOverlayEvents();
 }
 
 function syncSupporterDraftFromDom() {
@@ -4063,65 +4069,32 @@ function syncSupporterDraftFromDom() {
   };
 }
 
-function bindSupportersEvents() {
-  bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; });
-
-  document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    supporterFilter = btn.dataset.supporterFilter;
-    render();
-  }));
-
-  document.querySelector('#open-create-supporter')?.addEventListener('click', () => {
-    openSupporterCreateOverlay();
-    render();
-  });
-
-  document.querySelectorAll('[data-edit-supporter]').forEach((btn) => btn.addEventListener('click', () => {
-    const id = Number(btn.dataset.editSupporter);
-    const s = (state.supporters || []).find((x) => Number(x.id) === id);
-    if (!s) return;
-    openSupporterEditOverlay(s);
-    render();
-  }));
-
-  const runLookup = async () => {
-    syncSupporterDraftFromDom();
-    const doc = supporterOverlay?.draft?.documentNumber?.trim();
-    if (!doc) {
-      showToast('Escribe primero el número de documento');
-      document.querySelector('#sup-doc')?.focus();
-      return;
-    }
-    supporterOverlay.lookup = { loading: true };
+async function runSupporterLookup() {
+  syncSupporterDraftFromDom();
+  const doc = supporterOverlay?.draft?.documentNumber?.trim();
+  if (!doc) {
+    showToast('Escribe primero el número de documento');
+    document.querySelector('#sup-doc')?.focus();
+    return;
+  }
+  supporterOverlay.lookup = { loading: true };
+  syncSupportersOverlay();
+  try {
+    const res = await api('/api/supporters/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ documentNumber: doc }),
+    });
+    supporterOverlay.lookup = res;
+    supporterOverlay.draft.apiLookupStatus = res.status || 'none';
     syncSupportersOverlay();
-    bindSupportersEvents();
-    try {
-      const res = await api('/api/supporters/lookup', {
-        method: 'POST',
-        body: JSON.stringify({ documentNumber: doc }),
-      });
-      supporterOverlay.lookup = res;
-      supporterOverlay.draft.apiLookupStatus = res.status || 'none';
-      syncSupportersOverlay();
-      bindSupportersEvents();
-    } catch (error) {
-      supporterOverlay.lookup = { status: 'error', candidateResult: null, message: error.message };
-      syncSupportersOverlay();
-      bindSupportersEvents();
-    }
-  };
-
-  document.querySelectorAll('[data-lookup-supporter]').forEach((btn) => btn.addEventListener('click', async () => {
-    const id = Number(btn.dataset.lookupSupporter);
-    const s = (state.supporters || []).find((x) => Number(x.id) === id);
-    if (!s) return;
-    openSupporterEditOverlay(s);
+  } catch (error) {
+    supporterOverlay.lookup = { status: 'error', candidateResult: null, message: error.message };
     syncSupportersOverlay();
-    bindSupportersEvents();
-    await runLookup();
-  }));
+  }
+}
 
-  document.querySelector('#sup-lookup-btn')?.addEventListener('click', runLookup);
+function bindSupporterOverlayEvents() {
+  document.querySelector('#sup-lookup-btn')?.addEventListener('click', runSupporterLookup);
 
   document.querySelector('#confirm-api-lookup')?.addEventListener('click', () => {
     syncSupporterDraftFromDom();
@@ -4138,14 +4111,12 @@ function bindSupportersEvents() {
     supporterOverlay.draft.apiResultConfirmed = true;
     showToast('Datos electorales aplicados al formulario');
     syncSupportersOverlay();
-    bindSupportersEvents();
   });
 
   document.querySelector('#sup-muni')?.addEventListener('change', () => {
     syncSupporterDraftFromDom();
     supporterOverlay.draft.localityId = '';
     syncSupportersOverlay();
-    bindSupportersEvents();
   });
 
   document.querySelector('[data-cancel-supporter-overlay]')?.addEventListener('click', () => {
@@ -4198,6 +4169,37 @@ function bindSupportersEvents() {
       errEl.textContent = error.message;
     }
   });
+}
+
+function bindSupportersEvents() {
+  bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; });
+
+  document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    supporterFilter = btn.dataset.supporterFilter;
+    render();
+  }));
+
+  document.querySelector('#open-create-supporter')?.addEventListener('click', () => {
+    openSupporterCreateOverlay();
+    render();
+  });
+
+  document.querySelectorAll('[data-edit-supporter]').forEach((btn) => btn.addEventListener('click', () => {
+    const id = Number(btn.dataset.editSupporter);
+    const s = (state.supporters || []).find((x) => Number(x.id) === id);
+    if (!s) return;
+    openSupporterEditOverlay(s);
+    render();
+  }));
+
+  document.querySelectorAll('[data-lookup-supporter]').forEach((btn) => btn.addEventListener('click', async () => {
+    const id = Number(btn.dataset.lookupSupporter);
+    const s = (state.supporters || []).find((x) => Number(x.id) === id);
+    if (!s) return;
+    openSupporterEditOverlay(s);
+    syncSupportersOverlay();
+    await runSupporterLookup();
+  }));
 
   document.querySelectorAll('[data-supporter-status]').forEach((btn) => btn.addEventListener('click', async () => {
     const [idStr, status] = btn.dataset.supporterStatus.split(':');
@@ -4738,7 +4740,7 @@ function bindGoalsEvents() {
     const existingTarget = Number(member.goalTarget || 0);
     goalEditOverlay = {
       memberId,
-      displayName: member.displayName,
+      displayName: member.displayName || member.display_name || '',
       username: member.username,
       role: member.role || 'leader',
       eligible,
@@ -5149,7 +5151,7 @@ function renderSweepSection({ isScopedRole = false } = {}) {
             <div class="goal-progress-fill ${complete ? 'is-complete' : ''}" style="width:${turnoutPct}%"></div>
           </div>
         </div>
-        ${pendingSupporters.length > 0 ? `
+        ${pendingSupporters.length > 0 && state.user.role !== 'witness' ? `
           <div class="notice" style="margin-top:4px;margin-bottom:0">
             ${icon('info')}
             <span>Tienes <strong>${pendingSupporters.length}</strong> ${pendingSupporters.length === 1 ? 'simpatizante pendiente' : 'simpatizantes pendientes'} por completar puesto y mesa antes de aparecer en el barrido.</span>
@@ -5311,6 +5313,18 @@ function bindSweepEvents() {
       showToast(error.message);
     }
   }));
+}
+
+function renderScopedSweepDashboard({ title, subtitle, eyebrow }) {
+  const supporters = state.supporters || [];
+  const supSummary = state.supportersSummary || recomputeSupportersSummary(supporters);
+  renderWithSidebar(`
+    ${pageIntro(title, subtitle, eyebrow)}
+    ${renderSweepMetricsHtml(supporters, supSummary)}
+    ${renderSweepSection({ isScopedRole: true })}
+  `);
+  bindSweepEvents();
+  animateCounters();
 }
 
 /* ================= Puestos, Mesas (#10) y Testigos (#29-#32) ================= */
@@ -5561,15 +5575,10 @@ function syncWitnessAssignOverlay(witnesses, stations) {
       </form>
     `,
   });
+  bindWitnessOverlayEvents(stations);
 }
 
-function bindWitnessManagementEvents(witnesses, stations) {
-  document.querySelectorAll('[data-open-witness-assign]').forEach((btn) => btn.addEventListener('click', () => {
-    witnessAssignId = Number(btn.dataset.openWitnessAssign);
-    syncWitnessAssignOverlay(witnesses, stations);
-    bindWitnessManagementEvents(witnesses, stations);
-  }));
-
+function bindWitnessOverlayEvents(stations) {
   document.querySelector('[data-cancel-wa]')?.addEventListener('click', () => {
     witnessAssignId = null;
     closeFocusOverlay();
@@ -5613,6 +5622,13 @@ function bindWitnessManagementEvents(witnesses, stations) {
       errEl.textContent = error.message;
     }
   });
+}
+
+function bindWitnessManagementEvents(witnesses, stations) {
+  document.querySelectorAll('[data-open-witness-assign]').forEach((btn) => btn.addEventListener('click', () => {
+    witnessAssignId = Number(btn.dataset.openWitnessAssign);
+    syncWitnessAssignOverlay(witnesses, stations);
+  }));
 
   document.querySelectorAll('[data-witness-attendance]').forEach((btn) => btn.addEventListener('click', async () => {
     const [widStr, attendanceStatus] = btn.dataset.witnessAttendance.split(':');

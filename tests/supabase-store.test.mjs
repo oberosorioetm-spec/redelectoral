@@ -110,11 +110,25 @@ test('createApp refuses silent SQLite fallback in production or partial Supabase
 
 test('createSupabaseRestStore preserves member goalTarget, documentNumber, and phone when profile columns are not yet migrated', async () => {
   const users = [];
+  const sessions = [];
   let nextId = 10;
 
   const fakeFetch = async (url, init = {}) => {
     const method = init.method || 'GET';
     const body = init.body ? JSON.parse(init.body) : null;
+
+    if (url.includes('/rest/v1/sessions') && method === 'POST') {
+      sessions.push(body);
+      return new Response(null, { status: 201 });
+    }
+
+    if (url.includes('/rest/v1/sessions') && method === 'GET') {
+      const m = url.match(/token_hash=eq\.([^&]+)/);
+      const tokenHash = m ? decodeURIComponent(m[1]) : '';
+      const s = sessions.find((row) => row.token_hash === tokenHash);
+      const u = s ? users.find((row) => row.id === Number(s.user_id)) : null;
+      return new Response(JSON.stringify(s && u ? [{ csrf_token: s.csrf_token, expires_at: s.expires_at, user: u }] : []), { status: 200 });
+    }
 
     if (url.includes('/rest/v1/users') && method === 'POST') {
       if ('goal_target' in body || 'document_number' in body || 'phone' in body || 'campaign_id' in body) {
@@ -207,4 +221,9 @@ test('createSupabaseRestStore preserves member goalTarget, documentNumber, and p
   const byId = await store.findUserById(created.id);
   assert.equal(byId.goal_target, 120);
   assert.equal(byId.campaign_id, 7);
+
+  await store.createSession({ tokenHash: 'tok1', userId: created.id, csrfToken: 'csrf1', expiresAt: Date.now() + 60000 });
+  const sess = await store.getSessionRow('tok1');
+  assert.equal(sess.goal_target, 120);
+  assert.equal(sess.campaign_id, 7);
 });
