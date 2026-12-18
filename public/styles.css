@@ -1142,8 +1142,10 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .suspension-alert-by { margin: 0; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
 .suspension-alert-by span { font-weight: 650; }
 .suspension-alert-note { margin: 0; font-size: 12.5px; color: var(--subtle); line-height: 1.45; }
-.notice { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 18px; padding: 13px 15px; border-radius: 15px; color: #164473; background: rgba(0, 122, 255, .09); box-shadow: inset 0 0 0 1px rgba(0, 122, 255, .16); font-size: 13.5px; line-height: 1.5; }
-.notice svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 18px; padding: 13px 15px; border-radius: 15px; color: #164473; background: rgba(0, 122, 255, .09); box-shadow: inset 0 0 0 1px rgba(0, 122, 255, .16); font-size: 13.5px; line-height: 1.5; }
+.notice > span { flex: 1 1 220px; min-width: 0; }
+.notice .button { margin-left: auto; }
+.notice svg { width: 16px; height: 16px; flex: 0 0 16px; }
 
 .password-wrap { position: relative; }
 .password-wrap input { padding-right: 80px; }
@@ -1917,6 +1919,9 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   animation: chipPop .28s var(--ease-spring);
 }
 .empty-state {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
   padding: 28px 20px;
   border-radius: 18px;
   text-align: center;
@@ -1924,6 +1929,15 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   background: rgba(255, 255, 255, .52);
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 14.5px;
+}
+.empty-state p { margin: 0; max-width: 540px; }
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 /* ---- Side Panel (Sprint 1) ---- */
@@ -2212,6 +2226,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .team-list-cols { display: none; }
   .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
   dialog.form-overlay-dialog { width: calc(100% - 20px); padding: 18px 15px; border-radius: 22px; max-height: calc(100dvh - 20px); }
+  .notice .button { width: 100%; margin-left: 0; justify-content: center; }
   .step-content { padding: 20px 16px; }
   .glass-card, .login-card { padding: 20px 16px; border-radius: 24px; }
   .glass-accordion summary { flex-wrap: wrap; row-gap: 8px; }

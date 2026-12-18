@@ -1926,7 +1926,10 @@ function renderAdminUsers() {
                   <button class="button button-primary button-sm" type="button" data-open-camp-user="${cid}">${icon('plus')} Agregar usuario</button>
                 </div>
                 ${accounts.length === 0
-                  ? `<div class="empty-state">No hay usuarios que coincidan con este filtro en "${escapeHtml(c.name)}".</div>`
+                  ? `<div class="empty-state">
+                      <p>No hay usuarios que coincidan con este filtro en "${escapeHtml(c.name)}".</p>
+                      ${adminUserFilter !== 'all' ? `<div class="empty-state-actions"><button class="button button-secondary button-sm" type="button" data-reset-admin-user-filters>Mostrar todos</button></div>` : ''}
+                    </div>`
                   : `<div class="grouped-list">${accounts.map(renderAdminAccountRow).join('')}</div>`}
               </div>
             </details>
@@ -2045,6 +2048,11 @@ function renderAdminUsers() {
     closeFocusOverlay();
     renderAdminUsers();
   });
+  document.querySelectorAll('[data-reset-admin-user-filters]').forEach((btn) => btn.addEventListener('click', () => {
+    adminUserFilter = 'all';
+    adminUserCampaignFilter = 'all';
+    renderAdminUsers();
+  }));
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = btn.dataset.adminJump;
     adminUserAction = null;
@@ -2412,7 +2420,10 @@ function renderAdminApiUsage() {
         ${accordionHead('Consultas por usuario', `<span class="pill pill-blue">${usage.totalQueries} totales</span>`)}
         <div class="accordion-body">
           ${usage.byUser.length === 0
-            ? `<div class="empty-state">Aún no se registran consultas de equipo hacia la API electoral.</div>`
+            ? `<div class="empty-state">
+                <p>Aún no se registran consultas de equipo hacia la API electoral.</p>
+                ${!state.apiConfig?.baseUrl ? `<div class="empty-state-actions"><button class="button button-primary button-sm" type="button" data-admin-jump="api-config">${icon('shield')} Configurar API electoral</button></div>` : ''}
+              </div>`
             : `<div class="grouped-list">
                 ${usage.byUser.map((row) => {
                   const pct = Math.max(8, Math.round((row.queryCount / maxCount) * 100));
@@ -2436,6 +2447,10 @@ function renderAdminApiUsage() {
       </details>
     </section>
   `);
+  document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
+    activeNav = btn.dataset.adminJump;
+    render();
+  }));
   animateCounters();
 }
 
@@ -2602,6 +2617,8 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
         </div>
         <div class="action-row">
           <button class="button button-primary button-sm" type="button" data-jump-tab="supporters">${icon('list')} Gestionar simpatizantes</button>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="goals">${icon('target')} Metas</button>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="sweep">${icon('check')} Barrido</button>
         </div>
       </section>
 
@@ -2636,6 +2653,8 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
             ? `<button class="button button-primary button-sm" type="button" data-jump-tab="team" data-prefer-role="chief">${icon('people')} Crear jefe de campaña</button>`
             : `<button class="button button-primary button-sm" type="button" data-jump-tab="team">${icon('people')} Equipo y roles</button>`}
           <button class="button button-secondary button-sm" type="button" data-jump-tab="territories">${icon('pin')} Territorios</button>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="stations">${icon('globe')} Puestos y mesas</button>
+          <button class="button button-secondary button-sm" type="button" data-jump-tab="witnesses">${icon('shield')} Testigos</button>
         </div>
       </section>
     </div>
@@ -2806,10 +2825,15 @@ function renderManagementDashboard() {
     activeNav = btn.dataset.jumpTab;
     teamCreateOpen = Boolean(btn.dataset.preferRole);
     territoryCreateMode = null;
+    supporterOverlay = null;
+    goalEditOverlay = null;
+    witnessAssignId = null;
     if (btn.dataset.preferRole) newMemberRole = btn.dataset.preferRole;
     teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
     activeDrawer = null;
+    nextRenderAnimate = true;
     render();
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   if (currentSection === 'team') {
     const activeMember = activeDrawer
@@ -2984,15 +3008,19 @@ function renderTeamTab({ orderedMembers, coordinators, leaders, witnesses, isCan
 
       ${visibleMembers.length === 0
         ? `<div class="team-list-shell">
-            <div class="team-list-cols">
+            ${totalMembers > 0 ? `<div class="team-list-cols">
               <span>Integrante y rol</span>
               <span>Credenciales de acceso</span>
               <span>Documento, teléfono y meta</span>
               <span>Acciones</span>
-            </div>
+            </div>` : ''}
             <div class="team-list-empty">
               <strong>${escapeHtml(emptyMessage.title)}</strong>
               <p>${escapeHtml(emptyMessage.copy)}</p>
+              <div class="empty-state-actions">
+                ${totalMembers > 0 ? `<button class="button button-secondary button-sm" type="button" data-team-filter="all">Ver todos</button>` : ''}
+                <button class="button button-primary button-sm" type="button" data-empty-create-member>${icon('plus')} Nuevo integrante</button>
+              </div>
             </div>
           </div>`
         : `<div class="campaign-list">
@@ -3153,6 +3181,7 @@ function bindTeamTabEvents(orderedMembers = []) {
   };
   document.querySelector('#toggle-create-member')?.addEventListener('click', () => openCreate());
   document.querySelector('#open-create-member')?.addEventListener('click', () => openCreate());
+  document.querySelectorAll('[data-empty-create-member]').forEach((btn) => btn.addEventListener('click', () => openCreate()));
   document.querySelectorAll('[data-team-filter]').forEach((btn) => btn.addEventListener('click', () => {
     teamRoleFilter = btn.dataset.teamFilter;
     renderManagementDashboard();
@@ -3466,6 +3495,9 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
             <div class="team-list-empty">
               <strong>Aún no hay municipios habilitados en ${escapeHtml(campaign?.department || 'esta campaña')}</strong>
               <p>Agrega al menos un municipio para registrar sus barrios o veredas y asignarlo a coordinadores.</p>
+              <div class="empty-state-actions">
+                <button class="button button-primary button-sm" type="button" data-empty-add-muni>${icon('plus')} Agregar municipio</button>
+              </div>
             </div>
           </div>`
         : `<div class="campaign-list">
@@ -3503,9 +3535,19 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
         <span class="pill pill-blue">${coordinators.length} ${coordinators.length === 1 ? 'coordinador' : 'coordinadores'}</span>
       </div>
       ${coordinators.length === 0
-        ? `<div class="empty-state">Aún no hay coordinadores creados en el equipo.</div>`
+        ? `<div class="empty-state">
+            <p>Aún no hay coordinadores creados en el equipo.</p>
+            <div class="empty-state-actions">
+              <button class="button button-primary button-sm" type="button" data-jump-tab="team" data-prefer-role="coordinator">${icon('plus')} Crear coordinador</button>
+            </div>
+          </div>`
         : municipalities.length === 0
-          ? `<div class="empty-state">Registra primero municipios arriba para asignarlos a tus coordinadores.</div>`
+          ? `<div class="empty-state">
+              <p>Registra primero municipios arriba para asignarlos a tus coordinadores.</p>
+              <div class="empty-state-actions">
+                <button class="button button-primary button-sm" type="button" data-empty-add-muni>${icon('plus')} Agregar municipio</button>
+              </div>
+            </div>`
           : `<div class="campaign-list">${coordinators.map((c) => {
               const selectedSet = new Set(c.municipalityIds?.length ? c.municipalityIds : (c.municipalityId ? [c.municipalityId] : []));
               return `
@@ -3532,12 +3574,14 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
 }
 
 function bindTerritoriesTabEvents() {
-  document.querySelector('#open-add-muni')?.addEventListener('click', () => {
+  const openAddMuni = () => {
     muniCustomMode = false;
     territoryLocalityMuniId = null;
     territoryCreateMode = 'municipality';
     renderManagementDashboard();
-  });
+  };
+  document.querySelector('#open-add-muni')?.addEventListener('click', openAddMuni);
+  document.querySelectorAll('[data-empty-add-muni]').forEach((btn) => btn.addEventListener('click', openAddMuni));
 
   const openAddLocality = () => {
     territoryLocalityMuniId = null;
@@ -3932,7 +3976,12 @@ function renderSupportersSection() {
           ? `<div class="team-list-shell">
               <div class="team-list-empty">
                 <strong>${list.length === 0 ? 'Aún no hay simpatizantes registrados' : 'No hay resultados con ese filtro'}</strong>
-                <p>${list.length === 0 ? 'Pulsa + Nuevo simpatizante para registrar el documento, confirmar su aceptación y consultar puesto y mesa.' : 'Ajusta el texto de búsqueda o cambia el filtro de estado.'}</p>
+                <p>${list.length === 0 ? 'Registra el documento, confirma su aceptación y consulta puesto y mesa.' : 'Ajusta el texto de búsqueda o cambia el filtro de estado.'}</p>
+                <div class="empty-state-actions">
+                  ${list.length === 0
+                    ? `<button class="button button-primary button-sm" type="button" data-empty-create-supporter>${icon('plus')} Nuevo simpatizante</button>`
+                    : `<button class="button button-secondary button-sm" type="button" data-reset-supporter-filters>Limpiar filtros</button>`}
+                </div>
               </div>
             </div>`
           : `<div class="campaign-list">
@@ -4277,10 +4326,17 @@ function bindSupportersEvents() {
     render();
   }));
 
-  document.querySelector('#open-create-supporter')?.addEventListener('click', () => {
+  const openCreateSup = () => {
     openSupporterCreateOverlay();
     render();
-  });
+  };
+  document.querySelector('#open-create-supporter')?.addEventListener('click', openCreateSup);
+  document.querySelectorAll('[data-empty-create-supporter]').forEach((btn) => btn.addEventListener('click', openCreateSup));
+  document.querySelectorAll('[data-reset-supporter-filters]').forEach((btn) => btn.addEventListener('click', () => {
+    supporterFilter = 'all';
+    supporterSearch = '';
+    render();
+  }));
 
   document.querySelectorAll('[data-edit-supporter]').forEach((btn) => btn.addEventListener('click', () => {
     const id = Number(btn.dataset.editSupporter);
@@ -4548,6 +4604,11 @@ function renderManagementGoalsSection({ coordinators, leaders }) {
               <div class="team-list-empty">
                 <strong>${allMembers.length === 0 ? 'Todavía no hay coordinadores ni líderes' : 'Sin resultados con ese filtro'}</strong>
                 <p>${allMembers.length === 0 ? 'Crea coordinadores y líderes en Equipo para asignarles su meta de simpatizantes.' : 'Cambia la búsqueda o selecciona otro filtro de rol.'}</p>
+                <div class="empty-state-actions">
+                  ${allMembers.length === 0
+                    ? `<button class="button button-primary button-sm" type="button" data-jump-tab="team" data-prefer-role="coordinator">${icon('plus')} Crear coordinador</button><button class="button button-secondary button-sm" type="button" data-jump-tab="team" data-prefer-role="leader">${icon('plus')} Crear líder</button>`
+                    : `<button class="button button-secondary button-sm" type="button" data-reset-goal-filters>Limpiar filtros</button>`}
+                </div>
               </div>
             </div>`
           : `<div class="campaign-list">
@@ -4822,6 +4883,11 @@ function bindGoalsEvents() {
     goalRoleFilter = btn.dataset.goalFilter;
     render();
   }));
+  document.querySelectorAll('[data-reset-goal-filters]').forEach((btn) => btn.addEventListener('click', () => {
+    goalRoleFilter = 'all';
+    goalSearch = '';
+    render();
+  }));
 
   bindSearchInput('#goal-search-input', (value) => { goalSearch = value; });
 
@@ -5016,7 +5082,12 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
           </div>
         </div>
         ${municipalities.length === 0
-          ? `<div class="empty-state">Registra municipios en Territorios para comparar su cobertura.</div>`
+          ? `<div class="empty-state">
+              <p>Registra municipios en Territorios para comparar su cobertura.</p>
+              <div class="empty-state-actions">
+                <button class="button button-primary button-sm" type="button" data-jump-tab="territories">${icon('pin')} Ir a Territorios</button>
+              </div>
+            </div>`
           : `<div class="campaign-list">
               ${municipalities.map((m) => {
                 const mid = Number(m.id);
@@ -5084,7 +5155,10 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
         ` : ''}
 
         ${visibleLogs.length === 0
-          ? `<div class="empty-state">${logs.length === 0 ? 'Aún no hay cambios registrados en la auditoría de esta campaña.' : 'Sin eventos que coincidan con ese filtro.'}</div>`
+          ? `<div class="empty-state">
+              <p>${logs.length === 0 ? 'Aún no hay cambios registrados en la auditoría de esta campaña.' : 'Sin eventos que coincidan con ese filtro.'}</p>
+              ${logs.length > 0 ? `<div class="empty-state-actions"><button class="button button-secondary button-sm" type="button" data-reset-audit-filters>Limpiar filtros</button></div>` : ''}
+            </div>`
           : `<div class="campaign-list">
               ${visibleLogs.map((log) => {
                 const em = auditEntityMeta(log.entityType);
@@ -5128,6 +5202,11 @@ function bindAuditReportsEvents() {
   }));
   document.querySelectorAll('[data-audit-filter]').forEach((btn) => btn.addEventListener('click', () => {
     auditEntityFilter = btn.dataset.auditFilter;
+    render();
+  }));
+  document.querySelectorAll('[data-reset-audit-filters]').forEach((btn) => btn.addEventListener('click', () => {
+    auditEntityFilter = 'all';
+    auditSearch = '';
     render();
   }));
   bindSearchInput('#audit-search-input', (value) => { auditSearch = value; });
@@ -5334,6 +5413,11 @@ function renderSweepSection({ isScopedRole = false } = {}) {
                 <p>${verified.length === 0
                   ? 'Verifica puesto y mesa en Simpatizantes para habilitar a tus apoyos en el barrido electoral.'
                   : 'Cambia la búsqueda o selecciona otra pestaña.'}</p>
+                ${verified.length === 0 && state.user.role !== 'witness'
+                  ? `<div class="empty-state-actions"><button class="button button-primary button-sm" type="button" data-sweep-go-supporters>${icon('list')} Ir a Simpatizantes</button></div>`
+                  : verified.length > 0
+                    ? `<div class="empty-state-actions"><button class="button button-secondary button-sm" type="button" data-reset-sweep-filters>Limpiar filtros</button></div>`
+                    : ''}
               </div>
             </div>`
           : `<div class="campaign-list">
@@ -5376,10 +5460,16 @@ function bindSweepEvents() {
 
   bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; });
 
-  document.querySelector('[data-sweep-go-supporters]')?.addEventListener('click', () => {
+  document.querySelectorAll('[data-sweep-go-supporters]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = 'supporters';
+    nextRenderAnimate = true;
     render();
-  });
+  }));
+  document.querySelectorAll('[data-reset-sweep-filters]').forEach((btn) => btn.addEventListener('click', () => {
+    sweepFilter = 'all';
+    sweepSearch = '';
+    render();
+  }));
 
   document.querySelectorAll('[data-toggle-sweep]').forEach((btn) => btn.addEventListener('click', async () => {
     const supporterId = Number(btn.dataset.toggleSweep);
@@ -5438,7 +5528,12 @@ function renderStationsSection({ municipalities, stations }) {
           <span class="pill pill-blue">${stations.length} puestos</span>
         </div>
         ${municipalities.length === 0
-          ? `<div class="empty-state">Agrega primero al menos un municipio en Territorios para crear puestos de votación.</div>`
+          ? `<div class="empty-state">
+              <p>Agrega primero al menos un municipio en Territorios para crear puestos de votación.</p>
+              <div class="empty-state-actions">
+                <button class="button button-primary button-sm" type="button" data-jump-tab="territories">${icon('pin')} Ir a Territorios</button>
+              </div>
+            </div>`
           : `<form id="station-create-form">
               <div class="form-grid">
                 <div class="field">
@@ -5585,11 +5680,20 @@ function renderWitnessManagementSection({ witnesses, stations, assignments, canA
               ? 'Cada mesa admite un testigo activo. Si marcas "No asistió", la mesa queda disponible para reasignar.'
               : 'Confirma si el testigo asistió o no asistió a la mesa asignada en tus municipios.'}</p>
           </div>
-          <span class="pill pill-blue">${rows.length} ${rows.length === 1 ? 'testigo' : 'testigos'}</span>
+          <div class="grouped-row-end">
+            <span class="pill pill-blue">${rows.length} ${rows.length === 1 ? 'testigo' : 'testigos'}</span>
+            ${canAssign ? `<button type="button" class="button button-primary button-sm" data-jump-tab="team" data-prefer-role="witness">${icon('plus')} Crear testigo</button>` : ''}
+          </div>
         </div>
-        ${canAssign && stations.length === 0 ? `<div class="notice">${icon('info')}<span>Configura primero los puestos y mesas en <strong>Puestos y mesas</strong> para poder asignar testigos.</span></div>` : ''}
+        ${canAssign && stations.length === 0 ? `<div class="notice">${icon('info')}<span>Configura primero los puestos y mesas en <strong>Puestos y mesas</strong> para poder asignar testigos.</span><button type="button" class="button button-secondary button-sm" data-jump-tab="stations">Ir a Puestos y mesas</button></div>` : ''}
         ${rows.length === 0
-          ? `<div class="empty-state">${canAssign ? 'Crea cuentas con rol Testigo en Equipo para asignarlas aquí.' : 'No hay testigos asignados en tus municipios por ahora.'}</div>`
+          ? `<div class="empty-state">${canAssign
+              ? `<p>Crea cuentas con rol Testigo para asignarlas a las mesas de votación.</p>
+                 <div class="empty-state-actions">
+                   <button type="button" class="button button-primary button-sm" data-jump-tab="team" data-prefer-role="witness">${icon('plus')} Crear testigo</button>
+                   ${stations.length === 0 ? `<button type="button" class="button button-secondary button-sm" data-jump-tab="stations">${icon('globe')} Configurar puestos y mesas</button>` : ''}
+                 </div>`
+              : `<p>No hay testigos asignados en tus municipios por ahora.</p>`}</div>`
           : `<div class="campaign-list">
               ${rows.map((r) => {
                 const a = r.assignment;
