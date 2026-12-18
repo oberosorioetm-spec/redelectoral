@@ -34,7 +34,8 @@ let muniCustomMode = false;
 let activeDrawer = null; // { type: 'edit' | 'reset' | 'localities', id: number }
 let adminCampaignDrawer = null; // null | { mode: 'create' | 'edit', campaignId?: number, name: string, scopeType: 'department' | 'municipality', department: string, municipality: string, customMunicipality: string, useCustomMuni: boolean }
 let activeOverlayClose = null;
-let overlayKeyBound = false;
+let closingFocusOverlay = false;
+let formValidationAriaBound = false;
 let toastTimer;
 let disclosureState = new Map();
 let disclosureDelegatedBound = false;
@@ -229,6 +230,15 @@ const renderBulkDisclosureButton = (prefix) => (
 );
 
 function closeFocusOverlay() {
+  const existing = overlayRoot?.querySelector('dialog.form-overlay-dialog');
+  if (existing && existing.open) {
+    closingFocusOverlay = true;
+    try {
+      existing.close();
+    } finally {
+      closingFocusOverlay = false;
+    }
+  }
   if (overlayRoot) overlayRoot.replaceChildren();
   document.body.classList.remove('overlay-open');
   activeOverlayClose = null;
@@ -239,19 +249,10 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
   if (!overlayRoot) return;
   activeOverlayClose = typeof onClose === 'function' ? onClose : closeFocusOverlay;
 
-  if (!overlayKeyBound) {
-    overlayKeyBound = true;
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && document.body.classList.contains('overlay-open') && activeOverlayClose) {
-        activeOverlayClose();
-      }
-    });
-  }
-
   const headHtml = `
     <div class="form-overlay-head">
       <div class="form-overlay-title">
-        <h2>${escapeHtml(title)}</h2>
+        <h1 id="form-overlay-title">${escapeHtml(title)}</h1>
         ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}
       </div>
       <div class="grouped-row-end form-overlay-meta">
@@ -261,28 +262,43 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
     </div>
   `;
 
-  const existingBackdrop = overlayRoot.querySelector('.form-overlay-backdrop');
-  const isSameOverlay = existingBackdrop && existingBackdrop.dataset.overlayId === String(id);
+  const existingDialog = overlayRoot.querySelector('dialog.form-overlay-dialog');
+  const isSameOverlay = Boolean(existingDialog && existingDialog.open && existingDialog.dataset.overlayId === String(id));
 
   if (isSameOverlay) {
-    const card = existingBackdrop.querySelector('.form-overlay-card');
-    if (card) {
-      card.style.maxWidth = `min(${maxWidth}px, 100%)`;
-      card.innerHTML = `${headHtml}${bodyHtml}`;
-    }
+    existingDialog.style.setProperty('--overlay-max', `${maxWidth}px`);
+    const card = existingDialog.querySelector('.form-overlay-card');
+    if (card) card.innerHTML = `${headHtml}${bodyHtml}`;
   } else {
-    overlayRoot.innerHTML = `
-      <div class="form-overlay-backdrop" data-overlay-id="${escapeHtml(String(id))}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-        <div class="form-overlay-card" style="max-width:min(${maxWidth}px, 100%)">
-          ${headHtml}
-          ${bodyHtml}
-        </div>
-      </div>
-    `;
-    const backdrop = overlayRoot.querySelector('.form-overlay-backdrop');
-    backdrop?.addEventListener('click', (event) => {
-      if (event.target === backdrop && activeOverlayClose) activeOverlayClose();
+    if (existingDialog) {
+      closingFocusOverlay = true;
+      try {
+        if (existingDialog.open) existingDialog.close();
+      } finally {
+        closingFocusOverlay = false;
+      }
+    }
+    const dialog = document.createElement('dialog');
+    dialog.className = 'form-overlay-dialog';
+    dialog.dataset.overlayId = String(id);
+    dialog.setAttribute('closedby', 'any');
+    dialog.setAttribute('aria-labelledby', 'form-overlay-title');
+    dialog.style.setProperty('--overlay-max', `${maxWidth}px`);
+    dialog.innerHTML = `<div class="form-overlay-card">${headHtml}${bodyHtml}</div>`;
+    overlayRoot.replaceChildren(dialog);
+
+    dialog.addEventListener('close', () => {
+      dialog.returnValue = '';
+      if (closingFocusOverlay) return;
+      const closeHandler = activeOverlayClose;
+      activeOverlayClose = null;
+      document.body.classList.remove('overlay-open');
+      overlayRoot.replaceChildren();
+      if (closeHandler && closeHandler !== closeFocusOverlay) closeHandler();
+      if (pendingLiveSync) scheduleLiveSync(90);
     });
+    bindDialogLightDismissFallback(dialog);
+    dialog.showModal();
   }
 
   document.body.classList.add('overlay-open');
@@ -292,8 +308,12 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
   bindPasswordToggles();
 
   if (!isSameOverlay) {
-    const firstField = overlayRoot.querySelector('.form-overlay-card input:not([disabled]), .form-overlay-card select:not([disabled])');
-    firstField?.focus();
+    const activeDialog = overlayRoot.querySelector('dialog.form-overlay-dialog');
+    const hasFocusedInside = activeDialog?.contains(document.activeElement) && document.activeElement !== activeDialog;
+    if (!hasFocusedInside) {
+      const firstField = overlayRoot.querySelector('.form-overlay-card [autofocus], .form-overlay-card input:not([type="hidden"]):not([disabled]), .form-overlay-card select:not([disabled]), .form-overlay-card textarea:not([disabled])');
+      firstField?.focus();
+    }
   }
 }
 
@@ -378,7 +398,7 @@ async function api(path, options = {}) {
 
 const isEditingActiveForm = () => {
   if (document.body.classList.contains('overlay-open')) return true;
-  if (document.querySelector('dialog.modal-dialog[open]')) return true;
+  if (document.querySelector('dialog[open]')) return true;
   const active = document.activeElement;
   if (!active || !['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName || '')) return false;
   return Boolean(active.closest('form'));
@@ -725,9 +745,84 @@ function renderHeader() {
   document.querySelector('#logout-button')?.addEventListener('click', confirmLogout);
 }
 
+function bindFormValidationAria() {
+  if (formValidationAriaBound) return;
+  formValidationAriaBound = true;
+  const supportsUserInvalid = Boolean(window.CSS?.supports?.('selector(:user-invalid)'));
+  const flagged = new WeakSet();
+  const dirty = new WeakMap();
+
+  const syncControl = (el) => {
+    if (!el?.matches?.('input, select, textarea') || el.type === 'hidden' || !el.willValidate) return;
+    let invalid = false;
+    if (supportsUserInvalid) {
+      invalid = el.matches(':user-invalid');
+    } else {
+      const st = dirty.get(el);
+      invalid = Boolean(st?.blurred && st?.interacted && !el.validity.valid);
+      el.classList.toggle('user-invalid-fallback', invalid);
+    }
+    if (invalid) {
+      el.setAttribute('aria-invalid', 'true');
+      flagged.add(el);
+    } else if (flagged.has(el) || el.getAttribute('aria-invalid') !== 'true') {
+      el.setAttribute('aria-invalid', 'false');
+      flagged.delete(el);
+    }
+  };
+
+  document.addEventListener('blur', (event) => {
+    const el = event.target;
+    if (!el?.matches?.('input, select, textarea')) return;
+    const st = dirty.get(el) || { interacted: false, blurred: false };
+    st.blurred = true;
+    dirty.set(el, st);
+    syncControl(el);
+  }, true);
+
+  document.addEventListener('input', (event) => {
+    const el = event.target;
+    if (!el?.matches?.('input, select, textarea')) return;
+    const st = dirty.get(el) || { interacted: false, blurred: false };
+    st.interacted = true;
+    dirty.set(el, st);
+    if (el.hasAttribute('aria-invalid') || flagged.has(el)) syncControl(el);
+  });
+
+  document.addEventListener('change', (event) => {
+    const el = event.target;
+    if (!el?.matches?.('input, select, textarea')) return;
+    const st = dirty.get(el) || { interacted: false, blurred: false };
+    st.interacted = true;
+    dirty.set(el, st);
+    syncControl(el);
+  }, true);
+
+  document.addEventListener('invalid', (event) => {
+    const el = event.target;
+    dirty.set(el, { interacted: true, blurred: true });
+    syncControl(el);
+  }, true);
+
+  document.addEventListener('reset', (event) => {
+    const controls = [...(event.target?.elements || [])];
+    setTimeout(() => {
+      for (const el of controls) {
+        dirty.delete(el);
+        el.classList?.remove('user-invalid-fallback');
+        if (el.matches?.('input, select, textarea') && flagged.has(el)) {
+          el.setAttribute('aria-invalid', 'false');
+          flagged.delete(el);
+        }
+      }
+    });
+  }, true);
+}
+
 function render() {
   ensureDisclosureDelegation();
   bindGlobalGlassSheen();
+  bindFormValidationAria();
   const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
   document.body.classList.toggle('welcome-active', welcomeMode);
@@ -3240,7 +3335,7 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode, preselecte
         ${catalogMunis.length > 0
           ? `<div class="field">
               <label for="muni-select">Municipio</label>
-              <select id="muni-select" name="selectedName" ${showCatalogSelect ? 'required' : ''}>
+              <select id="muni-select" name="selectedName" autofocus ${showCatalogSelect ? 'required' : ''}>
                 <option value="">Selecciona un municipio…</option>
                 ${availableMunis.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('')}
                 <option value="__other__" ${muniCustomMode ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>
@@ -3248,7 +3343,7 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode, preselecte
             </div>`
           : ''}
         ${!showCatalogSelect
-          ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" placeholder="Ej. Medellín" /></div>`
+          ? `<div class="field" style="margin-top:${catalogMunis.length > 0 ? '12px' : '0'}"><label for="muni-name">Nombre del municipio</label><input id="muni-name" name="name" required maxlength="80" autofocus placeholder="Ej. Medellín" /></div>`
           : ''}
         <p class="form-error" id="muni-error" role="alert" hidden></p>
         <div class="form-footer">
@@ -3283,7 +3378,7 @@ function renderTerritoryOverlayForm({ campaign, municipalities, mode, preselecte
             <option value="vereda" ${newLocalityKind === 'vereda' ? 'selected' : ''}>Vereda</option>
           </select>
         </div>
-        <div class="field span-2"><label for="loc-name">Nombre del barrio o vereda</label><input id="loc-name" name="name" required maxlength="80" placeholder="Ej. El Poblado o Santa Elena" /></div>
+        <div class="field span-2"><label for="loc-name">Nombre del barrio o vereda</label><input id="loc-name" name="name" required maxlength="80" autofocus placeholder="Ej. El Poblado o Santa Elena" /></div>
       </div>
       <p class="form-error" id="loc-error" role="alert" hidden></p>
       <div class="form-footer">
@@ -3325,7 +3420,8 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
           ? `<div class="team-list-shell">
               <div class="team-list-empty">
                 <strong>Aún no hay barrios o veredas en ${escapeHtml(soleMuni.name)}</strong>
-                <p>Pulsa <strong>+ Agregar barrio o vereda</strong> para registrar las zonas disponibles y asignarlas a tus líderes.</p>
+                <p>Registra las zonas disponibles de este municipio para asignarlas a tus líderes y organizar la cobertura territorial.</p>
+                ${municipalities.length > 0 ? `<button class="button button-primary button-sm" type="button" data-empty-add-locality style="margin-top:6px">${icon('plus')} Agregar barrio o vereda</button>` : ''}
               </div>
             </div>`
           : `<div class="territory-group-grid">
@@ -3443,11 +3539,13 @@ function bindTerritoriesTabEvents() {
     renderManagementDashboard();
   });
 
-  document.querySelector('#open-add-locality')?.addEventListener('click', () => {
+  const openAddLocality = () => {
     territoryLocalityMuniId = null;
     territoryCreateMode = 'locality';
     renderManagementDashboard();
-  });
+  };
+  document.querySelector('#open-add-locality')?.addEventListener('click', openAddLocality);
+  document.querySelector('[data-empty-add-locality]')?.addEventListener('click', openAddLocality);
 
   document.querySelectorAll('[data-add-loc-muni]').forEach((btn) => btn.addEventListener('click', () => {
     territoryLocalityMuniId = Number(btn.dataset.addLocMuni);

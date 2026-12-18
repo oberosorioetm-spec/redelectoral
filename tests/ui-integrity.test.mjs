@@ -37,4 +37,16 @@ test('public/app.js has no duplicate top-level functions, no missing UI handlers
   // 3. Sidebar fast-render must target the direct child span (not the .context-dot span)
   assert.ok(!code.includes("querySelector('.sidebar-role-head span')"), 'Broken .sidebar-role-head span selector found');
   assert.ok(code.includes("querySelector('.sidebar-role-head > span')"), 'Expected .sidebar-role-head > span selector');
+
+  // 4. All modal dialogs use native <dialog> without manual role="dialog" / aria-modal
+  assert.ok(!code.includes('role="dialog"'), 'Found legacy role="dialog" in public/app.js');
+  assert.ok(!code.includes('aria-modal="true"'), 'Found legacy aria-modal="true" in public/app.js');
+
+  // 5. Modern CSS checks for overlay scroll lock, top-layer transitions, typography, and validation
+  const css = readFileSync(join(import.meta.dirname, '..', 'public', 'styles.css'), 'utf8');
+  assert.ok(!/body\.overlay-open\s*\{[^}]*overflow\s*:\s*hidden/.test(css), 'Do not lock scrolling with overflow: hidden on body.overlay-open');
+  assert.ok(css.includes('text-wrap: balance'), 'Expected text-wrap: balance in styles.css');
+  assert.ok(css.includes('text-wrap: pretty'), 'Expected text-wrap: pretty in styles.css');
+  assert.ok(css.includes(':user-invalid'), 'Expected :user-invalid in styles.css');
+  assert.ok(css.includes('transition-behavior: allow-discrete'), 'Expected transition-behavior: allow-discrete in styles.css');
 });
