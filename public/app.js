@@ -229,7 +229,7 @@ const renderBulkDisclosureButton = (prefix) => (
 );
 
 function closeFocusOverlay() {
-  if (overlayRoot) overlayRoot.innerHTML = '';
+  if (overlayRoot) overlayRoot.replaceChildren();
   document.body.classList.remove('overlay-open');
   activeOverlayClose = null;
   if (pendingLiveSync) scheduleLiveSync(90);
@@ -378,6 +378,7 @@ async function api(path, options = {}) {
 
 const isEditingActiveForm = () => {
   if (document.body.classList.contains('overlay-open')) return true;
+  if (document.querySelector('dialog.modal-dialog[open]')) return true;
   const active = document.activeElement;
   if (!active || !['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName || '')) return false;
   return Boolean(active.closest('form'));
@@ -5697,18 +5698,54 @@ function bindPasswordToggles() {
 }
 
 /* ================= Confirmation Modals ================= */
+function bindDialogLightDismissFallback(dialog) {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+  dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) dialog.close(); });
+}
+
+function createModalDialog({ id, labelledBy, wide = false, innerHtml }) {
+  const modal = document.createElement('dialog');
+  modal.id = id;
+  modal.className = wide ? 'modal-dialog modal-card modal-dialog-wide' : 'modal-dialog modal-card';
+  modal.setAttribute('closedby', 'any');
+  modal.setAttribute('aria-labelledby', labelledBy);
+  modal.innerHTML = innerHtml;
+  document.body.appendChild(modal);
+
+  modal.addEventListener('close', () => {
+    modal.returnValue = '';
+    modal.remove();
+    if (pendingLiveSync) scheduleLiveSync(90);
+  });
+  bindDialogLightDismissFallback(modal);
+  modal.showModal();
+
+  const close = () => {
+    if (modal.open) modal.close();
+    else modal.remove();
+  };
+  return { modal, close };
+}
+
 function showCredentialsModal({ title, subtitle, displayName, username, password, role, documentNumber = null, phone = null, goalTarget = null }) {
-  document.querySelector('#credentials-modal')?.remove();
-  const modal = document.createElement('div');
-  modal.id = 'credentials-modal';
-  modal.className = 'modal-backdrop';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-labelledby', 'credentials-modal-title');
-  modal.innerHTML = `
-    <div class="modal-card" style="text-align:left;max-width:460px">
+  const existing = document.querySelector('#credentials-modal');
+  if (existing) {
+    if (existing.open && typeof existing.close === 'function') existing.close();
+    existing.remove();
+  }
+  const { modal, close } = createModalDialog({
+    id: 'credentials-modal',
+    labelledBy: 'credentials-modal-title',
+    wide: true,
+    innerHtml: `
       <div class="modal-icon" style="color:var(--blue);background:rgba(0,122,255,.12);margin:0 0 14px">${icon('shield')}</div>
-      <h2 id="credentials-modal-title">${escapeHtml(title)}</h2>
+      <h1 id="credentials-modal-title">${escapeHtml(title)}</h1>
       <p style="margin-bottom:16px">${escapeHtml(subtitle)}</p>
       <div class="grouped-list" style="margin-bottom:16px">
         <div class="grouped-row"><span class="kv-label">Nombre</span><strong class="kv-value">${escapeHtml(displayName)}</strong></div>
@@ -5721,23 +5758,11 @@ function showCredentialsModal({ title, subtitle, displayName, username, password
       </div>
       <div class="modal-actions">
         <button type="button" class="button button-secondary" id="copy-credentials">Copiar credenciales</button>
-        <button type="button" class="button button-primary" id="close-credentials">Entendido</button>
+        <button type="button" class="button button-primary" id="close-credentials" autofocus>Entendido</button>
       </div>
-    </div>
-  `;
-  document.body.appendChild(modal);
-
-  const close = () => {
-    document.removeEventListener('keydown', onKey);
-    modal.remove();
-  };
-  const onKey = (event) => {
-    if (event.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKey);
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal) close();
+    `,
   });
+
   modal.querySelector('#close-credentials').addEventListener('click', close);
   modal.querySelector('#copy-credentials').addEventListener('click', async () => {
     const text = `Usuario: ${username}\nContraseña temporal: ${password}`;
@@ -5748,46 +5773,28 @@ function showCredentialsModal({ title, subtitle, displayName, username, password
       showToast(text);
     }
   });
-  modal.querySelector('#close-credentials').focus();
 }
 
 function openConfirmDialog({ id, iconName, title, bodyHtml, cancelLabel = 'Cancelar', confirmLabel, onConfirm }) {
   if (document.querySelector(`#${id}`)) return;
-  const modal = document.createElement('div');
-  modal.id = id;
-  modal.className = 'modal-backdrop';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-labelledby', `${id}-title`);
-  modal.innerHTML = `
-    <div class="modal-card">
+  const { modal, close } = createModalDialog({
+    id,
+    labelledBy: `${id}-title`,
+    innerHtml: `
       <div class="modal-icon">${icon(iconName)}</div>
-      <h2 id="${id}-title">${escapeHtml(title)}</h2>
+      <h1 id="${id}-title">${escapeHtml(title)}</h1>
       <p>${bodyHtml}</p>
       <div class="modal-actions">
-        <button type="button" class="button button-secondary" data-modal-cancel>${escapeHtml(cancelLabel)}</button>
+        <button type="button" class="button button-secondary" data-modal-cancel autofocus>${escapeHtml(cancelLabel)}</button>
         <button type="button" class="button button-danger-solid" data-modal-confirm>${escapeHtml(confirmLabel)}</button>
       </div>
-    </div>
-  `;
-  document.body.appendChild(modal);
-
-  const close = () => {
-    document.removeEventListener('keydown', onKey);
-    modal.remove();
-  };
-  const onKey = (event) => {
-    if (event.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKey);
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal) close();
+    `,
   });
+
   const cancelBtn = modal.querySelector('[data-modal-cancel]');
   const confirmBtn = modal.querySelector('[data-modal-confirm]');
   cancelBtn.addEventListener('click', close);
   confirmBtn.addEventListener('click', () => onConfirm({ close, confirmBtn }));
-  cancelBtn.focus();
 }
 
 function confirmDeleteMember(member) {
