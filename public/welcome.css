@@ -192,6 +192,8 @@ body.welcome-active .app-main {
   align-items: center;
   justify-content: center;
   gap: 9px;
+  white-space: nowrap;
+  flex: none;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 620;
@@ -563,9 +565,15 @@ body.welcome-active .app-main {
   .w-mock-row { flex-wrap: wrap; align-items: flex-start; }
   .w-hero-actions .w-btn { width: 100%; justify-content: center; }
 }
-@media (max-width: 400px) {
+@media (max-width: 420px) {
+  .w-nav-shell { padding-inline: 16px; }
+  .w-nav { padding: 6px 8px 6px 10px; gap: 8px; }
+  .w-brand { gap: 8px; flex: 0 0 auto; }
+  .w-brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+  .w-brand-text strong { font-size: 14px; }
   .w-brand-text small { display: none; }
-  .w-btn-sm { padding: 0 13px; }
+  .w-btn-sm { min-height: 40px; padding: 0 12px; font-size: 12.5px; gap: 5px; }
+  .w-btn-sm svg { width: 14px; height: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .w-orb, .w-pulse-dot, .w-nav { animation: none !important; }

@@ -725,7 +725,7 @@ function renderHeader() {
     headerUser.hidden = !showBack;
     headerUser.style.display = showBack ? 'flex' : 'none';
     headerUser.innerHTML = showBack
-      ? `<a class="back-pill" href="./">${icon('back')} Volver a la portada</a>`
+      ? `<a class="back-pill" href="./" aria-label="Volver a la portada">${icon('back')}<span class="back-pill-long">Volver a la portada</span><span class="back-pill-short">Inicio</span></a>`
       : '';
     return;
   }
@@ -1503,7 +1503,7 @@ function renderAdminCampaignEditorForm(draft, formId, submitLabel) {
         <div class="field">
           <label for="${formId}-dept">Departamento</label>
           <select id="${formId}-dept" name="department" required>
-            <option value="">Selecciona un departamento</option>
+            <option value="">Selecciona departamento</option>
             ${!hasKnownDept ? `<option value="${escapeHtml(draft.department)}" selected>${escapeHtml(draft.department)}</option>` : ''}
             ${departments.map((d) => `<option value="${escapeHtml(d)}" ${draft.department === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
           </select>
@@ -1511,7 +1511,7 @@ function renderAdminCampaignEditorForm(draft, formId, submitLabel) {
         <div class="field">
           <label for="${formId}-muni">Municipio</label>
           <select id="${formId}-muni" name="municipalitySelect" ${draft.useCustomMuni ? '' : 'required'} ${!draft.department ? 'disabled' : ''}>
-            <option value="">${draft.department ? 'Selecciona un municipio' : 'Elige primero el departamento'}</option>
+            <option value="">${draft.department ? 'Selecciona municipio' : 'Elige departamento'}</option>
             ${draft.department ? `<option value="__all__" ${selectedMuni === '__all__' ? 'selected' : ''}>Todo el departamento</option>` : ''}
             ${municipalities.map((m) => `<option value="${escapeHtml(m)}" ${selectedMuni === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
             ${draft.department ? `<option value="__other__" ${draft.useCustomMuni ? 'selected' : ''}>Otro municipio (escribir manualmente)</option>` : ''}
@@ -5394,7 +5394,7 @@ function renderSweepSection({ isScopedRole = false } = {}) {
         <div class="supporter-toolbar">
           <div class="supporter-search">
             <span class="supporter-search-ico">${icon('search')}</span>
-            <input id="sweep-search-input" type="search" value="${escapeHtml(sweepSearch)}" placeholder="Buscar por nombre, documento, puesto o mesa…" aria-label="Buscar simpatizantes en barrido" />
+            <input id="sweep-search-input" type="search" value="${escapeHtml(sweepSearch)}" placeholder="Buscar nombre, cédula o mesa…" aria-label="Buscar simpatizantes en barrido" />
           </div>
         </div>
 

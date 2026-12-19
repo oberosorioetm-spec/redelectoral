@@ -988,12 +988,13 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .action-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
 
 /* ---- Liquid Glass Forms ---- */
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-.field { display: grid; gap: 7px; }
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px; }
+.field { display: grid; gap: 7px; min-width: 0; }
 .field.span-2 { grid-column: 1 / -1; }
 .field label, .group-label { color: var(--ink); font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
 .field input, .field select {
   width: 100%;
+  max-width: 100%;
   height: 48px;
   min-width: 0;
   padding: 0 15px;
@@ -1015,10 +1016,12 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   text-overflow: ellipsis;
   white-space: nowrap;
   background-color: rgba(255, 255, 255, .86);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230b132b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 16px 16px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230b132b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(to left, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .96) 34px, rgba(255, 255, 255, 0) 48px);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 14px center, right center;
+  background-size: 16px 16px, 48px 100%;
 }
 .field select::picker-icon { display: none; }
 .field select:hover { background-color: rgba(255, 255, 255, .96); }
@@ -1292,6 +1295,10 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   min-width: 0;
   flex: 1 1 auto;
 }
+.disclosure-main > .campaign-row-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .disclosure-sub {
   font-size: 13px;
   color: var(--subtle);
@@ -1435,13 +1442,13 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .goal-mini-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   min-width: 0;
   margin-top: 2px;
 }
 .goal-mini-track {
-  flex: 0 1 120px;
-  min-width: 64px;
+  flex: 0 0 clamp(68px, 18vw, 120px);
   height: 6px;
   border-radius: 999px;
   background: rgba(11, 19, 43, .08);
@@ -1462,8 +1469,6 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   color: var(--subtle);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .goal-presets-row {
   display: flex;
@@ -1571,6 +1576,11 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px;
+}
+@media (min-width: 560px) and (max-width: 1023px) {
+  .report-cards-grid > .report-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 .report-card {
   display: flex;
@@ -2037,6 +2047,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
 }
 .back-pill:hover { background: #fff; transform: translateX(-2px); }
 .back-pill svg { width: 15px; height: 15px; }
+.back-pill-short { display: none; }
 .auth-badge {
   flex: none;
   white-space: nowrap;
@@ -2111,7 +2122,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
 [hidden] { display: none !important; }
 
 @container overlay (max-width: 560px) {
-  .form-grid, .territory-fields, .segmented, .segmented-3 { grid-template-columns: 1fr; }
+  .form-grid, .territory-fields, .segmented, .segmented-3 { grid-template-columns: minmax(0, 1fr); }
   .field.span-2 { grid-column: auto; }
   .doc-lookup-row { flex-direction: column; }
   .doc-lookup-row .button { width: 100%; min-height: 46px; }
@@ -2200,7 +2211,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .step-number { width: 30px; height: 30px; flex-basis: 30px; font-size: 12.5px; }
   .step-item:not(:last-child)::after { top: 15px; left: 36px; right: 2px; }
   .step-label span { display: none; }
-  .form-grid, .territory-fields, .segmented, .segmented-3 { grid-template-columns: 1fr; }
+  .form-grid, .territory-fields, .segmented, .segmented-3 { grid-template-columns: minmax(0, 1fr); }
   .field.span-2 { grid-column: auto; }
   .doc-lookup-row { flex-direction: column; }
   .doc-lookup-row .button { width: 100%; min-height: 46px; }
@@ -2275,6 +2286,9 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .form-overlay-meta .pill { display: none; }
 }
 @media (max-width: 440px) {
+  .back-pill { padding: 0 12px; font-size: 13px; }
+  .back-pill-long { display: none; }
+  .back-pill-short { display: inline; }
   .live-pill { padding: 6px 8px; gap: 5px; font-size: 11px; }
   .metrics-strip, .metrics-strip-3 { grid-template-columns: 1fr; }
   .campaign-row-actions, .form-footer-actions, .inline-drawer-actions { grid-template-columns: 1fr; }
