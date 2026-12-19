@@ -28,12 +28,13 @@
   --radius-xl: 30px;
   --radius-lg: 22px;
   --radius-md: 15px;
+  --page-gutter: clamp(20px, 5vw, 36px);
   --ease-spring: cubic-bezier(.22, 1.25, .42, 1);
   --ease-out: cubic-bezier(.22, 1, .36, 1);
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; min-height: 100%; background: var(--ground); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+html { min-width: 320px; min-height: 100%; background: var(--ground); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; scroll-padding-top: calc(78px + env(safe-area-inset-top, 0px)); scroll-padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
 body {
   position: relative;
   min-height: 100dvh;
@@ -42,6 +43,7 @@ body {
   font-size: 15px;
   line-height: 1.5;
   overflow-x: clip;
+  overflow-wrap: break-word;
   background: linear-gradient(180deg, #eef5fd 0%, #e4eef9 100%);
 }
 body::before,
@@ -130,7 +132,7 @@ body.fast-render .anim-rise * {
   position: sticky;
   top: 0;
   z-index: 25;
-  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(var(--page-gutter), env(safe-area-inset-right, 0px)) 0 max(var(--page-gutter), env(safe-area-inset-left, 0px));
   pointer-events: none;
   transition: filter .24s var(--ease-out), transform .24s var(--ease-out);
 }
@@ -278,10 +280,11 @@ body.has-sidebar .topbar-inner {
 
 /* ---- Main Canvas ---- */
 .app-main {
-  width: min(1140px, calc(100% - clamp(20px, 4vw, 48px)));
+  width: 100%;
+  max-width: calc(1140px + (var(--page-gutter) * 2));
   min-height: calc(100dvh - 80px);
   margin: 0 auto;
-  padding: clamp(20px, 4dvh, 42px) 0 max(64px, calc(42px + env(safe-area-inset-bottom)));
+  padding: clamp(20px, 4dvh, 42px) max(var(--page-gutter), env(safe-area-inset-right, 0px)) max(84px, calc(56px + env(safe-area-inset-bottom, 0px))) max(var(--page-gutter), env(safe-area-inset-left, 0px));
   transition: filter .24s var(--ease-out), transform .24s var(--ease-out);
 }
 body.overlay-open .topbar,
@@ -290,7 +293,7 @@ body.overlay-open .app-main {
   transform: scale(.994);
 }
 body.has-sidebar .app-main {
-  width: min(1320px, calc(100% - clamp(20px, 4vw, 48px)));
+  max-width: calc(1320px + (var(--page-gutter) * 2));
 }
 
 /* ---- Left Liquid Glass Sidebar Shell ---- */
@@ -466,7 +469,7 @@ body.has-sidebar .app-main {
 
 /* ---- Liquid Glass Focus Form Overlay (Native Dialog + Top-Layer Motion) ---- */
 dialog.form-overlay-dialog {
-  width: min(calc(100% - 28px), var(--overlay-max, 680px));
+  width: min(calc(100% - (var(--page-gutter) * 2)), var(--overlay-max, 680px));
   max-width: none;
   max-height: calc(100dvh - 28px);
   overflow-y: auto;
@@ -546,7 +549,7 @@ dialog.form-overlay-dialog {
 
 /* ---- Liquid Glass Native Confirmation Modal & Top-Layer Transitions ---- */
 dialog.modal-dialog.modal-card {
-  width: min(calc(100% - 28px), 440px);
+  width: min(calc(100% - (var(--page-gutter) * 2)), 440px);
   max-width: none;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
@@ -562,7 +565,7 @@ dialog.modal-dialog.modal-card {
   text-align: center;
 }
 dialog.modal-dialog.modal-dialog-wide {
-  width: min(calc(100% - 28px), 460px);
+  width: min(calc(100% - (var(--page-gutter) * 2)), 460px);
   text-align: left;
 }
 dialog.form-overlay-dialog,
@@ -2159,15 +2162,16 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   dialog.form-overlay-dialog { width: min(calc(100% - 24px), 740px); max-height: calc(100dvh - 24px); }
 }
 @media (max-width: 680px) {
-  .topbar { padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
-  .topbar-inner { min-height: 54px; padding: 6px 8px 6px 12px; gap: 10px; }
+  .topbar { padding: max(12px, env(safe-area-inset-top, 0px)) max(var(--page-gutter), env(safe-area-inset-right, 0px)) 0 max(var(--page-gutter), env(safe-area-inset-left, 0px)); }
+  .topbar-inner { min-height: 54px; padding: 6px 10px 6px 14px; gap: 10px; }
   .brand-wordmark span { display: none; }
   .header-user-copy, .header-divider { display: none; }
   .header-user { margin-right: 0; }
   .text-button { min-height: 44px; padding: 0 12px; }
   .button-sm, .team-filter-chip, .goal-preset-chip { min-height: 44px; }
-  .app-main { width: min(100% - 20px, 600px); min-height: calc(100dvh - 62px); padding-top: 16px; padding-bottom: max(42px, env(safe-area-inset-bottom)); }
-  .page-intro { display: block; margin-bottom: 16px; }
+  .app-main,
+  body.has-sidebar .app-main { min-height: calc(100dvh - 64px); padding-top: 18px; padding-bottom: max(92px, calc(64px + env(safe-area-inset-bottom, 0px))); }
+  .page-intro { display: block; margin-bottom: 18px; padding-inline: 4px; }
   h1 { font-size: clamp(24px, 6.2vw, 28px); }
   .glass-card-head { flex-direction: column; align-items: stretch; gap: 12px; }
   .glass-card-head .grouped-row-end,
@@ -2206,10 +2210,10 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .summary-item + .summary-item { border-top: 1px solid var(--line); border-left: 0; }
   .complete-actions { flex-direction: column; }
   .complete-actions .button { width: 100%; }
-  .campaign-item, .territory-muni-card { padding: 15px; }
+  .campaign-item, .territory-muni-card { padding: 16px 18px; }
   .disclosure-card { padding: 0; }
-  .disclosure-summary { padding: 12px 14px; gap: 10px; }
-  .disclosure-body { padding: 14px; }
+  .disclosure-summary { padding: 14px 16px; gap: 10px; }
+  .disclosure-body { padding: 16px; }
   .disclosure-details-grid { grid-template-columns: 1fr; }
   .disclosure-detail-wide { grid-column: auto; }
   .disclosure-hint { display: none; }
@@ -2225,12 +2229,13 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .team-filter-chip { flex: 0 1 auto; min-height: 40px; }
   .team-list-cols { display: none; }
   .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
-  dialog.form-overlay-dialog { width: calc(100% - 20px); padding: 18px 15px; border-radius: 22px; max-height: calc(100dvh - 20px); }
+  dialog.form-overlay-dialog { width: calc(100% - (var(--page-gutter) * 2)); padding: 22px 20px; border-radius: 22px; max-height: calc(100dvh - 28px); }
   .notice .button { width: 100%; margin-left: 0; justify-content: center; }
-  .step-content { padding: 20px 16px; }
-  .glass-card, .login-card { padding: 20px 16px; border-radius: 24px; }
+  .metric-pill { padding: 18px 20px; }
+  .step-content { padding: 22px 20px; }
+  .glass-card, .login-card { padding: 22px 20px; border-radius: 24px; }
   .glass-accordion summary { flex-wrap: wrap; row-gap: 8px; }
-  .toast { bottom: max(18px, env(safe-area-inset-bottom)); }
+  .toast { bottom: max(24px, calc(16px + env(safe-area-inset-bottom, 0px))); }
 }
 @media (max-width: 520px) {
   .grouped-row:not(.admin-account-row) { flex-direction: column; align-items: flex-start; gap: 6px; }
