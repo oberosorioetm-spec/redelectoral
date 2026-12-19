@@ -110,7 +110,7 @@ body.welcome-active .app-main {
   top: 0;
   z-index: 30;
   width: 100%;
-  padding: max(12px, env(safe-area-inset-top)) max(14px, clamp(16px, 4vw, 48px)) 0 max(14px, clamp(16px, 4vw, 48px));
+  padding: max(12px, env(safe-area-inset-top)) max(20px, clamp(20px, 4vw, 48px)) 0 max(20px, clamp(20px, 4vw, 48px));
 }
 .w-nav {
   width: min(1160px, 100%);
@@ -232,7 +232,7 @@ body.welcome-active .app-main {
 
 /* ---- Hero Section ---- */
 .w-hero {
-  width: min(1160px, calc(100% - clamp(24px, 7vw, 96px)));
+  width: min(1160px, calc(100% - clamp(40px, 7vw, 96px)));
   margin: 0 auto;
   padding: clamp(32px, 6dvh, 84px) 0 clamp(40px, 7dvh, 96px);
   display: grid;
@@ -415,7 +415,7 @@ body.welcome-active .app-main {
 
 /* ---- Sections & Bento Grid ---- */
 .w-section {
-  width: min(1160px, calc(100% - clamp(24px, 7vw, 96px)));
+  width: min(1160px, calc(100% - clamp(40px, 7vw, 96px)));
   margin: 0 auto;
   padding: clamp(36px, 6dvh, 88px) 0;
   scroll-margin-top: 90px;
