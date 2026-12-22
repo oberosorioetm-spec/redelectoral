@@ -1,3 +1,9 @@
+@property --neu-electric-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 :root {
   color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
@@ -8,6 +14,15 @@
   --subtle: rgba(11, 19, 43, .68);
   --muted: rgba(11, 19, 43, .5);
   --ground: #e8f1fb;
+  --neu-field-bg: #edf4fc;
+  --neu-field-ink: #0a1429;
+  --neu-field-muted: rgba(10, 20, 41, .5);
+  --neu-field-radius: 16px;
+  --neu-field-shadow: inset 5px 5px 11px rgba(145, 168, 198, .44), inset -5px -5px 11px rgba(255, 255, 255, .95);
+  --neu-field-shadow-focus: inset 3px 3px 7px rgba(145, 168, 198, .42), inset -3px -3px 7px rgba(255, 255, 255, .95);
+  --neu-electric-glow: 0 0 12px rgba(0, 170, 255, .36), 0 0 4px rgba(0, 234, 255, .28);
+  --neu-electric-grad: conic-gradient(from var(--neu-electric-angle), transparent 0deg, transparent 30deg, #00eaff 45deg, #00aaff 65deg, #006cff 80deg, transparent 105deg, transparent 360deg);
+  --neu-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230a1429' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --glass-bg: rgba(255, 255, 255, .74);
   --glass-strong: rgba(255, 255, 255, .88);
   --glass-rim: rgba(255, 255, 255, .96);
@@ -987,59 +1002,114 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 /* ---- Grouped Action Row ---- */
 .action-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
 
-/* ---- Liquid Glass Forms ---- */
+/* ---- Neumorphic Electric Forms (System-wide) ---- */
+@keyframes neuElectricSpin {
+  from { --neu-electric-angle: 0deg; }
+  to { --neu-electric-angle: 360deg; }
+}
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px; }
 .field { display: grid; gap: 7px; min-width: 0; }
 .field.span-2 { grid-column: 1 / -1; }
 .field label, .group-label { color: var(--ink); font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
-.field input, .field select {
+.field input:not([type="checkbox"]):not([type="radio"]),
+.field select,
+.field textarea,
+.supporter-search input {
   width: 100%;
   max-width: 100%;
-  height: 48px;
   min-width: 0;
-  padding: 0 15px;
-  border: 1px solid rgba(11, 19, 43, .12);
-  border-radius: 14px;
-  color: var(--ink);
+  border: 2px solid transparent;
+  border-radius: var(--neu-field-radius);
+  color: var(--neu-field-ink);
   font-size: 16px;
   line-height: 1.3;
-  background: rgba(255, 255, 255, .82);
-  box-shadow: inset 0 1px 2px rgba(11, 19, 43, .04);
-  transition: border-color .22s ease, box-shadow .26s var(--ease-out), background .22s ease;
+  background-color: var(--neu-field-bg);
+  box-shadow: var(--neu-field-shadow);
+  caret-color: #0072ff;
+  transition: box-shadow .25s ease, background-color .22s ease, opacity .2s ease;
+}
+.field input:not([type="checkbox"]):not([type="radio"]),
+.field select {
+  height: 52px;
+  padding: 0 16px;
+}
+.field textarea {
+  min-height: 112px;
+  padding: 14px 16px;
+  resize: vertical;
 }
 .field select {
   appearance: none;
   -webkit-appearance: none;
   align-items: center;
-  padding-right: 40px;
+  padding-right: 42px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background-color: rgba(255, 255, 255, .86);
+  background-color: var(--neu-field-bg);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230b132b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
-    linear-gradient(to left, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .96) 34px, rgba(255, 255, 255, 0) 48px);
+    var(--neu-select-chevron),
+    linear-gradient(to left, var(--neu-field-bg) 0%, var(--neu-field-bg) 34px, rgba(237, 244, 252, 0) 48px);
   background-repeat: no-repeat, no-repeat;
   background-position: right 14px center, right center;
   background-size: 16px 16px, 48px 100%;
 }
 .field select::picker-icon { display: none; }
-.field select:hover { background-color: rgba(255, 255, 255, .96); }
-.field input::placeholder { color: var(--muted); }
-.field input:focus, .field select:focus {
+.field select:hover:not(:focus):not(:disabled) {
+  background-color: #f3f8fe;
+}
+:is(.field input, .field textarea, .supporter-search input)::placeholder {
+  color: var(--neu-field-muted);
+}
+:is(.field input:not([type="checkbox"]):not([type="radio"]), .field textarea, .supporter-search input):is(:focus, :focus-visible) {
   outline: none;
-  border-color: rgba(0, 122, 255, .65);
-  background-color: #fff;
-  box-shadow: 0 0 0 4px rgba(0, 122, 255, .14), 0 8px 20px -10px rgba(0, 122, 255, .28);
-  caret-color: var(--blue);
+  border-color: transparent;
+  background-color: var(--neu-field-bg);
+  background-image:
+    linear-gradient(var(--neu-field-bg), var(--neu-field-bg)),
+    var(--neu-electric-grad);
+  background-repeat: no-repeat, no-repeat;
+  background-position: 0 0, 0 0;
+  background-size: 100% 100%, 100% 100%;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: var(--neu-field-shadow-focus), var(--neu-electric-glow);
+  animation: neuElectricSpin 1.1s linear infinite;
 }
-:is(.field input, .field select, .field textarea):is(:user-invalid, .user-invalid-fallback) {
-  border-color: rgba(217, 56, 62, .72);
-  background-color: rgba(255, 245, 245, .94);
-  box-shadow: 0 0 0 3px rgba(217, 56, 62, .12);
+.field select:is(:focus, :focus-visible) {
+  outline: none;
+  border-color: transparent;
+  background-color: var(--neu-field-bg);
+  background-image:
+    var(--neu-select-chevron),
+    linear-gradient(to left, var(--neu-field-bg) 0%, var(--neu-field-bg) 34px, rgba(237, 244, 252, 0) 48px),
+    linear-gradient(var(--neu-field-bg), var(--neu-field-bg)),
+    var(--neu-electric-grad);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: right 14px center, right center, 0 0, 0 0;
+  background-size: 16px 16px, 48px 100%, 100% 100%, 100% 100%;
+  background-origin: padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, border-box;
+  box-shadow: var(--neu-field-shadow-focus), var(--neu-electric-glow);
+  animation: neuElectricSpin 1.1s linear infinite;
 }
-:is(.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea):user-valid {
-  border-color: rgba(16, 185, 129, .45);
+:is(.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea):is(:user-invalid, .user-invalid-fallback):not(:focus) {
+  background-color: #fdf0f1;
+  box-shadow: inset 0 0 0 1.5px rgba(217, 56, 62, .6), var(--neu-field-shadow);
+}
+:is(.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea):is(:user-invalid, .user-invalid-fallback):is(:focus, :focus-visible) {
+  outline: none;
+  background-color: #fdf0f1;
+  background-image: none;
+  box-shadow: inset 0 0 0 1.5px rgba(217, 56, 62, .78), 0 0 10px rgba(217, 56, 62, .25), var(--neu-field-shadow-focus);
+  animation: none;
+}
+:is(.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea):user-valid:not(:focus) {
+  box-shadow: inset 0 0 0 1.5px rgba(16, 185, 129, .45), var(--neu-field-shadow);
+}
+:is(.field input, .field select, .field textarea, .supporter-search input):disabled {
+  opacity: .6;
+  cursor: not-allowed;
 }
 .field-hint { margin: 0; color: var(--subtle); font-size: 12.5px; line-height: 1.45; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 15px; background: rgba(11, 19, 43, .06); box-shadow: inset 0 1px 2px rgba(11, 19, 43, .05); }
@@ -1164,8 +1234,9 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .notice svg { width: 16px; height: 16px; flex: 0 0 16px; }
 
 .password-wrap { position: relative; }
-.password-wrap input { padding-right: 80px; }
-.show-password { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); min-height: 38px; min-width: 54px; padding: 6px 12px; border: 0; border-radius: 10px; color: var(--blue); background: transparent; font-size: 13px; font-weight: 600; transition: background .18s; }
+.field .password-wrap input:not([type="checkbox"]):not([type="radio"]),
+.password-wrap input:not([type="checkbox"]):not([type="radio"]) { padding-right: 84px; }
+.show-password { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); min-height: 38px; min-width: 54px; padding: 6px 12px; border: 0; border-radius: 10px; color: var(--blue); background: transparent; font-size: 13px; font-weight: 600; transition: background .18s; }
 .show-password:hover { background: var(--blue-tint); }
 .check-row { display: flex; align-items: flex-start; gap: 11px; margin-top: 16px; min-height: 44px; padding: 6px 0; color: var(--subtle); font-size: 13.5px; line-height: 1.45; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; flex: 0 0 20px; margin: 1px 0 0; accent-color: var(--blue); }
@@ -1782,31 +1853,21 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   flex: 1 1 260px;
   min-width: 0;
 }
-.supporter-search input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 14px 0 40px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  font-size: 16px;
-  color: var(--ink);
-  background: rgba(255, 255, 255, .86);
-  transition: border-color .2s ease, box-shadow .2s ease;
-}
-.supporter-search input:focus {
-  outline: none;
-  border-color: rgba(0, 122, 255, .65);
-  box-shadow: 0 0 0 4px rgba(0, 122, 255, .14);
+.field .supporter-search input:not([type="checkbox"]):not([type="radio"]),
+.supporter-search input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 48px;
+  padding: 0 16px 0 42px;
 }
 .supporter-search-ico {
   position: absolute;
-  left: 13px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--muted);
+  color: var(--neu-field-muted);
   pointer-events: none;
   display: grid;
   place-items: center;
+  z-index: 2;
 }
 .supporter-search-ico svg { width: 17px; height: 17px; }
 .doc-lookup-row {
@@ -2468,7 +2529,7 @@ body.auth-active .app-main {
   position: absolute;
   inset: 2px;
   border-radius: 17px;
-  background: #edf4fc;
+  background: var(--neu-field-bg);
 }
 .auth-electric-glow {
   position: absolute;
@@ -2497,13 +2558,13 @@ body.auth-active .app-main {
   height: 54px;
   border: none;
   outline: none;
-  border-radius: 16px;
-  background: #edf4fc;
-  color: #0a1429;
+  border-radius: var(--neu-field-radius);
+  background: var(--neu-field-bg);
+  color: var(--neu-field-ink);
   font-size: 16px;
   padding: 0 18px;
   z-index: 20;
-  box-shadow: inset 5px 5px 11px rgba(145, 168, 198, .44), inset -5px -5px 11px rgba(255, 255, 255, .95);
+  box-shadow: var(--neu-field-shadow);
   transition: box-shadow .25s ease;
 }
 .auth-input-with-toggle input {
@@ -2511,14 +2572,14 @@ body.auth-active .app-main {
 }
 .auth-input-group input:focus {
   outline: none;
-  box-shadow: inset 3px 3px 7px rgba(145, 168, 198, .42), inset -3px -3px 7px rgba(255, 255, 255, .95);
+  box-shadow: var(--neu-field-shadow-focus);
 }
 .auth-input-group label {
   position: absolute;
   left: 18px;
   top: 18px;
   z-index: 30;
-  color: rgba(10, 20, 41, .52);
+  color: var(--neu-field-muted);
   font-size: 15.5px;
   line-height: 20px;
   pointer-events: none;
@@ -2531,7 +2592,7 @@ body.auth-active .app-main {
   left: 13px;
   padding: 2px 8px;
   border-radius: 7px;
-  background: #edf4fc;
+  background: var(--neu-field-bg);
   color: #0072ff;
   font-size: 11px;
   font-weight: 620;
@@ -2719,5 +2780,6 @@ body.auth-active .app-main {
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after { animation: none !important; }
   .auth-electric-border::before, .auth-electric-glow::before { animation: none !important; }
+  :is(.field input, .field select, .field textarea, .supporter-search input):is(:focus, :focus-visible) { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
