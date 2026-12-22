@@ -1,0 +1,35 @@
+# Configuración de Caddy v2 para Red Electoral
+# - Si APP_DOMAIN es un dominio real (ej. redelectoral.tudominio.com),
+#   Caddy obtiene y renueva automáticamente el certificado HTTPS con Let's Encrypt.
+# - Si APP_DOMAIN no está definido, usa "localhost" con certificado local.
+#
+# Correo opcional para avisos de Let's Encrypt (descomenta y reemplaza si lo deseas):
+# {
+# 	email admin@tudominio.com
+# }
+
+{$APP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Oculta la cabecera de identificación del proxy
+	header -Server
+
+	# Bloqueo en borde de archivos sensibles y rutas comunes de escáneres
+	@blocked {
+		path /.env* /.git* /.htaccess /.htpasswd /wp-admin* /wp-login.php /wp-content* /wp-includes* /xmlrpc.php /phpmyadmin* /pma* /server-status
+	}
+	respond @blocked 403
+
+	# Proxy inverso hacia el contenedor Node.js (flush_interval -1 mantiene SSE /api/events en vivo)
+	reverse_proxy app:3000 {
+		flush_interval -1
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
