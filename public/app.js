@@ -1951,6 +1951,7 @@ function renderAdminUsers() {
             <div class="accordion-body">
               <form id="admin-own-pass-form">
                 <div class="form-grid">
+                  <div class="field span-2"><label for="admin-current-pass">Contraseña actual</label><div class="password-wrap"><input id="admin-current-pass" name="currentPassword" type="password" required autocomplete="current-password" placeholder="Tu contraseña actual" /><button class="show-password" type="button" data-toggle-password="admin-current-pass">Ver</button></div></div>
                   <div class="field"><label for="admin-new-pass">Nueva contraseña</label><div class="password-wrap"><input id="admin-new-pass" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="admin-new-pass">Ver</button></div></div>
                   <div class="field"><label for="admin-confirm-pass">Confirmar contraseña</label><div class="password-wrap"><input id="admin-confirm-pass" name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="Escríbela de nuevo" /><button class="show-password" type="button" data-toggle-password="admin-confirm-pass">Ver</button></div></div>
                 </div>

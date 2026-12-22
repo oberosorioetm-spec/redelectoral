@@ -1,39 +1,22 @@
 # syntax = docker/dockerfile:1
 
-# Adjust NODE_VERSION as desired
 ARG NODE_VERSION=22.21.1
-FROM node:${NODE_VERSION}-slim AS base
+FROM node:${NODE_VERSION}-slim
 
 LABEL fly_launch_runtime="Node.js"
 
-# Node.js app lives here
 WORKDIR /app
 
-# Set production environment
 ENV NODE_ENV="production"
 
+COPY --chown=node:node package.json server.mjs ./
+COPY --chown=node:node lib ./lib
+COPY --chown=node:node public ./public
+COPY --chown=node:node supabase ./supabase
 
-# Throw-away build stage to reduce size of final image
-FROM base AS build
+RUN mkdir -p /app/.data && chown -R node:node /app/.data
 
-# Install packages needed to build node modules
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential node-gyp pkg-config python-is-python3
+USER node
 
-# Install node modules
-COPY package.json ./
-RUN npm install
-
-# Copy application code
-COPY . .
-
-
-# Final stage for app image
-FROM base
-
-# Copy built application
-COPY --from=build /app /app
-
-# Start the server by default, this can be overwritten at runtime
 EXPOSE 3000
 CMD [ "npm", "run", "start" ]

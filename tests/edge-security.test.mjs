@@ -147,6 +147,7 @@ test('Application WAF blocks scanner paths, traversal, SQLi, XSS, and unsupporte
 test('Bot protection blocks scanner UAs, honeypot, brute-force logins, API floods, and validates optional Turnstile', async () => {
   const env = await startSecuredApp({
     enforceHttps: false,
+    trustProxy: '1',
     rateLimits: { apiMax: 6, apiWindowMs: 60_000, loginFailMax: 3, loginFailWindowMs: 60_000 },
   });
   try {
