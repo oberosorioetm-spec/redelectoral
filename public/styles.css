@@ -2401,7 +2401,7 @@ body.auth-active .app-main {
 .auth-back-home {
   position: relative;
   z-index: 1;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   display: inline-flex;
@@ -2601,10 +2601,10 @@ body.auth-active .app-main {
 }
 .auth-password-toggle {
   position: absolute;
-  right: 9px;
-  top: 9px;
-  width: 40px;
-  height: 40px;
+  right: 7px;
+  top: 7px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2634,8 +2634,8 @@ body.auth-active .app-main {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  margin: 4px 3px 22px;
+  gap: 2px 12px;
+  margin: -2px 3px 16px;
   color: #68737f;
   font-size: 13.5px;
 }
@@ -2644,7 +2644,7 @@ body.auth-active .app-main {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  min-height: 28px;
+  min-height: 44px;
 }
 .auth-checkbox input {
   width: 16px;
@@ -2654,6 +2654,9 @@ body.auth-active .app-main {
   cursor: pointer;
 }
 .auth-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   border: 0;
   background: transparent;
   padding: 4px 2px;

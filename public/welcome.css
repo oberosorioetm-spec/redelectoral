@@ -572,7 +572,7 @@ body.welcome-active .app-main {
   .w-brand-mark { width: 32px; height: 32px; border-radius: 10px; }
   .w-brand-text strong { font-size: 14px; }
   .w-brand-text small { display: none; }
-  .w-btn-sm { min-height: 40px; padding: 0 12px; font-size: 12.5px; gap: 5px; }
+  .w-btn-sm { min-height: 44px; padding: 0 12px; font-size: 12.5px; gap: 5px; }
   .w-btn-sm svg { width: 14px; height: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
