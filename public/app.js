@@ -358,6 +358,9 @@ const icon = (name, cls = '') => {
     trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.4 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.6 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   };
   return `<svg class="${cls}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
@@ -824,10 +827,12 @@ function render() {
   bindGlobalGlassSheen();
   bindFormValidationAria();
   const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
+  const authMode = (!state?.user && !welcomeMode) || Boolean(state?.user?.mustChangePassword);
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
   document.body.classList.toggle('welcome-active', welcomeMode);
+  document.body.classList.toggle('auth-active', authMode);
   document.body.classList.toggle('has-sidebar', hasSidebar);
-  document.querySelector('.topbar').hidden = welcomeMode;
+  document.querySelector('.topbar').hidden = welcomeMode || authMode;
   connectLiveEvents();
   renderHeader();
   if (!state?.user) {
@@ -1142,9 +1147,26 @@ function renderWelcome() {
 }
 
 /* ================= Clean Liquid Glass Auth Views ================= */
+const REMEMBERED_USER_KEY = 'red_electoral_remembered_user';
+
+function getRememberedUsername() {
+  try { return String(localStorage.getItem(REMEMBERED_USER_KEY) || '').trim(); } catch { return ''; }
+}
+
+function setRememberedUsername(username, remember) {
+  try {
+    const clean = String(username || '').trim();
+    if (remember && clean) localStorage.setItem(REMEMBERED_USER_KEY, clean);
+    else localStorage.removeItem(REMEMBERED_USER_KEY);
+  } catch { /* almacenamiento opcional */ }
+}
+
 function renderLogin(error = '', suspended = null, usernameValue = '') {
+  const rememberedUser = getRememberedUsername();
+  const resolvedUsername = usernameValue || rememberedUser;
+  const rememberChecked = Boolean(rememberedUser);
   const staticNotice = isStaticPreview()
-    ? `<div class="notice">${icon('info')}<span>Esta es la vista pública en GitHub Pages. Para iniciar sesión con cuentas reales, ejecuta el servidor Node.js (<code>node server.mjs</code>) o publícalo en un hosting Node.</span></div>`
+    ? `<div class="notice auth-notice">${icon('info')}<span>Esta es la vista pública en GitHub Pages. Para iniciar sesión con cuentas reales, ejecuta el servidor Node.js (<code>node server.mjs</code>) o publícalo en un hosting Node.</span></div>`
     : '';
   const suspensionHtml = suspended
     ? `<div class="suspension-alert" role="alert">
@@ -1159,57 +1181,158 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
     : error
       ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>`
       : '';
-  app.innerHTML = `<section class="center-screen">
-    <form class="login-card anim-rise" style="--stagger:0" id="login-form" data-glass>
-      <div class="login-badge-row"><span class="auth-badge">${icon('shield')} Acceso privado</span></div>
-      <div class="lock-icon">${icon('lock')}</div>
-      <h1>Inicia sesión</h1>
-      <p>Ingresa con el usuario y la contraseña asignados a tu cuenta.</p>
-      ${staticNotice}
-      <div class="field"><label for="username">Usuario</label><input id="username" name="username" autocomplete="username" required autofocus value="${escapeHtml(usernameValue)}" placeholder="Tu nombre de usuario" /></div>
-      <div class="field"><label for="password">Contraseña</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña" /><button class="show-password" type="button" data-toggle-password="password">Ver</button></div></div>
-      <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
-      ${suspensionHtml}
-      <button class="button button-primary" type="submit">Continuar ${icon('arrow')}</button>
-      <p class="login-foot">Si es tu primer acceso, la app te pedirá cambiar tu contraseña temporal.</p>
-    </form>
-    <p class="quiet-footer anim-rise" style="--stagger:1">Red Electoral · Organización de campaña</p>
+  app.innerHTML = `<section class="auth-stage" aria-label="Inicio de sesión">
+    <div class="auth-bg-circle auth-bg-1" aria-hidden="true"></div>
+    <div class="auth-bg-circle auth-bg-2" aria-hidden="true"></div>
+    <div class="auth-bg-circle auth-bg-3" aria-hidden="true"></div>
+    <a class="auth-back-home" href="./" aria-label="Volver al inicio de Red Electoral">${icon('back')}<span>Red Electoral</span></a>
+    <div class="auth-wrapper">
+      <div class="auth-card" id="auth-card">
+        <div class="auth-panel auth-login-panel" id="auth-front-panel">
+          <div class="auth-logo" aria-hidden="true">${icon('lock')}</div>
+          <h1>Bienvenido</h1>
+          <p class="auth-subtitle">Inicia sesión para continuar en Red Electoral</p>
+          ${staticNotice}
+          <form id="login-form">
+            <div class="auth-input-group">
+              <div class="auth-electric-glow" aria-hidden="true"></div>
+              <div class="auth-electric-border" aria-hidden="true"></div>
+              <input type="text" id="username" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus value="${escapeHtml(resolvedUsername)}" />
+              <label for="username">Usuario</label>
+            </div>
+            <div class="auth-input-group auth-input-with-toggle">
+              <div class="auth-electric-glow" aria-hidden="true"></div>
+              <div class="auth-electric-border" aria-hidden="true"></div>
+              <input type="password" id="password" name="password" placeholder=" " autocomplete="current-password" required />
+              <label for="password">Contraseña</label>
+              <button type="button" class="auth-password-toggle" data-toggle-password="password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
+            </div>
+            <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+            <div class="auth-options">
+              <label class="auth-checkbox">
+                <input type="checkbox" id="remember-username" ${rememberChecked ? 'checked' : ''} />
+                <span>Recordar usuario</span>
+              </label>
+              <button type="button" class="auth-link-btn" data-flip-card>¿Olvidaste tu clave?</button>
+            </div>
+            ${suspensionHtml}
+            <button type="submit" class="auth-main-btn"><span>Iniciar sesión</span></button>
+          </form>
+          <div class="auth-switch-area">
+            <span>¿No tienes cuenta?</span>
+            <button type="button" class="auth-switch-circle" data-flip-card aria-label="Ver cómo solicitar acceso">${icon('plus')}</button>
+          </div>
+        </div>
+        <div class="auth-panel auth-back-panel" id="auth-back-panel" inert>
+          <div class="auth-logo" aria-hidden="true">${icon('user')}</div>
+          <h1>Acceso privado</h1>
+          <p class="auth-subtitle">Las cuentas se asignan dentro de cada campaña</p>
+          <div class="auth-info-list">
+            <div class="auth-info-item">
+              <strong>Solicitar cuenta</strong>
+              <p>El administrador global, candidato o jefe de campaña crea tu usuario y contraseña temporal desde su panel.</p>
+            </div>
+            <div class="auth-info-item">
+              <strong>Recuperar contraseña</strong>
+              <p>Si olvidaste tu clave, pídele al administrador de tu campaña restablecerla en <em>Equipo y roles</em> o <em>Usuarios y contraseñas</em>.</p>
+            </div>
+            <div class="auth-info-item">
+              <strong>Primer ingreso</strong>
+              <p>Al entrar con una contraseña temporal, el sistema te pedirá definir tu clave personal (mínimo 12 caracteres).</p>
+            </div>
+          </div>
+          <button type="button" class="auth-main-btn" data-flip-card><span>Volver al acceso</span></button>
+          <div class="auth-switch-area">
+            <span>¿Ya tienes cuenta?</span>
+            <button type="button" class="auth-switch-circle" data-flip-card aria-label="Volver al inicio de sesión">${icon('back')}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="auth-quiet-footer">Red Electoral · Organización de campaña</p>
   </section>`;
-  document.querySelector('#login-form').addEventListener('submit', login);
+
+  const card = document.querySelector('#auth-card');
+  const frontPanel = document.querySelector('#auth-front-panel');
+  const backPanel = document.querySelector('#auth-back-panel');
+  document.querySelectorAll('[data-flip-card]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!card) return;
+      const flipped = card.classList.toggle('flipped');
+      frontPanel?.toggleAttribute('inert', flipped);
+      backPanel?.toggleAttribute('inert', !flipped);
+    });
+  });
+  document.querySelector('#login-form')?.addEventListener('submit', login);
   bindPasswordToggles();
 }
 
 async function login(event) {
   event.preventDefault();
   const form = event.currentTarget;
-  const body = Object.fromEntries(new FormData(form));
+  const formData = new FormData(form);
+  const username = String(formData.get('username') || '').trim();
+  const password = String(formData.get('password') || '');
+  const website = String(formData.get('website') || '');
+  const remember = Boolean(form.querySelector('#remember-username')?.checked);
+  if (!username || !password) {
+    renderLogin('Ingresa tu usuario y contraseña.', null, username);
+    return;
+  }
   const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  button.textContent = 'Ingresando…';
+  const label = button?.querySelector('span');
+  if (button) button.disabled = true;
+  if (label) label.textContent = 'Ingresando…';
   try {
-    const result = await api('/api/login', { method: 'POST', body: JSON.stringify(body) });
+    const result = await api('/api/login', { method: 'POST', body: JSON.stringify({ username, password, website }) });
+    setRememberedUsername(username, remember);
     resetSessionUiState();
     state = await api('/api/state');
     render();
     showToast(`Hola, ${result.user.displayName}`);
   } catch (error) {
-    renderLogin(error.message, error.data?.suspended || null, String(body.username || '').trim());
+    renderLogin(error.message, error.data?.suspended || null, username);
   }
 }
 
 function renderPasswordChange(error = '') {
-  app.innerHTML = `<section class="center-screen">
-    <form class="login-card anim-rise" style="--stagger:0" id="change-password-form" data-glass>
-      <div class="lock-icon">${icon('shield')}</div>
-      <h1>Elige tu contraseña</h1>
-      <p>Por seguridad, cambia la contraseña temporal antes de continuar.</p>
-      <div class="field"><label for="new-password">Nueva contraseña</label><div class="password-wrap"><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" required placeholder="12 caracteres o más" /><button class="show-password" type="button" data-toggle-password="new-password">Ver</button></div><p class="field-hint">Usa al menos 12 caracteres.</p></div>
-      <div class="field"><label for="confirm-password">Repite la contraseña</label><div class="password-wrap"><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required placeholder="Escríbela de nuevo" /><button class="show-password" type="button" data-toggle-password="confirm-password">Ver</button></div></div>
-      ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
-      <button class="button button-primary" type="submit">Guardar contraseña ${icon('arrow')}</button>
-    </form>
+  app.innerHTML = `<section class="auth-stage" aria-label="Cambio de contraseña">
+    <div class="auth-bg-circle auth-bg-1" aria-hidden="true"></div>
+    <div class="auth-bg-circle auth-bg-2" aria-hidden="true"></div>
+    <div class="auth-bg-circle auth-bg-3" aria-hidden="true"></div>
+    <div class="auth-wrapper">
+      <div class="auth-panel auth-single-panel">
+        <div class="auth-logo" aria-hidden="true">${icon('shield')}</div>
+        <h1>Elige tu contraseña</h1>
+        <p class="auth-subtitle">Por seguridad, cambia la contraseña temporal antes de continuar.</p>
+        <form id="change-password-form">
+          <div class="auth-input-group auth-input-with-toggle">
+            <div class="auth-electric-glow" aria-hidden="true"></div>
+            <div class="auth-electric-border" aria-hidden="true"></div>
+            <input id="new-password" name="password" type="password" placeholder=" " autocomplete="new-password" minlength="12" required />
+            <label for="new-password">Nueva contraseña</label>
+            <button type="button" class="auth-password-toggle" data-toggle-password="new-password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
+          </div>
+          <p class="auth-field-hint">Usa al menos 12 caracteres.</p>
+          <div class="auth-input-group auth-input-with-toggle">
+            <div class="auth-electric-glow" aria-hidden="true"></div>
+            <div class="auth-electric-border" aria-hidden="true"></div>
+            <input id="confirm-password" name="confirmPassword" type="password" placeholder=" " autocomplete="new-password" minlength="12" required />
+            <label for="confirm-password">Confirmar contraseña</label>
+            <button type="button" class="auth-password-toggle" data-toggle-password="confirm-password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
+          </div>
+          ${error ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
+          <button type="submit" class="auth-main-btn"><span>Guardar contraseña</span></button>
+        </form>
+        <div class="auth-switch-area auth-single-foot">
+          <button type="button" class="auth-link-btn auth-logout-link" id="auth-logout-btn">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+    <p class="auth-quiet-footer">Red Electoral · Organización de campaña</p>
   </section>`;
-  document.querySelector('#change-password-form').addEventListener('submit', changePassword);
+  document.querySelector('#change-password-form')?.addEventListener('submit', changePassword);
+  document.querySelector('#auth-logout-btn')?.addEventListener('click', confirmLogout);
   bindPasswordToggles();
 }
 
@@ -5913,7 +6036,13 @@ function bindPasswordToggles() {
     if (!input) return;
     const reveal = input.type === 'password';
     input.type = reveal ? 'text' : 'password';
-    button.textContent = reveal ? 'Ocultar' : 'Ver';
+    if (button.classList.contains('auth-password-toggle')) {
+      button.innerHTML = icon(reveal ? 'eyeOff' : 'eye');
+      button.setAttribute('aria-label', reveal ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      button.setAttribute('aria-pressed', String(reveal));
+    } else {
+      button.textContent = reveal ? 'Ocultar' : 'Ver';
+    }
   }));
 }
 
