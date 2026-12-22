@@ -1004,13 +1004,15 @@ function renderComingSoon(item) {
 }
 
 /* ================= Full-Bleed Liquid Glass Landing ================= */
+const liquidBackdrop = () => `<div class="w-backdrop" aria-hidden="true">
+  <div class="w-orb w-orb-1"></div>
+  <div class="w-orb w-orb-2"></div>
+  <div class="w-orb w-orb-3"></div>
+</div>`;
+
 function renderWelcome() {
   app.innerHTML = `<div class="welcome-root">
-    <div class="w-backdrop" aria-hidden="true">
-      <div class="w-orb w-orb-1"></div>
-      <div class="w-orb w-orb-2"></div>
-      <div class="w-orb w-orb-3"></div>
-    </div>
+    ${liquidBackdrop()}
 
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
@@ -1182,9 +1184,7 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
       ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>`
       : '';
   app.innerHTML = `<section class="auth-stage" aria-label="Inicio de sesión">
-    <div class="auth-bg-circle auth-bg-1" aria-hidden="true"></div>
-    <div class="auth-bg-circle auth-bg-2" aria-hidden="true"></div>
-    <div class="auth-bg-circle auth-bg-3" aria-hidden="true"></div>
+    ${liquidBackdrop()}
     <a class="auth-back-home" href="./" aria-label="Volver al inicio de Red Electoral">${icon('back')}<span>Red Electoral</span></a>
     <div class="auth-wrapper">
       <div class="auth-panel auth-login-panel">
@@ -1267,9 +1267,7 @@ async function login(event) {
 
 function renderPasswordChange(error = '') {
   app.innerHTML = `<section class="auth-stage" aria-label="Cambio de contraseña">
-    <div class="auth-bg-circle auth-bg-1" aria-hidden="true"></div>
-    <div class="auth-bg-circle auth-bg-2" aria-hidden="true"></div>
-    <div class="auth-bg-circle auth-bg-3" aria-hidden="true"></div>
+    ${liquidBackdrop()}
     <div class="auth-wrapper">
       <div class="auth-panel auth-single-panel">
         <div class="auth-logo" aria-hidden="true">${icon('shield')}</div>
