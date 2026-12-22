@@ -1168,6 +1168,7 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
       ${staticNotice}
       <div class="field"><label for="username">Usuario</label><input id="username" name="username" autocomplete="username" required autofocus value="${escapeHtml(usernameValue)}" placeholder="Tu nombre de usuario" /></div>
       <div class="field"><label for="password">Contraseña</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña" /><button class="show-password" type="button" data-toggle-password="password">Ver</button></div></div>
+      <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
       ${suspensionHtml}
       <button class="button button-primary" type="submit">Continuar ${icon('arrow')}</button>
       <p class="login-foot">Si es tu primer acceso, la app te pedirá cambiar tu contraseña temporal.</p>

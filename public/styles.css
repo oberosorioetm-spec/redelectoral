@@ -2069,6 +2069,15 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
 .login-card h1 { margin-bottom: 8px; text-align: center; font-size: clamp(23px, 4.2vw, 28px); letter-spacing: -.03em; }
 .login-card > p { margin: 0 0 24px; color: var(--subtle); text-align: center; font-size: 14.5px; line-height: 1.5; }
 .login-card .field { margin-bottom: 16px; }
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 .login-card .button { width: 100%; margin-top: 8px; min-height: 48px; font-size: 15px; }
 .login-foot { margin: 18px 0 0 !important; color: var(--subtle) !important; text-align: center; font-size: 13px !important; }
 .lock-icon {
