@@ -1,9 +1,6 @@
 -- Script consolidado e idempotente para actualizar Supabase Postgres (migraciones 004 a 014, incluye RLS estricto).
 -- Pégalo y ejecútalo una sola vez en el SQL Editor de Supabase.
 
--- Script consolidado e idempotente para actualizar Supabase Postgres (migraciones 004 a 011).
--- Pégalo y ejecútalo una sola vez en el SQL Editor de Supabase.
-
 -- 004_campaign_management.sql
 ALTER TABLE public.campaigns
   DROP CONSTRAINT IF EXISTS campaigns_id_check;
@@ -95,6 +92,13 @@ CREATE TABLE IF NOT EXISTS public.supporters (
   updated_at timestamptz NOT NULL DEFAULT NOW(),
   UNIQUE (campaign_id, document_number)
 );
+
+-- 012_electoral_sweep.sql (por si supporters ya existía antes de 012)
+ALTER TABLE public.supporters
+  ADD COLUMN IF NOT EXISTS voted boolean NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS voted_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS voted_by_name text,
+  ADD COLUMN IF NOT EXISTS voted_at timestamptz;
 
 -- 011_audit_logs.sql
 CREATE TABLE IF NOT EXISTS public.audit_logs (
