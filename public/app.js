@@ -1187,81 +1187,51 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
     <div class="auth-bg-circle auth-bg-3" aria-hidden="true"></div>
     <a class="auth-back-home" href="./" aria-label="Volver al inicio de Red Electoral">${icon('back')}<span>Red Electoral</span></a>
     <div class="auth-wrapper">
-      <div class="auth-card" id="auth-card">
-        <div class="auth-panel auth-login-panel" id="auth-front-panel">
-          <div class="auth-logo" aria-hidden="true">${icon('lock')}</div>
-          <h1>Bienvenido</h1>
-          <p class="auth-subtitle">Inicia sesión para continuar en Red Electoral</p>
-          ${staticNotice}
-          <form id="login-form">
-            <div class="auth-input-group">
-              <div class="auth-electric-glow" aria-hidden="true"></div>
-              <div class="auth-electric-border" aria-hidden="true"></div>
-              <input type="text" id="username" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus value="${escapeHtml(resolvedUsername)}" />
-              <label for="username">Usuario</label>
-            </div>
-            <div class="auth-input-group auth-input-with-toggle">
-              <div class="auth-electric-glow" aria-hidden="true"></div>
-              <div class="auth-electric-border" aria-hidden="true"></div>
-              <input type="password" id="password" name="password" placeholder=" " autocomplete="current-password" required />
-              <label for="password">Contraseña</label>
-              <button type="button" class="auth-password-toggle" data-toggle-password="password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
-            </div>
-            <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
-            <div class="auth-options">
-              <label class="auth-checkbox">
-                <input type="checkbox" id="remember-username" ${rememberChecked ? 'checked' : ''} />
-                <span>Recordar usuario</span>
-              </label>
-              <button type="button" class="auth-link-btn" data-flip-card>¿Olvidaste tu clave?</button>
-            </div>
-            ${suspensionHtml}
-            <button type="submit" class="auth-main-btn"><span>Iniciar sesión</span></button>
-          </form>
-          <div class="auth-switch-area">
-            <span>¿No tienes cuenta?</span>
-            <button type="button" class="auth-switch-circle" data-flip-card aria-label="Ver cómo solicitar acceso">${icon('plus')}</button>
+      <div class="auth-panel auth-login-panel">
+        <div class="auth-logo" aria-hidden="true">${icon('lock')}</div>
+        <h1>Bienvenido</h1>
+        <p class="auth-subtitle">Inicia sesión para continuar en Red Electoral</p>
+        ${staticNotice}
+        <form id="login-form">
+          <div class="auth-input-group">
+            <div class="auth-electric-glow" aria-hidden="true"></div>
+            <div class="auth-electric-border" aria-hidden="true"></div>
+            <input type="text" id="username" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus value="${escapeHtml(resolvedUsername)}" />
+            <label for="username">Usuario</label>
           </div>
-        </div>
-        <div class="auth-panel auth-back-panel" id="auth-back-panel" inert>
-          <div class="auth-logo" aria-hidden="true">${icon('user')}</div>
-          <h1>Acceso privado</h1>
-          <p class="auth-subtitle">Las cuentas se asignan dentro de cada campaña</p>
-          <div class="auth-info-list">
-            <div class="auth-info-item">
-              <strong>Solicitar cuenta</strong>
-              <p>El administrador global, candidato o jefe de campaña crea tu usuario y contraseña temporal desde su panel.</p>
-            </div>
-            <div class="auth-info-item">
-              <strong>Recuperar contraseña</strong>
-              <p>Si olvidaste tu clave, pídele al administrador de tu campaña restablecerla en <em>Equipo y roles</em> o <em>Usuarios y contraseñas</em>.</p>
-            </div>
-            <div class="auth-info-item">
-              <strong>Primer ingreso</strong>
-              <p>Al entrar con una contraseña temporal, el sistema te pedirá definir tu clave personal (mínimo 12 caracteres).</p>
-            </div>
+          <div class="auth-input-group auth-input-with-toggle">
+            <div class="auth-electric-glow" aria-hidden="true"></div>
+            <div class="auth-electric-border" aria-hidden="true"></div>
+            <input type="password" id="password" name="password" placeholder=" " autocomplete="current-password" required />
+            <label for="password">Contraseña</label>
+            <button type="button" class="auth-password-toggle" data-toggle-password="password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
           </div>
-          <button type="button" class="auth-main-btn" data-flip-card><span>Volver al acceso</span></button>
-          <div class="auth-switch-area">
-            <span>¿Ya tienes cuenta?</span>
-            <button type="button" class="auth-switch-circle" data-flip-card aria-label="Volver al inicio de sesión">${icon('back')}</button>
+          <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+          <div class="auth-options">
+            <label class="auth-checkbox">
+              <input type="checkbox" id="remember-username" ${rememberChecked ? 'checked' : ''} />
+              <span>Recordar usuario</span>
+            </label>
+            <button type="button" class="auth-link-btn" id="auth-forgot-btn" aria-expanded="false" aria-controls="auth-forgot-note">¿Olvidaste tu clave?</button>
           </div>
-        </div>
+          <div class="auth-help-note" id="auth-forgot-note" hidden>
+            Si olvidaste tu contraseña, pídele al administrador de tu campaña restablecerla en <strong>Equipo y roles</strong> o <strong>Usuarios y contraseñas</strong>.
+          </div>
+          ${suspensionHtml}
+          <button type="submit" class="auth-main-btn"><span>Iniciar sesión</span></button>
+        </form>
       </div>
     </div>
     <p class="auth-quiet-footer">Red Electoral · Organización de campaña</p>
   </section>`;
 
-  const card = document.querySelector('#auth-card');
-  const frontPanel = document.querySelector('#auth-front-panel');
-  const backPanel = document.querySelector('#auth-back-panel');
-  document.querySelectorAll('[data-flip-card]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!card) return;
-      const flipped = card.classList.toggle('flipped');
-      frontPanel?.toggleAttribute('inert', flipped);
-      backPanel?.toggleAttribute('inert', !flipped);
-    });
+  const forgotBtn = document.querySelector('#auth-forgot-btn');
+  const forgotNote = document.querySelector('#auth-forgot-note');
+  forgotBtn?.addEventListener('click', () => {
+    if (!forgotNote) return;
+    const willOpen = forgotNote.hidden;
+    forgotNote.hidden = !willOpen;
+    forgotBtn.setAttribute('aria-expanded', String(willOpen));
   });
   document.querySelector('#login-form')?.addEventListener('submit', login);
   bindPasswordToggles();
