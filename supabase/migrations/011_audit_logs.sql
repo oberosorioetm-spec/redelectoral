@@ -16,5 +16,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_campaign ON audit_logs(campaign_id, created_at DESC);
 
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE audit_logs TO service_role;
 GRANT USAGE, SELECT ON SEQUENCE audit_logs_id_seq TO service_role;

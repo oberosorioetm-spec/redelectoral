@@ -26,3 +26,5 @@ CREATE TABLE IF NOT EXISTS supporters (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (campaign_id, document_number)
 );
+
+ALTER TABLE public.supporters ENABLE ROW LEVEL SECURITY;

@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS public.witness_assignments (
   UNIQUE (campaign_id, witness_user_id)
 );
 
+ALTER TABLE public.polling_stations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.witness_assignments ENABLE ROW LEVEL SECURITY;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   public.polling_stations,
   public.witness_assignments

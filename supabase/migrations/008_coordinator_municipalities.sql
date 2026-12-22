@@ -11,3 +11,5 @@ SELECT id, municipality_id
 FROM users
 WHERE role = 'coordinator' AND municipality_id IS NOT NULL
 ON CONFLICT DO NOTHING;
+
+ALTER TABLE public.coordinator_municipalities ENABLE ROW LEVEL SECURITY;
