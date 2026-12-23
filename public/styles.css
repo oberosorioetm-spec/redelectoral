@@ -1876,7 +1876,19 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   align-items: stretch;
 }
 .doc-lookup-row input { flex: 1 1 auto; min-width: 0; }
-.doc-lookup-row .button { flex: none; white-space: nowrap; }
+.doc-lookup-row .button { flex: none; white-space: nowrap; min-height: 52px; }
+.doc-lookup-section { max-width: 820px; }
+.doc-lookup-result { display: grid; gap: 16px; }
+.doc-lookup-status-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.doc-lookup-status-row h2 { margin: 0 0 4px; font-size: 20px; font-weight: 660; letter-spacing: -.02em; }
+.doc-lookup-status-row p { margin: 0; color: var(--subtle); font-size: 14px; line-height: 1.5; }
+.doc-lookup-grid { margin-top: 0; }
 .api-lookup-banner {
   margin-top: 12px;
   padding: 14px 16px;

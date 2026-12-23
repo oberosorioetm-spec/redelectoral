@@ -11,6 +11,7 @@ let adminUserCampaignFilter = 'all';
 let adminUserAction = null; // null | { type: 'create', campaignId: number } | { type: 'reset', userId: number }
 let apiDraft = null;
 let apiProbeResult = null;
+let docLookupState = { query: '', loading: false, result: null, error: '' };
 let newMemberRole = 'coordinator';
 let teamRoleFilter = 'all';
 let teamCreateOpen = false;
@@ -81,6 +82,7 @@ function resetSessionUiState() {
   activeNav = null;
   apiDraft = null;
   apiProbeResult = null;
+  docLookupState = { query: '', loading: false, result: null, error: '' };
   mobileSidebarOpen = false;
   closeFocusOverlay();
 }
@@ -576,6 +578,7 @@ function getRoleNavItems() {
       { id: 'users', label: 'Usuarios y contraseñas', icon: 'people', live: true, badge: totalUsers !== null ? String(totalUsers) : null },
       { id: 'api-config', label: 'Conexión API', icon: 'shield', live: true, badge: apiReady ? 'Lista' : null },
       { id: 'api-usage', label: 'Uso de la API', icon: 'target', live: true },
+      { id: 'doc-lookup', label: 'Consulta de documento', icon: 'search', live: true },
     ];
   }
   if (role === 'candidate') {
@@ -601,6 +604,7 @@ function getRoleNavItems() {
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: true, badge: String(stationsCount) },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
+      { id: 'doc-lookup', label: 'Consulta de documento', icon: 'search', live: true },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(witnessesTotal) },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
@@ -617,6 +621,7 @@ function getRoleNavItems() {
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: true, badge: String(stationsCount) },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
+      { id: 'doc-lookup', label: 'Consulta de documento', icon: 'search', live: true },
       { id: 'goals', label: 'Metas', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
       { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(witnessesTotal) },
@@ -630,6 +635,7 @@ function getRoleNavItems() {
     return [
       { id: 'zone', label: 'Mi municipio y líderes', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
+      { id: 'doc-lookup', label: 'Consulta de documento', icon: 'search', live: true },
       { id: 'goals', label: 'Metas de zona', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'witnesses', label: 'Testigos', icon: 'shield', live: true, badge: String(coordWitnessCount) },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
@@ -643,6 +649,7 @@ function getRoleNavItems() {
     return [
       { id: 'territory', label: 'Mi territorio', icon: 'pin', live: true },
       { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: true, badge: String(eligibleSupporters) },
+      { id: 'doc-lookup', label: 'Consulta de documento', icon: 'search', live: true },
       { id: 'goals', label: 'Mi meta', icon: 'target', live: true, badge: goalsPctBadge },
       { id: 'sweep', label: 'Barrido electoral', icon: 'check', live: true, badge: sweepBadge },
     ];
@@ -861,6 +868,7 @@ function render() {
   if (!mayHaveOverlay) closeFocusOverlay();
   document.body.classList.toggle('fast-render', !nextRenderAnimate);
 
+  if (activeNav === 'doc-lookup') return renderDocumentLookup();
   if (state.user.role === 'global_admin') return renderAdmin();
   if (state.user.role === 'candidate') return renderCandidate();
   if (state.user.role === 'chief') return renderManagementDashboard();
@@ -4185,6 +4193,10 @@ function renderSupporterOverlayForm() {
         ${res ? `
           <div class="api-lookup-preview">
             ${res.fullName ? `<span class="glass-chip">Nombre: <strong>${escapeHtml(res.fullName)}</strong></span>` : ''}
+            ${res.firstName ? `<span class="glass-chip">Nombres: <strong>${escapeHtml(res.firstName)}</strong></span>` : ''}
+            ${res.lastName ? `<span class="glass-chip">Apellidos: <strong>${escapeHtml(res.lastName)}</strong></span>` : ''}
+            ${res.age ? `<span class="glass-chip">Edad: <strong>${escapeHtml(res.age)}</strong></span>` : ''}
+            ${res.department ? `<span class="glass-chip">Departamento: <strong>${escapeHtml(res.department)}</strong></span>` : ''}
             ${res.municipalityName ? `<span class="glass-chip">Municipio: <strong>${escapeHtml(res.municipalityName)}</strong></span>` : ''}
             ${res.pollingPlace ? `<span class="glass-chip">Puesto: <strong>${escapeHtml(res.pollingPlace)}</strong></span>` : ''}
             ${res.pollingTable ? `<span class="glass-chip">Mesa: <strong>${escapeHtml(res.pollingTable)}</strong></span>` : ''}
@@ -5993,6 +6005,177 @@ function renderWitnessDashboard() {
 
   document.querySelector('#witness-go-sweep')?.addEventListener('click', () => {
     activeNav = 'sweep';
+    nextRenderAnimate = true;
+    render();
+  });
+}
+
+/* ================= Dedicated Document Lookup Section ================= */
+function openSupporterFromLookup(doc, res) {
+  openSupporterCreateOverlay();
+  supporterOverlay.draft.documentNumber = doc || '';
+  if (res) {
+    if (res.fullName) supporterOverlay.draft.fullName = res.fullName;
+    if (res.pollingPlace) supporterOverlay.draft.pollingPlace = res.pollingPlace;
+    if (res.pollingTable) supporterOverlay.draft.pollingTable = res.pollingTable;
+    if (res.municipalityName) {
+      const munis = state.territories?.municipalities || [];
+      const match = munis.find((m) => m.name.trim().toLocaleLowerCase('es-CO') === res.municipalityName.trim().toLocaleLowerCase('es-CO'));
+      if (match) supporterOverlay.draft.municipalityId = String(match.id);
+    }
+    supporterOverlay.draft.apiLookupStatus = res.pollingPlace && res.pollingTable ? 'found' : 'partial';
+    supporterOverlay.draft.apiResultConfirmed = true;
+    supporterOverlay.lookup = {
+      ok: true,
+      status: supporterOverlay.draft.apiLookupStatus,
+      candidateResult: res,
+      message: 'Datos cargados desde Consulta de documento.',
+    };
+  }
+  activeNav = 'supporters';
+  nextRenderAnimate = true;
+  render();
+}
+
+function renderDocumentLookup() {
+  const canRegister = ['candidate', 'chief', 'coordinator', 'leader'].includes(state.user.role) && Boolean(state.campaign);
+  const { query, loading, result, error } = docLookupState;
+
+  const statusTone = (st) => {
+    if (st === 'found') return { cls: 'pill-green', label: 'Datos verificados · Disponible' };
+    if (st === 'partial') return { cls: 'pill-blue', label: 'Resultado parcial · Disponible' };
+    if (st === 'duplicate') return { cls: 'pill-amber', label: 'Ya registrado en la campaña' };
+    if (st === 'not_found') return { cls: 'pill-green', label: 'Disponible para registro' };
+    if (st === 'ambiguous') return { cls: 'pill-amber', label: 'Resultado ambiguo' };
+    if (st === 'not_configured') return { cls: 'pill-amber', label: 'API sin configurar' };
+    return { cls: 'pill-red', label: 'Sin respuesta' };
+  };
+
+  let resultHtml = '';
+  if (loading) {
+    resultHtml = `<div class="glass-card doc-lookup-result anim-rise" data-glass>
+      <div class="doc-lookup-status-row">
+        <strong>Consultando documento ${escapeHtml(query)}…</strong>
+        <span class="pill pill-blue">En curso</span>
+      </div>
+      <p class="field-hint">Verificando duplicados en la campaña y consultando la fuente electoral configurada.</p>
+    </div>`;
+  } else if (error) {
+    resultHtml = `<div class="glass-card doc-lookup-result anim-rise" data-glass>
+      <div class="doc-lookup-status-row">
+        <strong>No se pudo completar la consulta</strong>
+        <span class="pill pill-red">Error</span>
+      </div>
+      <p class="form-error" role="alert" style="margin:8px 0 0">${escapeHtml(error)}</p>
+    </div>`;
+  } else if (result) {
+    const tone = statusTone(result.status);
+    const ex = result.existingSupporter;
+    const cand = result.candidateResult;
+    const fields = cand ? [
+      ['Documento', result.documentNumber || query],
+      ['Nombre completo', cand.fullName],
+      ['Nombres', cand.firstName],
+      ['Apellidos', cand.lastName],
+      ['Edad', cand.age ? `${cand.age} años` : null],
+      ['Departamento', cand.department],
+      ['Municipio', cand.municipalityName],
+      ['Puesto de votación', cand.pollingPlace],
+      ['Mesa', cand.pollingTable],
+    ].filter(([, v]) => v) : [];
+
+    const existingFields = ex ? [
+      ['Documento', ex.documentNumber],
+      ['Nombre completo', ex.fullName],
+      ['Estado', ({ verified: 'Verificado', pending: 'Pendiente', invalid: 'Inválido', retired: 'Retirado' }[ex.status] || ex.status)],
+      ['Teléfono', ex.phone],
+      ['Municipio', ex.municipalityName],
+      ['Barrio / Vereda', ex.localityName],
+      ['Puesto de votación', ex.pollingPlace],
+      ['Mesa', ex.pollingTable],
+      ['Líder asignado', ex.assignedLeaderName],
+      ['Registrado por', ex.registeredByName],
+    ].filter(([, v]) => v) : [];
+
+    resultHtml = `<div class="glass-card doc-lookup-result anim-rise" data-glass>
+      <div class="doc-lookup-status-row">
+        <div>
+          <h2>Documento ${escapeHtml(result.documentNumber || query)}</h2>
+          <p>${escapeHtml(result.message || '')}</p>
+        </div>
+        <span class="pill ${tone.cls}">${escapeHtml(tone.label)}</span>
+      </div>
+      ${ex ? `<div class="disclosure-details-grid doc-lookup-grid">${existingFields.map(([k, v]) => `<div class="disclosure-detail-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}</div>` : ''}
+      ${!result.duplicate && fields.length > 0 ? `<div class="disclosure-details-grid doc-lookup-grid">${fields.map(([k, v]) => `<div class="disclosure-detail-box"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}</div>` : ''}
+      ${canRegister && !result.duplicate ? `
+        <div class="action-row">
+          <button type="button" class="button button-primary" id="doc-lookup-register-btn">${icon('plus')} Registrar como simpatizante</button>
+        </div>` : ''}
+      ${state.user.role === 'global_admin' && result.status === 'not_configured' ? `
+        <div class="action-row">
+          <button type="button" class="button button-primary" id="doc-lookup-config-btn">${icon('shield')} Ir a Conexión API</button>
+        </div>` : ''}
+    </div>`;
+  }
+
+  renderWithSidebar(`
+    ${pageIntro(
+      'Consulta de documento',
+      'Verifica si una cédula ya pertenece a la campaña y consulta los datos electorales disponibles desde la API configurada.',
+      `${roleLabel(state.user.role)} · Verificación`,
+    )}
+    <div class="dash-stack doc-lookup-section">
+      <section class="glass-card anim-rise" style="--stagger:0" data-glass>
+        <div class="glass-card-head">
+          <div>
+            <h2>Buscar por número de documento</h2>
+            <p>Ingresa la cédula (4 a 30 caracteres alfanuméricos, sin puntos ni espacios).</p>
+          </div>
+        </div>
+        <form id="doc-lookup-form" class="doc-lookup-form">
+          <div class="field">
+            <label for="doc-lookup-input">Número de documento</label>
+            <div class="doc-lookup-row">
+              <input id="doc-lookup-input" name="documentNumber" type="text" inputmode="numeric" maxlength="30" required placeholder="Ej. 1234567890" value="${escapeHtml(query)}" autocomplete="off" />
+              <button type="submit" class="button button-primary" ${loading ? 'disabled' : ''}>${icon('search')} ${loading ? 'Consultando…' : 'Consultar'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+      ${resultHtml}
+    </div>
+  `);
+
+  document.querySelector('#doc-lookup-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const rawDoc = String(new FormData(event.currentTarget).get('documentNumber') || '').trim();
+    const cleaned = rawDoc.replace(/[\s.-]+/g, '').toUpperCase();
+    if (!cleaned || cleaned.length < 4) {
+      docLookupState = { query: rawDoc, loading: false, result: null, error: 'Escribe un número de documento válido (mínimo 4 caracteres).' };
+      renderDocumentLookup();
+      return;
+    }
+    docLookupState = { query: cleaned, loading: true, result: null, error: '' };
+    renderDocumentLookup();
+    try {
+      const res = await api('/api/supporters/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ documentNumber: cleaned }),
+      });
+      docLookupState = { query: cleaned, loading: false, result: res, error: '' };
+      renderDocumentLookup();
+    } catch (err) {
+      docLookupState = { query: cleaned, loading: false, result: null, error: err.message || 'No se pudo consultar el documento.' };
+      renderDocumentLookup();
+    }
+  });
+
+  document.querySelector('#doc-lookup-register-btn')?.addEventListener('click', () => {
+    openSupporterFromLookup(docLookupState.result?.documentNumber || docLookupState.query, docLookupState.result?.candidateResult || null);
+  });
+
+  document.querySelector('#doc-lookup-config-btn')?.addEventListener('click', () => {
+    activeNav = 'api-config';
     nextRenderAnimate = true;
     render();
   });
