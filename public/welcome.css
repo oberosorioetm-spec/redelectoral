@@ -23,8 +23,8 @@ body.welcome-active .app-main {
 
 .welcome-root {
   --w-ink: #0a1429;
-  --w-subtle: rgba(10, 20, 41, .68);
-  --w-muted: rgba(10, 20, 41, .46);
+  --w-subtle: rgba(10, 20, 41, .74);
+  --w-muted: rgba(10, 20, 41, .64);
   --w-blue: #007aff;
   --w-blue-deep: #0058cc;
   --w-glass: rgba(255, 255, 255, .56);
@@ -537,6 +537,36 @@ body.welcome-active .app-main {
 }
 .w-cta-banner h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 34px); font-weight: 660; letter-spacing: -.035em; }
 .w-cta-banner p { margin: 0; color: var(--w-subtle); font-size: 14.5px; max-width: 520px; line-height: 1.55; }
+
+/* ---- Clean Landing Footer ---- */
+.w-footer {
+  width: min(1160px, calc(100% - clamp(40px, 7vw, 96px)));
+  margin: 28px auto 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--w-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13.5px;
+  color: #334155;
+}
+.w-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.w-footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: #0058cc;
+  font-weight: 560;
+  text-decoration: none;
+}
+.w-footer-links a:hover { text-decoration: underline; }
 
 /* ---- Scroll & Entrance Reveal Animations ---- */
 [data-reveal] {

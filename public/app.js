@@ -1044,8 +1044,7 @@ function renderWelcome() {
         <h1 id="welcome-title" data-reveal style="--delay:1">Tu campaña, <em>ordenada en cada territorio.</em></h1>
         <p class="w-hero-lead" data-reveal style="--delay:2">Centraliza cuentas, municipios, barrios y veredas en un espacio claro y seguro. Cada persona del equipo conoce su rol y avanza sin fricción.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
-          <a class="w-btn w-btn-primary" href="./?acceso=1">Ingresar al equipo ${icon('arrow')}</a>
-          <a class="w-btn w-btn-glass" href="#plataforma">Explorar la plataforma</a>
+          <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
         </div>
         <div class="w-hero-meta" data-reveal style="--delay:4">
           <span>${icon('shield')} Acceso por rol y clave</span>
@@ -1150,6 +1149,14 @@ function renderWelcome() {
         <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ahora ${icon('arrow')}</a>
       </div>
     </section>
+
+    <footer class="w-footer">
+      <span>Red Electoral · Organización territorial de campaña</span>
+      <nav class="w-footer-links" aria-label="Enlaces legales">
+        <a href="./privacidad.html">Política de privacidad</a>
+        <a href="./terminos.html">Términos y condiciones</a>
+      </nav>
+    </footer>
   </div>`;
 
   bindScrollReveals();
@@ -1230,7 +1237,7 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
         </form>
       </div>
     </div>
-    <p class="auth-quiet-footer">Red Electoral · Organización de campaña</p>
+    <p class="auth-quiet-footer">Red Electoral · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
   </section>`;
 
   const forgotBtn = document.querySelector('#auth-forgot-btn');
@@ -1305,7 +1312,7 @@ function renderPasswordChange(error = '') {
         </div>
       </div>
     </div>
-    <p class="auth-quiet-footer">Red Electoral · Organización de campaña</p>
+    <p class="auth-quiet-footer">Red Electoral · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
   </section>`;
   document.querySelector('#change-password-form')?.addEventListener('submit', changePassword);
   document.querySelector('#auth-logout-btn')?.addEventListener('click', confirmLogout);

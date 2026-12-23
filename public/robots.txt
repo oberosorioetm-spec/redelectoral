@@ -1,3 +1,7 @@
 User-agent: *
+Allow: /
+Allow: /privacidad.html
+Allow: /terminos.html
 Disallow: /api/
 Disallow: /?acceso=1
+Sitemap: https://redelectoral-production.up.railway.app/sitemap.xml

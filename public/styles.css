@@ -11,12 +11,12 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   --ink: #0b132b;
-  --subtle: rgba(11, 19, 43, .68);
-  --muted: rgba(11, 19, 43, .5);
+  --subtle: rgba(11, 19, 43, .74);
+  --muted: rgba(11, 19, 43, .62);
   --ground: #e8f1fb;
   --neu-field-bg: #edf4fc;
   --neu-field-ink: #0a1429;
-  --neu-field-muted: rgba(10, 20, 41, .5);
+  --neu-field-muted: rgba(10, 20, 41, .62);
   --neu-field-radius: 16px;
   --neu-field-shadow: inset 5px 5px 11px rgba(145, 168, 198, .44), inset -5px -5px 11px rgba(255, 255, 255, .95);
   --neu-field-shadow-focus: inset 3px 3px 7px rgba(145, 168, 198, .42), inset -3px -3px 7px rgba(255, 255, 255, .95);
@@ -2493,7 +2493,7 @@ body.auth-active .app-main {
   text-align: center;
   font-size: 13.5px;
   line-height: 1.45;
-  color: #7c858e;
+  color: #4b5563;
 }
 .auth-notice {
   margin: 0 0 18px;
@@ -2648,7 +2648,7 @@ body.auth-active .app-main {
   flex-wrap: wrap;
   gap: 2px 12px;
   margin: -2px 3px 16px;
-  color: #68737f;
+  color: #334155;
   font-size: 13.5px;
 }
 .auth-checkbox {
@@ -2772,8 +2772,68 @@ body.auth-active .app-main {
   z-index: 1;
   margin: 0;
   font-size: 12.5px;
-  color: #7c858e;
+  color: #475569;
   text-align: center;
+}
+.auth-quiet-footer a {
+  color: #0058cc;
+  text-decoration: none;
+  font-weight: 560;
+}
+.auth-quiet-footer a:hover {
+  text-decoration: underline;
+}
+
+/* ---- Essential Cookies Notice Banner ---- */
+.cookie-banner {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(680px, calc(100% - 28px));
+  padding: 14px 16px 14px 20px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  color: #0a1429;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: inset 0 1px 1px #fff, inset 0 0 0 1px rgba(10, 20, 41, .08), 0 18px 44px -18px rgba(12, 42, 92, .32);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+.cookie-banner p {
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #1e293b;
+}
+.cookie-banner a {
+  color: #0058cc;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.cookie-accept-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(180deg, #2590ff 0%, #0066e6 100%);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  flex: none;
+  box-shadow: 0 8px 18px -10px rgba(0, 102, 230, .75);
+}
+.cookie-accept-btn:hover { filter: brightness(1.05); }
+@media (max-width: 480px) {
+  .cookie-banner { padding: 14px 16px; }
+  .cookie-accept-btn { width: 100%; }
 }
 @media (max-width: 440px) {
   .auth-panel {
