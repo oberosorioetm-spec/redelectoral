@@ -1,6 +1,5 @@
 # PRD — Red electoral regional
 
-**Estado:** aprobado por el usuario  
 **Alcance:** una campaña en Colombia, para un departamento o municipio. Uso en computador, tableta y móvil.
 
 ## Para quién es y qué busca

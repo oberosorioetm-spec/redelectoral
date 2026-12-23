@@ -344,7 +344,8 @@ const icon = (name, cls = '') => {
     lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
-    spark: '<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.3 2.5 3.4 5.5 3.4 9s-1.1 6.5-3.4 9c-2.3-2.5-3.4-5.5-3.4-9S9.7 5.5 12 3Z"/>',
     people: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/>',
     logout: '<path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
@@ -556,7 +557,7 @@ async function refreshState() {
   render();
 }
 
-/* ================= Role Navigation Definitions (PRD Aligned) ================= */
+/* Navegación por rol */
 function getRoleNavItems() {
   const role = state?.user?.role;
   const teamCount = state?.team?.length ?? null;
@@ -573,7 +574,7 @@ function getRoleNavItems() {
     const totalUsers = state?.systemOverview?.counts?.totalUsers ?? null;
     const apiReady = Boolean(state?.apiConfig?.baseUrl);
     return [
-      { id: 'dashboard', label: 'Dashboard', icon: 'spark', live: true },
+      { id: 'dashboard', label: 'Dashboard', icon: 'grid', live: true },
       { id: 'campaign', label: 'Campaña', icon: 'globe', live: true },
       { id: 'users', label: 'Usuarios y contraseñas', icon: 'people', live: true, badge: totalUsers !== null ? String(totalUsers) : null },
       { id: 'api-config', label: 'Conexión API', icon: 'shield', live: true, badge: apiReady ? 'Lista' : null },
@@ -584,7 +585,7 @@ function getRoleNavItems() {
   if (role === 'candidate') {
     if (!state.campaign) {
       return [
-        { id: 'setup', label: 'Configuración inicial', icon: 'spark', live: true },
+        { id: 'setup', label: 'Configuración inicial', icon: 'grid', live: true },
         { id: 'team', label: 'Equipo y roles', icon: 'people', live: false, badge: 'Pronto', description: 'Crea el jefe de campaña, coordinadores, líderes y testigos al definir el territorio.' },
         { id: 'territories', label: 'Territorios', icon: 'pin', live: false, badge: 'Pronto', description: 'Disponible al completar el alcance territorial de la campaña.' },
         { id: 'supporters', label: 'Simpatizantes', icon: 'list', live: false, badge: 'Pronto', description: 'Consulta y corrige los simpatizantes registrados en toda la campaña.' },
@@ -599,7 +600,7 @@ function getRoleNavItems() {
     const goalsPctBadge = totalTeamTarget > 0 ? `${Math.round((eligibleSupporters / totalTeamTarget) * 100)}%` : String(eligibleSupporters);
     const auditCount = (state?.auditLogs || []).length;
     return [
-      { id: 'resumen', label: 'Resumen', icon: 'spark', live: true },
+      { id: 'resumen', label: 'Resumen', icon: 'grid', live: true },
       { id: 'team', label: 'Equipo y roles', icon: 'people', live: true, badge: String(totalPeople) },
       { id: 'territories', label: 'Territorios', icon: 'pin', live: true, badge: muniCount !== null ? String(muniCount) : null },
       { id: 'stations', label: 'Puestos y mesas', icon: 'globe', live: true, badge: String(stationsCount) },
@@ -660,21 +661,7 @@ function getRoleNavItems() {
   ];
 }
 
-/* ================= Unified Liquid Glass Motion Engine ================= */
-let sheenBound = false;
-function bindGlobalGlassSheen() {
-  if (sheenBound) return;
-  sheenBound = true;
-  document.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch' || prefersReducedMotion()) return;
-    const target = event.target.closest?.('[data-glass], .w-bento-card');
-    if (!target) return;
-    const rect = target.getBoundingClientRect();
-    target.style.setProperty('--mx', `${(event.clientX - rect.left).toFixed(1)}px`);
-    target.style.setProperty('--my', `${(event.clientY - rect.top).toFixed(1)}px`);
-  }, { passive: true });
-}
-
+/* Animaciones sutiles */
 function bindScrollReveals() {
   const els = document.querySelectorAll('[data-reveal]');
   if (!els.length) return;
@@ -691,25 +678,6 @@ function bindScrollReveals() {
     }
   }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
   els.forEach((el) => io.observe(el));
-}
-
-function bindTiltShowcase() {
-  const card = document.querySelector('.w-showcase');
-  if (!card || prefersReducedMotion()) return;
-  card.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch') return;
-    const rect = card.getBoundingClientRect();
-    const px = (event.clientX - rect.left) / rect.width;
-    const py = (event.clientY - rect.top) / rect.height;
-    const rx = (0.5 - py) * 7;
-    const ry = (px - 0.5) * 9;
-    card.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-    card.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
-    card.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-  });
-  card.addEventListener('pointerleave', () => {
-    card.style.transform = 'rotateX(0deg) rotateY(0deg)';
-  });
 }
 
 function animateCounters() {
@@ -831,7 +799,6 @@ function bindFormValidationAria() {
 
 function render() {
   ensureDisclosureDelegation();
-  bindGlobalGlassSheen();
   bindFormValidationAria();
   const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
   const authMode = (!state?.user && !welcomeMode) || Boolean(state?.user?.mustChangePassword);
@@ -877,7 +844,7 @@ function render() {
   return renderWitnessDashboard();
 }
 
-/* ================= Sidebar Shell Wrapper ================= */
+/* Estructura de navegación lateral */
 function renderWithSidebar(mainHtml) {
   const navItems = getRoleNavItems();
   const campaignName = state.campaign?.name || 'Red Electoral';
@@ -1011,8 +978,8 @@ function renderComingSoon(item) {
   });
 }
 
-/* ================= Full-Bleed Liquid Glass Landing ================= */
-const liquidBackdrop = () => `<div class="w-backdrop" aria-hidden="true">
+/* Portada pública */
+const renderBackdrop = () => `<div class="w-backdrop" aria-hidden="true">
   <div class="w-orb w-orb-1"></div>
   <div class="w-orb w-orb-2"></div>
   <div class="w-orb w-orb-3"></div>
@@ -1020,12 +987,14 @@ const liquidBackdrop = () => `<div class="w-backdrop" aria-hidden="true">
 
 function renderWelcome() {
   app.innerHTML = `<div class="welcome-root">
-    ${liquidBackdrop()}
+    ${renderBackdrop()}
 
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
         <a class="w-brand" href="./" aria-label="Red Electoral, inicio">
-          <span class="w-brand-mark">${icon('people')}</span>
+          <span class="w-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 7.75h15.5c.83 0 1.5.67 1.5 1.5v13.5c0 .83-.67 1.5-1.5 1.5H8.25c-.83 0-1.5-.67-1.5-1.5V9.25c0-.83.67-1.5 1.5-1.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M11 12.25h10M11 16h6M11 20l2.2 2.1 5.8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
           <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización de campaña</small></span>
         </a>
         <div class="w-nav-links">
@@ -1040,24 +1009,24 @@ function renderWelcome() {
 
     <section class="w-hero" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <div class="w-eyebrow" data-reveal style="--delay:0">Para campañas que construyen en territorio</div>
-        <h1 id="welcome-title" data-reveal style="--delay:1">Tu campaña, <em>ordenada en cada territorio.</em></h1>
-        <p class="w-hero-lead" data-reveal style="--delay:2">Centraliza cuentas, municipios, barrios y veredas en un espacio claro y seguro. Cada persona del equipo conoce su rol y avanza sin fricción.</p>
+        <div class="w-eyebrow" data-reveal style="--delay:0">Gestión territorial y día electoral</div>
+        <h1 id="welcome-title" data-reveal style="--delay:1">Coordina tu equipo, <em>metas y puestos de votación.</em></h1>
+        <p class="w-hero-lead" data-reveal style="--delay:2">Organiza coordinadores por municipio, líderes por barrio o vereda, registro de simpatizantes con consulta de documento y testigos por mesa.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
           <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
         </div>
         <div class="w-hero-meta" data-reveal style="--delay:4">
-          <span>${icon('shield')} Acceso por rol y clave</span>
+          <span>${icon('shield')} Acceso por rol y campaña</span>
           <span>${icon('pin')} Municipios, barrios y veredas</span>
-          <span>${icon('check')} Listo para móvil, tableta y escritorio</span>
+          <span>${icon('check')} Computador, tableta y móvil</span>
         </div>
       </div>
 
       <div class="w-showcase-wrap" data-reveal style="--delay:2">
         <div class="w-showcase" aria-label="Vista previa de organización territorial">
           <div class="w-showcase-head">
-            <span class="w-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="w-showcase-badge">Campaña regional activa</span>
+            <span class="w-showcase-title">Resumen operativo</span>
+            <span class="w-showcase-badge">Corte departamental</span>
           </div>
           <div class="w-mock-kpis">
             <div class="w-mock-kpi"><span>Municipios</span><strong>12</strong></div>
@@ -1093,23 +1062,23 @@ function renderWelcome() {
 
     <section class="w-section" id="plataforma" aria-labelledby="plataforma-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow">Arquitectura clara</div>
-        <h2 id="plataforma-title">Cada persona sabe exactamente dónde aportar.</h2>
-        <p>Diseñada para la realidad de una campaña en Colombia: permisos estrictos, estructura territorial ordenada y uso inmediato desde cualquier dispositivo.</p>
+        <div class="w-eyebrow">Estructura operativa</div>
+        <h2 id="plataforma-title">Cada rol trabaja sobre su jurisdicción.</h2>
+        <p>Permisos separados por campaña y territorio para proteger la información del equipo y los registros de simpatizantes.</p>
       </div>
-      <div class="w-bento">
-        <article class="w-bento-card" data-glass data-reveal style="--delay:0">
-          <span class="w-bento-ico">${icon('people')}</span>
+      <div class="w-features">
+        <article class="w-feature-card" data-reveal style="--delay:0">
+          <span class="w-feature-ico">${icon('people')}</span>
           <h3>Jerarquía por roles</h3>
           <p>Admin global, candidato, jefe de campaña, coordinadores, líderes y testigos con acceso exactamente a lo que necesitan.</p>
         </article>
-        <article class="w-bento-card" data-glass data-reveal style="--delay:1">
-          <span class="w-bento-ico">${icon('pin')}</span>
+        <article class="w-feature-card" data-reveal style="--delay:1">
+          <span class="w-feature-ico">${icon('pin')}</span>
           <h3>Territorios consistentes</h3>
           <p>Cada coordinador gestiona un municipio y solo puede asignar a sus líderes barrios o veredas dentro de esa jurisdicción.</p>
         </article>
-        <article class="w-bento-card" data-glass data-reveal style="--delay:2">
-          <span class="w-bento-ico">${icon('lock')}</span>
+        <article class="w-feature-card" data-reveal style="--delay:2">
+          <span class="w-feature-ico">${icon('lock')}</span>
           <h3>Seguridad desde el ingreso</h3>
           <p>Usuarios únicos, contraseñas protegidas en el servidor, cambio obligatorio de clave temporal y bloqueo instantáneo de sesiones.</p>
         </article>
@@ -1118,8 +1087,8 @@ function renderWelcome() {
 
     <section class="w-section" id="organizacion" aria-labelledby="organizacion-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow">Puesta en marcha en minutos</div>
-        <h2 id="organizacion-title">De la creación de cuenta al trabajo en campo.</h2>
+        <div class="w-eyebrow">Flujo de trabajo</div>
+        <h2 id="organizacion-title">Tres pasos para operar la campaña.</h2>
       </div>
       <div class="w-steps">
         <article class="w-step-card" data-reveal style="--delay:0">
@@ -1135,7 +1104,7 @@ function renderWelcome() {
         <article class="w-step-card" data-reveal style="--delay:2">
           <span class="w-step-num">3</span>
           <h3>Coordina en territorio</h3>
-          <p>Cada coordinador asigna barrios o veredas a sus líderes y todos operan desde un panel limpio y fluido.</p>
+          <p>Cada coordinador asigna barrios o veredas a sus líderes y hace seguimiento al avance real de metas y mesas.</p>
         </article>
       </div>
     </section>
@@ -1143,10 +1112,10 @@ function renderWelcome() {
     <section class="w-section" data-reveal>
       <div class="w-cta-banner">
         <div>
-          <h2>Listo para organizar tu campaña.</h2>
-          <p>Ingresa con tus credenciales para administrar cuentas, territorios o consultar tu asignación vigente.</p>
+          <h2>Acceso para equipos autorizados.</h2>
+          <p>Ingresa con el usuario asignado por tu campaña para gestionar tu zona o reportar tu mesa.</p>
         </div>
-        <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ahora ${icon('arrow')}</a>
+        <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
       </div>
     </section>
 
@@ -1160,10 +1129,9 @@ function renderWelcome() {
   </div>`;
 
   bindScrollReveals();
-  bindTiltShowcase();
 }
 
-/* ================= Clean Liquid Glass Auth Views ================= */
+/* Autenticación */
 const REMEMBERED_USER_KEY = 'red_electoral_remembered_user';
 
 function getRememberedUsername() {
@@ -1199,7 +1167,7 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
       ? `<p class="form-error" role="alert">${escapeHtml(error)}</p>`
       : '';
   app.innerHTML = `<section class="auth-stage" aria-label="Inicio de sesión">
-    ${liquidBackdrop()}
+    ${renderBackdrop()}
     <a class="auth-back-home" href="./" aria-label="Volver al inicio de Red Electoral">${icon('back')}<span>Red Electoral</span></a>
     <div class="auth-wrapper">
       <div class="auth-panel auth-login-panel">
@@ -1282,7 +1250,7 @@ async function login(event) {
 
 function renderPasswordChange(error = '') {
   app.innerHTML = `<section class="auth-stage" aria-label="Cambio de contraseña">
-    ${liquidBackdrop()}
+    ${renderBackdrop()}
     <div class="auth-wrapper">
       <div class="auth-panel auth-single-panel">
         <div class="auth-logo" aria-hidden="true">${icon('shield')}</div>
@@ -1364,7 +1332,7 @@ function renderShell({ title, description, eyebrow, step, content, campaign = st
   renderWithSidebar(`${pageIntro(title, description, eyebrow, `${icon('clock', 'meta-clock')} Configuración inicial`)}<div class="setup-layout"><section class="workspace anim-rise" style="--stagger:1" data-glass>${stepsBar(step)}<div class="step-content">${content}</div></section>${sidePanel(campaign, candidate, chief)}</div>`);
 }
 
-/* ================= Admin Global (Dueño del sistema) ================= */
+/* Administración global */
 function getAdminOverview() {
   if (state.systemOverview) return state.systemOverview;
   const accounts = [];
@@ -2285,7 +2253,7 @@ async function updateOwnAdminPassword(event) {
   }
 }
 
-/* ================= Admin Global: Conexión API (#14) & Uso (#38) ================= */
+/* Administración global: conexión API y métricas de uso */
 function getApiDraft() {
   const saved = state.apiConfig;
   if (!apiDraft) {
@@ -2397,7 +2365,7 @@ function renderAdminApiConfig() {
                 </div>
                 <p class="form-error" id="api-test-error" role="alert" hidden></p>
                 <div class="action-row">
-                  <button class="button button-primary" type="submit">${icon('spark')} Probar conexión ahora</button>
+                  <button class="button button-primary" type="submit">${icon('activity')} Probar conexión ahora</button>
                 </div>
               </form>`}
         </section>
@@ -2481,7 +2449,7 @@ function renderAdminApiConfig() {
       showToast(res.result.status === 'ok' ? 'Conexión verificada' : 'La prueba reportó un error');
     } catch (error) {
       btn.disabled = false;
-      btn.innerHTML = `${icon('spark')} Probar conexión ahora`;
+      btn.innerHTML = `${icon('activity')} Probar conexión ahora`;
       errEl.hidden = false;
       errEl.textContent = error.message;
     }
@@ -2562,7 +2530,7 @@ function renderAdminApiUsage() {
   animateCounters();
 }
 
-/* ================= Candidate Setup & Dashboard ================= */
+/* Configuración y panel de candidato */
 function renderCandidate(error = '') {
   if (!state.campaign) return renderCampaignForm(error);
   renderManagementDashboard();
@@ -2769,7 +2737,7 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
   `;
 }
 
-/* ================= Sprint 2: Candidate & Chief Liquid Glass Workspace ================= */
+/* Panel de candidato y jefe de campaña */
 function renderManagementDashboard() {
   const isCandidate = state.user.role === 'candidate';
   const isChief = state.user.role === 'chief';
@@ -3785,7 +3753,7 @@ function bindTerritoriesTabEvents() {
   });
 }
 
-/* ================= Sprint 2: Coordinator Dashboard (#7 & #8) ================= */
+/* Panel de coordinador */
 function renderCoordinatorDashboard() {
   if (activeNav === 'supporters') {
     const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
@@ -3896,7 +3864,7 @@ function renderCoordinatorDashboard() {
   animateCounters();
 }
 
-/* ================= Sprint 2: Leader & Witness Dashboards ================= */
+/* Paneles de líder y testigo */
 function renderLeaderDashboard() {
   if (activeNav === 'supporters') {
     const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
@@ -3949,7 +3917,7 @@ function renderLeaderDashboard() {
   });
 }
 
-/* ================= Sprint 3: Simpatizantes Module (#11–#22) ================= */
+/* Módulo de simpatizantes */
 function supporterStatusLabel(status) {
   if (status === 'verified') return { text: 'Verificado', tone: 'pill-green' };
   if (status === 'invalid') return { text: 'Inválido', tone: 'pill-red' };
@@ -4498,7 +4466,7 @@ function bindSupportersEvents() {
   }));
 }
 
-/* ================= Sprint 3: Metas Module (#23 & #24) ================= */
+/* Módulo de metas */
 function computeGoalStats(supportersList, rawTarget) {
   const target = Math.max(0, Number(rawTarget || 0));
   let verified = 0;
@@ -5027,7 +4995,7 @@ function bindGoalsEvents() {
   }));
 }
 
-/* ================= Sprint 4: Auditoría y Reportes (#26, #36, #37) ================= */
+/* Auditoría y reportes */
 function auditEntityMeta(entityType) {
   if (entityType === 'supporter') return { label: 'Simpatizante', tone: 'pill-blue' };
   if (entityType === 'goal') return { label: 'Meta', tone: 'pill-green' };
@@ -5354,7 +5322,7 @@ function renderCoordinatorReportsDashboard() {
   animateCounters();
 }
 
-/* ================= Barrido Electoral (#33, #34) ================= */
+/* Barrido electoral */
 function groupSweepTables(verifiedSupporters) {
   const map = new Map();
   for (const s of verifiedSupporters) {
@@ -5627,7 +5595,7 @@ function renderScopedSweepDashboard({ title, subtitle, eyebrow }) {
   animateCounters();
 }
 
-/* ================= Puestos, Mesas (#10) y Testigos (#29-#32) ================= */
+/* Puestos, mesas y testigos */
 function renderStationsSection({ municipalities, stations }) {
   return `
     <div class="dash-stack">
@@ -6017,7 +5985,7 @@ function renderWitnessDashboard() {
   });
 }
 
-/* ================= Dedicated Document Lookup Section ================= */
+/* Consulta de documento */
 function openSupporterFromLookup(doc, res) {
   openSupporterCreateOverlay();
   supporterOverlay.draft.documentNumber = doc || '';
@@ -6204,7 +6172,7 @@ function bindPasswordToggles() {
   }));
 }
 
-/* ================= Confirmation Modals ================= */
+/* Diálogos de confirmación */
 function bindDialogLightDismissFallback(dialog) {
   if ('closedBy' in HTMLDialogElement.prototype) return;
   const outside = (e) => {

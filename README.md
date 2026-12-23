@@ -1,23 +1,31 @@
 # Red Electoral
 
-Primer corte funcional: configurar una campaña única, crear la cuenta del candidato desde admin global y crear la cuenta del jefe de campaña desde el perfil del candidato.
+Plataforma web para organizar campañas electorales por departamento, municipio, barrio y vereda: gestión de cuentas y roles, metas, registro de simpatizantes con consulta de documento, puestos y mesas, testigos, barrido electoral, auditoría y reportes Excel.
 
 ## Requisitos
 
-- Node.js 22.13 o posterior (incluye la base de datos SQLite usada por esta versión).
+- Node.js `>= 22.13.0`.
 
-## Iniciar en Windows PowerShell
-
-Desde la carpeta del proyecto:
+## Inicio local
 
 ```powershell
-node server.mjs
+npm start
 ```
 
-Abre [http://localhost:4174](http://localhost:4174). En el primer inicio, la consola muestra una sola vez la contraseña generada para la cuenta inicial `admin`. Guárdala en un lugar seguro. Si defines `RED_GLOBAL_ADMIN_USER` y `RED_GLOBAL_ADMIN_PASSWORD` antes del primer inicio, esos datos crearán la cuenta inicial.
+Abre `http://localhost:4174`.
 
-La información se guarda en `.data/campaign.sqlite`. Para elegir otra ubicación antes de iniciar, define `RED_ELECTORAL_DB`. La app no almacena contraseñas temporales en el navegador; estas se guardan en el servidor como claves protegidas y se deben cambiar al primer acceso.
+- **Modo local (SQLite):** sin variables de Supabase, los datos se guardan en `.data/campaign.sqlite` (configurable con `RED_ELECTORAL_DB`). En el primer arranque, la consola imprime una sola vez la contraseña inicial de la cuenta `admin` (o puedes definir `RED_GLOBAL_ADMIN_USER` y `RED_GLOBAL_ADMIN_PASSWORD`).
+- **Modo Supabase Postgres:** define las variables documentadas en `.env.example` (`SUPABASE_URL` y claves de servicio). Nunca coloques claves en `public/`.
 
-Este corte es una instalación local de una sola campaña. Aún no incluye usuarios de coordinador/líder/testigo, conexión con una API electoral real ni funcionamiento sin conexión.
+## Pruebas
 
-El servidor local escucha solo en este computador. Para entrar desde tabletas o móviles será necesario publicar la app en un servidor compartido más adelante.
+```powershell
+npm test
+```
+
+## Estructura principal
+
+- `server.mjs`: punto de entrada HTTP.
+- `lib/`: rutas API, almacenamiento (SQLite / Supabase), seguridad (HTTPS/HSTS, WAF, rate limit) y exportación `.xlsx`.
+- `public/`: interfaz estática (portada, acceso, paneles por rol, páginas legales y `404.html`).
+- `supabase/migrations/`: esquema y políticas RLS por campaña y rol.

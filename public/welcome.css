@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Red Electoral — Apple iOS 27 Liquid Glass Landing Page (Full-Bleed)
-   ========================================================================== */
+/* Portada y fondo compartido */
 
 body.welcome-active {
   background: #eaf2fb;
@@ -44,7 +42,7 @@ body.welcome-active .app-main {
 .welcome-root *, .welcome-root *::before, .welcome-root *::after { box-sizing: border-box; }
 .welcome-root a { color: inherit; text-decoration: none; }
 
-/* ---- Animated Atmospheric Liquid Backdrop ---- */
+/* Fondo ambiental estático */
 .w-backdrop {
   position: fixed;
   inset: 0;
@@ -56,9 +54,8 @@ body.welcome-active .app-main {
 .w-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(72px);
-  will-change: transform;
-  opacity: .74;
+  filter: blur(76px);
+  opacity: .68;
 }
 .w-orb-1 {
   width: 56vw;
@@ -67,8 +64,7 @@ body.welcome-active .app-main {
   max-height: 780px;
   top: -18%;
   left: -10%;
-  background: radial-gradient(circle, rgba(92, 184, 255, .55) 0%, rgba(162, 214, 255, .18) 55%, transparent 75%);
-  animation: orbFloatA 18s ease-in-out infinite alternate;
+  background: radial-gradient(circle, rgba(112, 188, 252, .38) 0%, rgba(168, 214, 255, .14) 55%, transparent 75%);
 }
 .w-orb-2 {
   width: 48vw;
@@ -77,8 +73,7 @@ body.welcome-active .app-main {
   max-height: 680px;
   top: 4%;
   right: -12%;
-  background: radial-gradient(circle, rgba(124, 158, 255, .42) 0%, rgba(186, 218, 255, .16) 55%, transparent 75%);
-  animation: orbFloatB 22s ease-in-out infinite alternate;
+  background: radial-gradient(circle, rgba(140, 192, 248, .28) 0%, rgba(186, 218, 255, .12) 55%, transparent 75%);
 }
 .w-orb-3 {
   width: 52vw;
@@ -87,24 +82,10 @@ body.welcome-active .app-main {
   max-height: 720px;
   bottom: -24%;
   left: 24%;
-  background: radial-gradient(circle, rgba(108, 214, 232, .38) 0%, rgba(190, 230, 255, .14) 55%, transparent 75%);
-  animation: orbFloatC 25s ease-in-out infinite alternate;
+  background: radial-gradient(circle, rgba(176, 212, 250, .24) 0%, rgba(196, 224, 252, .1) 55%, transparent 75%);
 }
 
-@keyframes orbFloatA {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(6%, 8%, 0) scale(1.08); }
-}
-@keyframes orbFloatB {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-7%, 9%, 0) scale(1.06); }
-}
-@keyframes orbFloatC {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(5%, -7%, 0) scale(1.1); }
-}
-
-/* ---- Floating Liquid Glass Pill Navbar ---- */
+/* Barra superior */
 .w-nav-shell {
   position: sticky;
   top: 0;
@@ -182,10 +163,9 @@ body.welcome-active .app-main {
   align-items: center;
 }
 
-/* ---- Liquid Glass Pill Buttons with Specular Sheen ---- */
+/* Botones */
 .w-btn {
   position: relative;
-  overflow: hidden;
   min-height: 46px;
   padding: 0 22px;
   display: inline-flex;
@@ -198,19 +178,9 @@ body.welcome-active .app-main {
   font-size: 13.5px;
   font-weight: 620;
   letter-spacing: -.01em;
-  transition: transform .22s cubic-bezier(.22, 1.35, .45, 1), box-shadow .25s ease, background .22s ease;
+  transition: transform .18s ease, box-shadow .2s ease, background .2s ease;
 }
-.w-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, .36) 48%, transparent 74%);
-  transform: translateX(-125%);
-  transition: transform .65s cubic-bezier(.22, 1, .36, 1);
-  pointer-events: none;
-}
-.w-btn:hover::after { transform: translateX(125%); }
-.w-btn:hover { transform: translateY(-1.5px); }
+.w-btn:hover { transform: translateY(-1px); }
 .w-btn:active { transform: scale(.975); }
 .w-btn svg { width: 16px; height: 16px; }
 
@@ -268,10 +238,7 @@ body.welcome-active .app-main {
 }
 .w-hero-copy h1 em {
   font-style: normal;
-  background: linear-gradient(135deg, #007aff 0%, #24a0ed 52%, #3a5df5 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--w-blue-deep);
 }
 .w-hero-lead {
   max-width: 500px;
@@ -301,30 +268,18 @@ body.welcome-active .app-main {
 .w-hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
 .w-hero-meta svg { width: 15px; height: 15px; color: var(--w-blue); }
 
-/* ---- 3D Tilting Liquid Glass Hero Showcase ---- */
+/* Tarjeta de resumen */
 .w-showcase-wrap {
-  perspective: 1100px;
+  min-width: 0;
 }
 .w-showcase {
   position: relative;
   padding: clamp(16px, 3vw, 24px);
   border-radius: clamp(24px, 4vw, 32px);
-  background: rgba(255, 255, 255, .54);
-  box-shadow: inset 0 1px 1.5px var(--w-rim), inset 0 0 0 1px rgba(255, 255, 255, .62), var(--w-shadow);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  transform-style: preserve-3d;
-  transition: transform .25s cubic-bezier(.22, 1, .36, 1);
-  will-change: transform;
-}
-.w-showcase::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, .5), transparent 62%);
-  pointer-events: none;
-  opacity: .9;
+  background: rgba(255, 255, 255, .66);
+  box-shadow: inset 0 1px 1.5px var(--w-rim), inset 0 0 0 1px rgba(255, 255, 255, .68), var(--w-shadow);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
 }
 .w-showcase-head {
   display: flex;
@@ -333,11 +288,11 @@ body.welcome-active .app-main {
   gap: 12px;
   margin-bottom: 18px;
 }
-.w-dots { display: inline-flex; gap: 6px; }
-.w-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(10, 20, 41, .14); }
-.w-dots i:first-child { background: #ff5f57; }
-.w-dots i:nth-child(2) { background: #febc2e; }
-.w-dots i:nth-child(3) { background: #28c840; }
+.w-showcase-title {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--w-subtle);
+}
 .w-showcase-badge {
   padding: 5px 12px;
   border-radius: 999px;
@@ -402,7 +357,7 @@ body.welcome-active .app-main {
   white-space: nowrap;
 }
 
-/* ---- Sections & Bento Grid ---- */
+/* Secciones */
 .w-section {
   width: min(1160px, calc(100% - clamp(40px, 7vw, 96px)));
   margin: 0 auto;
@@ -428,37 +383,27 @@ body.welcome-active .app-main {
   line-height: 1.62;
 }
 
-.w-bento {
+.w-features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 18px;
 }
-.w-bento-card {
+.w-feature-card {
   position: relative;
-  overflow: hidden;
   padding: clamp(20px, 3vw, 26px);
   border-radius: 26px;
   background: var(--w-glass);
   box-shadow: inset 0 1px 1px var(--w-rim), inset 0 0 0 1px rgba(255, 255, 255, .58), var(--w-shadow);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
-  transition: transform .3s cubic-bezier(.22, 1, .36, 1), background .25s ease, box-shadow .3s ease;
+  transition: transform .22s ease, background .22s ease, box-shadow .22s ease;
 }
-.w-bento-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .55), transparent 64%);
-  opacity: 0;
-  transition: opacity .3s ease;
-  pointer-events: none;
-}
-.w-bento-card:hover::before { opacity: 1; }
-.w-bento-card:hover {
-  transform: translateY(-4px);
+.w-feature-card:hover {
+  transform: translateY(-1px);
   background: rgba(255, 255, 255, .74);
+  box-shadow: inset 0 1px 1px var(--w-rim), inset 0 0 0 1px rgba(0, 122, 255, .14), var(--w-shadow);
 }
-.w-bento-ico {
+.w-feature-ico {
   width: 44px;
   height: 44px;
   display: grid;
@@ -469,9 +414,9 @@ body.welcome-active .app-main {
   background: rgba(0, 122, 255, .1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);
 }
-.w-bento-ico svg { width: 21px; height: 21px; }
-.w-bento-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 640; letter-spacing: -.02em; }
-.w-bento-card p { margin: 0; color: var(--w-subtle); font-size: 14.5px; line-height: 1.6; }
+.w-feature-ico svg { width: 21px; height: 21px; }
+.w-feature-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 640; letter-spacing: -.02em; }
+.w-feature-card p { margin: 0; color: var(--w-subtle); font-size: 14.5px; line-height: 1.6; }
 
 /* ---- Workflow 3-Step Strip ---- */
 .w-steps {
@@ -555,16 +500,16 @@ body.welcome-active .app-main {
 }
 .w-footer-links a:hover { text-decoration: underline; }
 
-/* ---- Scroll & Entrance Reveal Animations ---- */
+/* Aparición al hacer scroll */
 [data-reveal] {
   opacity: 0;
-  transform: translateY(22px) scale(.985);
-  transition: opacity .68s cubic-bezier(.22, 1, .36, 1), transform .68s cubic-bezier(.22, 1, .36, 1);
-  transition-delay: calc(var(--delay, 0) * 75ms);
+  transform: translateY(10px);
+  transition: opacity .35s ease-out, transform .35s ease-out;
+  transition-delay: calc(var(--delay, 0) * 50ms);
 }
 [data-reveal].is-visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
 }
 
 @media (max-width: 960px) {
@@ -593,7 +538,6 @@ body.welcome-active .app-main {
   .w-btn-sm svg { width: 14px; height: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .w-orb, .w-nav { animation: none !important; }
+  .w-nav { animation: none !important; }
   [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .w-btn::after { display: none; }
 }

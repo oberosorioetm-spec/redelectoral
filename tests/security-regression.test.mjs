@@ -44,7 +44,7 @@ const cookieFrom = (res) => {
   return first.split(';')[0];
 };
 
-test('Decepticon audit: getClientIp & isRequestHttps resist header spoofing', () => {
+test('Security regression: getClientIp & isRequestHttps resist header spoofing', () => {
   const spoofReq = {
     socket: { remoteAddress: '10.0.0.9', encrypted: false },
     headers: {
@@ -64,7 +64,7 @@ test('Decepticon audit: getClientIp & isRequestHttps resist header spoofing', ()
   assert.equal(isRequestHttps(badCfVisitor, 'cloudflare'), false);
 });
 
-test('Decepticon audit: mustChangePassword blocks /api/state, wildcard login rejected, cookie URIError handled, cross-campaign coordinator & suspension isolation', async () => {
+test('Security regression: mustChangePassword blocks /api/state, wildcard login rejected, cookie URIError handled, cross-campaign coordinator & suspension isolation', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'red-electoral-audit-'));
   const app = createApp({
     dbPath: join(dir, 'campaign.sqlite'),
@@ -209,7 +209,7 @@ test('Decepticon audit: mustChangePassword blocks /api/state, wildcard login rej
   }
 });
 
-test('Decepticon audit: renderGoalMemberCard escapes displayName and xlsx strips control chars before formula check', () => {
+test('Security regression: renderGoalMemberCard escapes displayName and xlsx strips control chars before formula check', () => {
   const js = readFileSync(join(import.meta.dirname, '..', 'public', 'app.js'), 'utf8');
   assert.ok(js.includes('${escapeHtml(l.displayName)}: ${ls.eligible}/${ls.target}'), 'Expected escapeHtml on l.displayName');
 

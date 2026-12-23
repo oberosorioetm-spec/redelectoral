@@ -40,7 +40,7 @@ Tareas pequeñas y ordenadas por prioridad. **[MVP]** marca las tareas necesaria
 
 ## En curso
 
-_(Vacío: el Sprint 2 terminó y queda pendiente de tu prueba.)_
+_(Sin tareas en curso.)_
 
 ## Terminado
 
