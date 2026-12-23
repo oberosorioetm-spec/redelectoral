@@ -4572,7 +4572,7 @@ function renderGoalMemberCard(member, allSupporters, allLeaders, { canEdit = tru
         <span>Avance de líderes a cargo (${childLeaders.length})</span>
         <strong>${childLeaders.map((l) => {
           const ls = computeGoalStats(getMemberSupporters(l, allSupporters, allLeaders), l.goalTarget);
-          return `${l.displayName}: ${ls.eligible}/${ls.target}`;
+          return `${escapeHtml(l.displayName)}: ${ls.eligible}/${ls.target}`;
         }).join(' · ')}</strong>
       </div>`
     : '';

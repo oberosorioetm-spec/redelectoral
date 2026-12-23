@@ -42,7 +42,7 @@ async function startSecuredApp(extraOptions = {}) {
 }
 
 test('Mandatory HTTPS redirects GET/HEAD, blocks mutating HTTP, exempts /api/health, and sends HSTS + Secure cookie', async () => {
-  const env = await startSecuredApp({ enforceHttps: true });
+  const env = await startSecuredApp({ enforceHttps: true, trustProxy: '1' });
   try {
     const redirectRes = await rawReq(env.port, {
       method: 'GET',
