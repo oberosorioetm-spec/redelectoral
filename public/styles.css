@@ -219,10 +219,8 @@ body.has-sidebar .topbar-inner {
   height: 8px;
   border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, .2);
   flex: none;
 }
-.live-pill[data-status="live"] .live-dot { animation: livePulse 2.2s ease-in-out infinite; }
 .live-pill.is-updated {
   color: #064e3b;
   background: rgba(209, 250, 229, .86);
@@ -230,11 +228,7 @@ body.has-sidebar .topbar-inner {
   transition: background .25s ease, box-shadow .25s ease, color .25s ease;
 }
 .live-pill[data-status="connecting"] .live-dot,
-.live-pill[data-status="reconnecting"] .live-dot { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .2); }
-@keyframes livePulse {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(16, 185, 129, .24); transform: scale(1); }
-  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, .08); transform: scale(1.08); }
-}
+.live-pill[data-status="reconnecting"] .live-dot { background: #f59e0b; }
 .header-user-pill {
   display: inline-flex;
   align-items: center;

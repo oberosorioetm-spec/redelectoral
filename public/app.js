@@ -1040,7 +1040,7 @@ function renderWelcome() {
 
     <section class="w-hero" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <div class="w-eyebrow" data-reveal style="--delay:0"><span class="w-pulse-dot"></span> Para campañas que construyen en territorio</div>
+        <div class="w-eyebrow" data-reveal style="--delay:0">Para campañas que construyen en territorio</div>
         <h1 id="welcome-title" data-reveal style="--delay:1">Tu campaña, <em>ordenada en cada territorio.</em></h1>
         <p class="w-hero-lead" data-reveal style="--delay:2">Centraliza cuentas, municipios, barrios y veredas en un espacio claro y seguro. Cada persona del equipo conoce su rol y avanza sin fricción.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
@@ -1093,7 +1093,7 @@ function renderWelcome() {
 
     <section class="w-section" id="plataforma" aria-labelledby="plataforma-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow"><span class="w-pulse-dot"></span> Arquitectura clara</div>
+        <div class="w-eyebrow">Arquitectura clara</div>
         <h2 id="plataforma-title">Cada persona sabe exactamente dónde aportar.</h2>
         <p>Diseñada para la realidad de una campaña en Colombia: permisos estrictos, estructura territorial ordenada y uso inmediato desde cualquier dispositivo.</p>
       </div>
@@ -1118,7 +1118,7 @@ function renderWelcome() {
 
     <section class="w-section" id="organizacion" aria-labelledby="organizacion-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow"><span class="w-pulse-dot"></span> Puesta en marcha en minutos</div>
+        <div class="w-eyebrow">Puesta en marcha en minutos</div>
         <h2 id="organizacion-title">De la creación de cuenta al trabajo en campo.</h2>
       </div>
       <div class="w-steps">
