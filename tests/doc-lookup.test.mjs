@@ -173,10 +173,18 @@ test('Consulta de documento: merges nombres+apellidos, computes edad, checks dup
     assert.equal(dupOther.json.duplicate, true);
     assert.equal(dupOther.json.existingSupporter, null);
 
-    // UI contains dedicated Consulta de documento section
+    // UI contains dedicated Consulta de documento section and assisted Registraduría portal helper
     const js = readFileSync(join(import.meta.dirname, '..', 'public', 'app.js'), 'utf8');
     assert.ok(js.includes("id: 'doc-lookup', label: 'Consulta de documento'"));
     assert.ok(js.includes('function renderDocumentLookup()'));
+    assert.ok(js.includes("const REGISTRADURIA_CENSO_URL = 'https://consultacenso.registraduria.gov.co/';"));
+    assert.ok(js.includes('function openRegistraduriaPortal('));
+    assert.ok(js.includes('id="doc-lookup-registraduria-btn"'));
+    assert.ok(js.includes('id="sup-registraduria-btn"'));
+    assert.ok(!js.includes('/back/api/consulta'));
+    assert.ok(!js.includes('captchaToken'));
+    assert.ok(!js.includes('f5avraaaaaaaaaaaaaaaa_session_'));
+    assert.ok(!js.includes('__cf_bm'));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
