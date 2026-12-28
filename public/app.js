@@ -3417,7 +3417,7 @@ function renderCandidateSummaryTab({ campaign, chief, coordinators, leaders, wit
     <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:2" data-glass>
         <div class="glass-card-head">
-          <div><h2>Simpatizantes y electores</h2><p>Resumen consolidado del apoyo registrado en la campaña.</p></div>
+          <div><h2>Simpatizantes y electores</h2></div>
           <span class="pill pill-blue">${supSummary.eligible} elegibles</span>
         </div>
         <div class="grouped-list">
@@ -3551,13 +3551,13 @@ function renderManagementDashboard() {
                   ? 'Auditoría y reportes'
                   : 'Territorios de campaña';
   const introSub = currentSection === 'resumen'
-    ? 'Resumen simplificado de simpatizantes, electores y avance general de tu campaña.'
+    ? ''
     : currentSection === 'team'
-      ? 'Crea el jefe de campaña, coordinadores, líderes y testigos o administra sus accesos.'
+      ? ''
       : currentSection === 'stations'
-        ? 'Configura puestos de votación y cantidad de mesas por municipio para validar la captura de simpatizantes y asignar testigos.'
+        ? ''
         : currentSection === 'supporters'
-          ? 'Registra personas que aceptaron apoyar, consulta su puesto y mesa en la API electoral o completa sus datos manualmente.'
+          ? ''
           : currentSection === 'goals'
             ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
             : currentSection === 'witnesses'
@@ -3567,7 +3567,7 @@ function renderManagementDashboard() {
                 : currentSection === 'audit'
                   ? 'Resumen ejecutivo por territorio, descargas Excel de campaña y trazabilidad de cambios con autor y fecha.'
                   : campaign?.scope_type === 'municipality'
-                    ? `Administra los barrios y veredas asignados a ${campaign.municipality} para tus líderes.`
+                    ? ''
                     : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
 
   const metricsHtml = currentSection === 'resumen'
@@ -3639,7 +3639,7 @@ function renderManagementDashboard() {
                   : renderTerritoriesTab({ campaign, municipalities, localities, coordinators });
 
   renderWithSidebar(`
-    ${pageIntro(introTitle, introSub, `${roleLabel(state.user.role)} · ${scopeLabel}`)}
+    ${pageIntro(introTitle, introSub, '')}
     ${metricsHtml}
     ${bodyHtml}
   `);
@@ -3823,7 +3823,7 @@ function renderTeamTab({ orderedMembers, coordinators, leaders, witnesses, isCan
   return `<div class="dash-stack">
     <section class="glass-card anim-rise" style="--stagger:2" data-glass>
       <div class="glass-card-head">
-        <div><h2>Equipo de campaña</h2><p>Pulsa un integrante para expandir sus credenciales, territorio y acciones.</p></div>
+        <div><h2>Equipo de campaña</h2></div>
         <div class="grouped-row-end">
           <span class="pill ${totalMembers ? 'pill-blue' : 'pill-amber'}">${totalMembers} ${totalMembers === 1 ? 'cuenta' : 'cuentas'}</span>
           <button class="button button-primary button-sm" type="button" id="toggle-create-member">${icon('plus')} Nuevo integrante</button>
@@ -4285,7 +4285,6 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
         <div class="glass-card-head">
           <div>
             <h2>Barrios y veredas · ${escapeHtml(soleMuni.name)}</h2>
-            <p>Cobertura exclusiva de ${escapeHtml(soleMuni.name)}, ${escapeHtml(campaign?.department || '')}. Los coordinadores trabajan dentro de este municipio.</p>
           </div>
           <div class="grouped-row-end">
             <span class="pill pill-blue">${muniLocs.length} ${muniLocs.length === 1 ? 'ubicación' : 'ubicaciones'}</span>
@@ -4297,7 +4296,6 @@ function renderTerritoriesTab({ campaign, municipalities, localities, coordinato
           ? `<div class="team-list-shell">
               <div class="team-list-empty">
                 <strong>Aún no hay barrios o veredas en ${escapeHtml(soleMuni.name)}</strong>
-                <p>Registra las zonas disponibles de este municipio para asignarlas a tus líderes y organizar la cobertura territorial.</p>
                 ${municipalities.length > 0 ? `<button class="button button-primary button-sm" type="button" data-empty-add-locality style="margin-top:6px">${icon('plus')} Agregar barrio o vereda</button>` : ''}
               </div>
             </div>`
@@ -4828,7 +4826,7 @@ function renderSupportersSection() {
           ? `<div class="team-list-shell">
               <div class="team-list-empty">
                 <strong>${list.length === 0 ? 'Aún no hay simpatizantes registrados' : 'No hay resultados con ese filtro'}</strong>
-                <p>${list.length === 0 ? 'Registra el documento, confirma su aceptación y consulta puesto y mesa.' : 'Ajusta el texto de búsqueda o cambia el filtro de estado.'}</p>
+                ${list.length === 0 ? '' : '<p>Ajusta el texto de búsqueda o cambia el filtro de estado.</p>'}
                 <div class="empty-state-actions">
                   ${list.length === 0
                     ? `<button class="button button-primary button-sm" type="button" data-empty-create-supporter>${icon('plus')} Nuevo simpatizante</button>`
@@ -6408,7 +6406,6 @@ function renderStationsSection({ municipalities, stations }) {
         <div class="glass-card-head">
           <div>
             <h2>Registrar puesto de votación y mesas</h2>
-            <p>Al registrar puestos para un municipio, los simpatizantes y testigos solo podrán usar mesas habilitadas allí.</p>
           </div>
           <span class="pill pill-blue">${stations.length} puestos</span>
         </div>
@@ -6447,7 +6444,6 @@ function renderStationsSection({ municipalities, stations }) {
         <div class="glass-card-head">
           <div>
             <h2>Puestos configurados</h2>
-            <p>Mesas del 1 hasta N disponibles automáticamente en registros y asignación de testigos.</p>
           </div>
           <span class="pill pill-green">${stations.reduce((s, x) => s + Number(x.tablesCount || 0), 0)} mesas</span>
         </div>
