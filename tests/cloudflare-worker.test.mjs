@@ -50,7 +50,7 @@ test('wrangler.jsonc is valid and enables nodejs_compat, assets routing, logs, a
 });
 
 test('Workers bundle files never import node:sqlite, node:fs, or node:dns', () => {
-  for (const relPath of ['lib/supabase-store.mjs', 'lib/app-core.mjs', 'lib/route-guard.mjs', 'lib/mfa.mjs', 'worker.mjs']) {
+  for (const relPath of ['lib/supabase-store.mjs', 'lib/app-core.mjs', 'lib/validation.mjs', 'lib/route-guard.mjs', 'lib/mfa.mjs', 'worker.mjs']) {
     const content = readFileSync(join(ROOT_DIR, relPath), 'utf8');
     assert.doesNotMatch(content, /from\s+['"]node:sqlite['"]/, `${relPath} must not import node:sqlite`);
     assert.doesNotMatch(content, /from\s+['"]node:fs(\/promises)?['"]/, `${relPath} must not import node:fs`);
@@ -58,7 +58,7 @@ test('Workers bundle files never import node:sqlite, node:fs, or node:dns', () =
   }
 
   const topLevelDisallowedRe = /^(?:export\s+)?(?:const|let|var)\s+[^=\n]*=\s*(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(|^(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(/m;
-  for (const relPath of ['worker.mjs', 'lib/app-core.mjs', 'lib/supabase-store.mjs', 'lib/security.mjs', 'lib/route-guard.mjs', 'lib/mfa.mjs', 'lib/xlsx.mjs']) {
+  for (const relPath of ['worker.mjs', 'lib/app-core.mjs', 'lib/supabase-store.mjs', 'lib/security.mjs', 'lib/validation.mjs', 'lib/route-guard.mjs', 'lib/mfa.mjs', 'lib/xlsx.mjs']) {
     const content = readFileSync(join(ROOT_DIR, relPath), 'utf8');
     assert.doesNotMatch(content, topLevelDisallowedRe, `${relPath} must not invoke RNG or timers at module top level`);
   }

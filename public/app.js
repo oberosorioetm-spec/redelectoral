@@ -423,7 +423,18 @@ const icon = (name, cls = '') => {
   return `<svg class="${cls}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
 };
 
-const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const escapeHtml = (value = '') => String(value).replace(/[&<>"'`]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[char]);
+const UNSAFE_INPUT_CHARS_RE = /[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/;
+const hasUnsafeInputChars = (value = '') => typeof value !== 'string' || UNSAFE_INPUT_CHARS_RE.test(value);
+const validateClientPassword = (value = '') => {
+  if (typeof value !== 'string' || value.length < 12 || value.length > 128) {
+    return 'Usa una contraseña de entre 12 y 128 caracteres.';
+  }
+  if (value.trim().length < 12 || hasUnsafeInputChars(value)) {
+    return 'Usa una contraseña de al menos 12 caracteres válidos (sin solo espacios ni caracteres de control).';
+  }
+  return '';
+};
 const roleLabel = (role) => ({
   global_admin: 'Admin global',
   candidate: 'Candidato',
@@ -1904,6 +1915,8 @@ async function changePassword(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const data = Object.fromEntries(new FormData(form));
+  const passErr = validateClientPassword(data.password);
+  if (passErr) return renderPasswordChange(passErr);
   if (data.password !== data.confirmPassword) return renderPasswordChange('Las contraseñas no coinciden.');
   try {
     const result = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ ...data, csrf: state.csrf }) });
@@ -2463,6 +2476,11 @@ function renderAdminCampaign() {
           ? data.municipalitySelect
           : (data.customMunicipality || '').trim();
       const submitBtn = form.querySelector('button[type="submit"]');
+      if (hasUnsafeInputChars(String(data.name || '')) || hasUnsafeInputChars(String(data.candidateName || '')) || hasUnsafeInputChars(String(data.candidateDocument || '')) || hasUnsafeInputChars(String(data.candidatePhone || ''))) {
+        errEl.textContent = 'Los campos contienen caracteres de control no permitidos.';
+        errEl.hidden = false;
+        return;
+      }
       submitBtn.disabled = true;
       try {
         await onSubmit({
@@ -2873,6 +2891,12 @@ async function updateOwnAdminPassword(event) {
   const data = Object.fromEntries(new FormData(form));
   const errEl = document.querySelector('#admin-own-pass-error');
   errEl.hidden = true;
+  const passErr = validateClientPassword(data.password);
+  if (passErr) {
+    errEl.hidden = false;
+    errEl.textContent = passErr;
+    return;
+  }
   if (data.password !== data.confirmPassword) {
     errEl.hidden = false;
     errEl.textContent = 'Las contraseñas no coinciden.';
@@ -4404,6 +4428,11 @@ function bindTerritoriesTabEvents() {
       const coordId = Number(form.dataset.coordMunisForm);
       const municipalityIds = [...form.querySelectorAll('input[name="municipalityIds"]:checked')].map((el) => Number(el.value));
       const submitBtn = form.querySelector('button[type="submit"]');
+      if (hasUnsafeInputChars(String(data.name || '')) || hasUnsafeInputChars(String(data.candidateName || '')) || hasUnsafeInputChars(String(data.candidateDocument || '')) || hasUnsafeInputChars(String(data.candidatePhone || ''))) {
+        errEl.textContent = 'Los campos contienen caracteres de control no permitidos.';
+        errEl.hidden = false;
+        return;
+      }
       submitBtn.disabled = true;
       try {
         await api(`/api/coordinators/${coordId}/municipality`, { method: 'PUT', body: JSON.stringify({ municipalityIds }) });
@@ -5023,6 +5052,11 @@ function bindSupporterOverlayEvents() {
     const errEl = document.querySelector('#supporter-form-error');
     errEl.hidden = true;
     const d = supporterOverlay.draft;
+    if (hasUnsafeInputChars(String(d.fullName || '')) || hasUnsafeInputChars(String(d.documentNumber || '')) || hasUnsafeInputChars(String(d.phone || ''))) {
+      errEl.textContent = 'Los campos contienen caracteres de control no permitidos.';
+      errEl.hidden = false;
+      return;
+    }
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
     try {
