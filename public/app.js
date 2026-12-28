@@ -3165,11 +3165,7 @@ function renderAdminApiUsage() {
   const maxCount = Math.max(1, ...usage.byUser.map((u) => u.queryCount));
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Uso de la API electoral',
-      'Conteo de consultas realizadas por la campaña. Por privacidad, solo se muestra el usuario y la cantidad de consultas.',
-      'Admin global · Métricas de consumo',
-    )}
+    ${pageIntro('Uso de la API electoral', '', '')}
     <div class="metrics-strip">
       <div class="metric-pill anim-rise" style="--stagger:1" data-glass>
         <span>Total de la campaña</span>
@@ -6864,11 +6860,7 @@ function renderDocumentLookup() {
   }
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Consulta de documento',
-      'Verifica si una cédula ya pertenece a la campaña y consulta los datos disponibles mediante la API configurada.',
-      `${roleLabel(state.user.role)} · Verificación`,
-    )}
+    ${pageIntro('Consulta de documento', '', '')}
     <div class="dash-stack doc-lookup-section">
       <section class="glass-card anim-rise" style="--stagger:0" data-glass>
         <div class="glass-card-head">
