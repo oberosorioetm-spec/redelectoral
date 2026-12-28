@@ -6764,12 +6764,19 @@ async function performLogout() {
   showToast('Sesión cerrada');
 }
 
-refreshState().catch(() => {
+refreshState().catch((err) => {
   if (isStaticPreview()) {
     state = { user: null, csrf: null };
     render();
     return;
   }
-  app.innerHTML = `<section class="center-screen"><div class="login-card anim-rise" data-glass><h1>No se pudo conectar</h1><p>Comprueba que la aplicación esté abierta en tu computador y vuelve a cargar esta página.</p><button class="button button-primary" id="retry">Intentar de nuevo</button></div></section>`;
+  const host = String(location.hostname || '').toLowerCase();
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  const message = (err?.status >= 500 && err?.message)
+    ? err.message
+    : (isLocalHost
+      ? 'Comprueba que la aplicación esté abierta en tu computador y vuelve a cargar esta página.'
+      : 'El servicio no respondió en este momento. Verifica la configuración del servidor e inténtalo de nuevo.');
+  app.innerHTML = `<section class="center-screen"><div class="login-card anim-rise" data-glass><h1>No se pudo conectar</h1><p>${escapeHtml(message)}</p><button class="button button-primary" id="retry">Intentar de nuevo</button></div></section>`;
   document.querySelector('#retry').addEventListener('click', () => location.reload());
 });
