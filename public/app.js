@@ -1446,6 +1446,8 @@ function render() {
   const welcomeMode = !isLoginRoute() && !state?.user;
   const authMode = (!state?.user && !welcomeMode) || Boolean(state?.user?.mustChangePassword);
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
+  document.body.classList.remove('boot-pending');
+  delete document.body.dataset.noSession;
   document.body.classList.toggle('welcome-active', welcomeMode);
   document.body.classList.toggle('auth-active', authMode);
   document.body.classList.toggle('has-sidebar', hasSidebar);
@@ -7132,7 +7134,9 @@ async function performLogout() {
   await forceClientSessionClose({ reason: 'logout', broadcast: true });
 }
 
-refreshState().catch((err) => {
+function handleInitialLoadError(err) {
+  document.body.classList.remove('boot-pending');
+  delete document.body.dataset.noSession;
   if (isStaticPreview()) {
     state = { user: null, csrf: null };
     render();
@@ -7147,4 +7151,11 @@ refreshState().catch((err) => {
       : 'El servicio no respondió en este momento. Verifica la configuración del servidor e inténtalo de nuevo.');
   app.innerHTML = `<section class="center-screen"><div class="login-card anim-rise" data-glass><h1>No se pudo conectar</h1><p>${escapeHtml(message)}</p><button class="button button-primary" id="retry">Intentar de nuevo</button></div></section>`;
   document.querySelector('#retry').addEventListener('click', () => location.reload());
-});
+}
+
+if (document.body?.dataset?.noSession === '1' && !isStaticPreview()) {
+  state = { user: null, csrf: null };
+  render();
+} else {
+  refreshState().catch(handleInitialLoadError);
+}

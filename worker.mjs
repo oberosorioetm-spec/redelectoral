@@ -1,6 +1,6 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createAppCore } from './lib/app-core.mjs';
-import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath } from './lib/route-guard.mjs';
+import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath, patchInitialHtml } from './lib/route-guard.mjs';
 
 const WORKER_PORT = 8787;
 
@@ -88,13 +88,31 @@ export default {
     const normalizedPath = normalizeRoutePath(url.pathname);
     const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
 
-    if (isReadMethod && normalizedPath === '/acceso') {
+    if (isReadMethod && (normalizedPath === '/' || normalizedPath === '/index.html' || normalizedPath === '/acceso')) {
       if (env.ASSETS?.fetch) {
         const indexRequest = new Request(new URL('/index.html', url.origin), {
           method: request.method,
           headers: request.headers,
         });
-        return env.ASSETS.fetch(indexRequest);
+        const assetRes = await env.ASSETS.fetch(indexRequest);
+        const finalHeaders = new Headers(assetRes.headers);
+        finalHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        finalHeaders.set('Pragma', 'no-cache');
+        finalHeaders.append('Vary', 'Cookie');
+        if (request.method === 'HEAD' || !assetRes.ok) {
+          return new Response(request.method === 'HEAD' ? null : assetRes.body, {
+            status: assetRes.status,
+            headers: finalHeaders,
+          });
+        }
+        const html = patchInitialHtml(await assetRes.text(), {
+          pathname: url.pathname,
+          searchParams: url.searchParams,
+          cookieHeader: request.headers.get('cookie') || '',
+        });
+        finalHeaders.delete('content-length');
+        finalHeaders.delete('etag');
+        return new Response(html, { status: assetRes.status, headers: finalHeaders });
       }
       return jsonResponse({ error: 'Activos estáticos no disponibles.' }, 503);
     }

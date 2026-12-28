@@ -29,7 +29,7 @@
     <script src="./colombia.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
-  <body>
+  <body class="boot-pending">
     <header class="topbar">
       <div class="topbar-inner" data-glass>
         <a class="brand" href="./" aria-label="Red Electoral, inicio">
@@ -42,7 +42,7 @@
       </div>
     </header>
     <main id="app" class="app-main" aria-live="polite">
-      <div class="initial-loading"><span class="spinner"></span><span>Preparando tu espacio</span></div>
+      <div class="initial-loading" role="status" aria-label="Cargando"><span class="spinner" aria-hidden="true"></span></div>
     </main>
     <div id="form-overlay-root" aria-live="polite"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

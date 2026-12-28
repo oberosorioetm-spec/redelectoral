@@ -139,7 +139,7 @@ body.is-view-transitioning .shell-content .anim-rise * {
 
 /* Barra superior */
 @keyframes topbarDrop {
-  from { opacity: 0; transform: translateY(-6px) scale(.994); }
+  from { opacity: 1; transform: translateY(-4px) scale(.996); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .topbar {
@@ -782,7 +782,7 @@ dialog.modal-dialog[open]::backdrop {
 .button-danger-solid:hover {
   background: linear-gradient(180deg, #e03e44 0%, #be2128 100%);
 }
-.initial-loading { height: 50vh; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--subtle); font-size: 15px; }
+.initial-loading { min-height: 100dvh; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--subtle); font-size: 15px; }
 .spinner { width: 20px; height: 20px; border: 2px solid rgba(0, 122, 255, .18); border-top-color: var(--blue); border-radius: 50%; animation: rotate .8s linear infinite; }
 @keyframes rotate { to { transform: rotate(360deg); } }
 
@@ -2464,18 +2464,32 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .campaign-row-actions, .form-footer-actions, .inline-drawer-actions { grid-template-columns: 1fr; }
 }
 /* Autenticación */
+body.boot-pending,
 html:has(body.auth-active) {
   background: #eaf2fb;
   overflow-x: clip;
+}
+body.boot-pending::before,
+body.boot-pending::after,
+body.auth-active::before,
+body.auth-active::after {
+  display: none;
+}
+body.boot-pending .topbar,
+body.auth-active .topbar {
+  display: none !important;
+}
+body.boot-pending .app-main {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
 }
 body.auth-active {
   background: #eaf2fb;
   color: #0a1429;
   overflow-x: clip;
-}
-body.auth-active::before,
-body.auth-active::after {
-  display: none;
 }
 body.auth-active .app-main {
   max-width: none;
