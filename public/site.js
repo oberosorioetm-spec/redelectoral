@@ -59,39 +59,13 @@
       <div class="cookie-main">
         <p class="cookie-text">Usamos <strong>cookies esenciales</strong> para mantener tu sesión segura y, si lo aceptas, métricas internas agregadas (sin rastreadores publicitarios).</p>
         <div class="cookie-actions">
-          <button type="button" class="cookie-info-btn" id="cookie-info-btn" aria-expanded="false" aria-controls="cookie-details">Más información</button>
+          <a class="cookie-info-btn" id="cookie-info-btn" href="./terminos.html">Más información</a>
           <button type="button" class="cookie-reject-btn" id="cookie-reject-btn">Rechazar</button>
           <button type="button" class="cookie-accept-btn" id="cookie-accept-btn">Aceptar</button>
         </div>
       </div>
-      <div class="cookie-details" id="cookie-details" hidden>
-        <div class="cookie-detail-item">
-          <div class="cookie-detail-head">
-            <strong>Cookies esenciales</strong>
-            <span class="cookie-badge cookie-badge-required">Siempre activas</span>
-          </div>
-          <p>Mantienen tu inicio de sesión seguro (<code>red_session</code> con <code>HttpOnly</code>, <code>SameSite=Strict</code> y <code>Secure</code>) y la protección CSRF.</p>
-        </div>
-        <div class="cookie-detail-item">
-          <div class="cookie-detail-head">
-            <strong>Métricas internas</strong>
-            <span class="cookie-badge cookie-badge-optional">Opcional</span>
-          </div>
-          <p>Conteos agregados de visitas por ruta, sin direcciones IP ni rastreadores de terceros. Solo se activan si eliges <strong>Aceptar</strong>.</p>
-        </div>
-        <a class="cookie-details-link" href="./privacidad.html">Ver Política de privacidad completa</a>
-      </div>
     `;
     document.body.appendChild(banner);
-
-    const infoBtn = banner.querySelector('#cookie-info-btn');
-    const details = banner.querySelector('#cookie-details');
-    infoBtn?.addEventListener('click', () => {
-      const willOpen = details.hidden;
-      details.hidden = !willOpen;
-      infoBtn.setAttribute('aria-expanded', String(willOpen));
-      infoBtn.textContent = willOpen ? 'Ocultar información' : 'Más información';
-    });
 
     banner.querySelector('#cookie-reject-btn')?.addEventListener('click', () => {
       setConsent('rejected');
