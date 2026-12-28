@@ -2651,7 +2651,7 @@ function renderAdminUsers() {
   const filtersCard = `
     <section class="glass-card anim-rise" style="--stagger:0" data-glass>
       <div class="glass-card-head">
-        <div><h2>Filtrar cuentas por campaña y rol</h2><p>Cada campaña agrupa su candidato, jefe de campaña, coordinadores, líderes y testigos.</p></div>
+        <div><h2>Filtrar cuentas por campaña y rol</h2></div>
         <span class="pill pill-blue">${overview.counts.totalUsers} cuentas</span>
       </div>
       <div class="form-grid">
@@ -2698,8 +2698,7 @@ function renderAdminUsers() {
                 `<span class="pill ${isSuspended ? 'pill-amber' : 'pill-green'}">${isSuspended ? 'Suspendida' : 'Activa'}</span><span class="pill pill-blue">${accounts.length} usuario${accounts.length === 1 ? '' : 's'}</span>`,
               )}
               <div class="accordion-body">
-                <div class="action-row" style="margin-top:0;margin-bottom:14px;justify-content:space-between">
-                  <span class="field-hint">Usuarios y credenciales vinculados exclusivamente a esta campaña.</span>
+                <div class="action-row" style="margin-top:0;margin-bottom:14px;justify-content:flex-end">
                   <button class="button button-primary button-sm" type="button" data-open-camp-user="${cid}">${icon('plus')} Agregar usuario</button>
                 </div>
                 ${accounts.length === 0
@@ -2742,11 +2741,7 @@ function renderAdminUsers() {
   ` : '';
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Usuarios y contraseñas',
-      'Organiza las credenciales de candidatos, jefes de campaña, coordinadores, líderes y testigos debajo de cada campaña.',
-      'Admin global · Accesos por campaña',
-    )}
+    ${pageIntro('Usuarios y contraseñas', '', '')}
     <div class="dash-stack">
       ${filtersCard}
       ${campaignGroupsHtml}
@@ -2999,11 +2994,7 @@ function renderAdminApiConfig() {
   } : null);
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Conexión de la API electoral',
-      'Configura el servicio externo de consulta de puesto y mesa y comprueba en vivo la respuesta que devuelve, sin acceder a simpatizantes.',
-      'Admin global · Integración API',
-    )}
+    ${pageIntro('Conexión de la API electoral', '', '')}
     <div class="dash-grid-balanced">
       <section class="glass-card anim-rise" style="--stagger:1" data-glass>
         <div class="glass-card-head">
