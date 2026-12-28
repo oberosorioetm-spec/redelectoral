@@ -3559,13 +3559,13 @@ function renderManagementDashboard() {
         : currentSection === 'supporters'
           ? ''
           : currentSection === 'goals'
-            ? 'Define metas para coordinadores y líderes y consulta el avance con registros elegibles (excluye inválidos y retirados).'
+            ? ''
             : currentSection === 'witnesses'
-              ? 'Asigna cada testigo a una única mesa, registra asistencia (asistió / no asistió) y libera mesas ante inasistencia.'
+              ? ''
               : currentSection === 'sweep'
-                ? 'Marca o desmarca votantes verificados y consulta el conteo automático por puesto y mesa (excluye inválidos y retirados).'
+                ? ''
                 : currentSection === 'audit'
-                  ? 'Resumen ejecutivo por territorio, descargas Excel de campaña y trazabilidad de cambios con autor y fecha.'
+                  ? ''
                   : campaign?.scope_type === 'municipality'
                     ? ''
                     : `Registra municipios de ${campaign?.department || 'la campaña'}, sus barrios o veredas y asigna coordinadores territoriales.`;
@@ -5449,7 +5449,6 @@ function renderManagementGoalsSection({ coordinators, leaders }) {
         <div class="glass-card-head">
           <div>
             <h2>Metas por coordinador y líder</h2>
-            <p>Solo cuentan simpatizantes verificados y pendientes; los inválidos o retirados se excluyen automáticamente.</p>
           </div>
           <span class="pill pill-blue">${allMembers.length} ${allMembers.length === 1 ? 'responsable' : 'responsables'}</span>
         </div>
@@ -5849,7 +5848,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       title: isCoordinator ? 'Simpatizantes de mi zona' : 'Simpatizantes completo',
       desc: isCoordinator
         ? 'Incluye solo registros de tus líderes supervisados o capturados por ti, con puesto, mesa, estado y aceptación.'
-        : 'Listado completo de campaña con cada dato en su columna: documento, contacto, territorio, puesto, mesa y líder.',
+        : '',
       badge: 'Excel',
     },
     {
@@ -5857,7 +5856,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       title: isCoordinator ? 'Metas de mis líderes' : 'Cumplimiento de metas',
       desc: isCoordinator
         ? 'Metas, elegibles válidos, excluidos y porcentaje de tus líderes a cargo.'
-        : 'Comparativo de metas definidas, elegibles, excluidos y porcentaje por coordinador y líder.',
+        : '',
       badge: 'Excel',
     },
     {
@@ -5865,7 +5864,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
       title: isCoordinator ? 'Territorios de mi zona' : 'Resumen territorial',
       desc: isCoordinator
         ? 'Municipios asignados a tu coordinación, barrios/veredas y cobertura de simpatizantes.'
-        : 'Desglose por municipio con barrios/veredas, coordinadores, líderes y simpatizantes elegibles.',
+        : '',
       badge: 'Excel',
     },
   ];
@@ -5880,7 +5879,7 @@ function renderReportDownloadCards({ isCoordinator = false }) {
               <span class="pill pill-blue">${card.badge}</span>
             </div>
             <h3>${escapeHtml(card.title)}</h3>
-            <p>${escapeHtml(card.desc)}</p>
+            ${card.desc ? `<p>${escapeHtml(card.desc)}</p>` : ''}
           </div>
           <button class="button button-primary button-sm" type="button" data-download-report="${card.scope}">${icon('file')} Descargar Excel</button>
         </article>
@@ -5950,7 +5949,6 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
         <div class="glass-card-head">
           <div>
             <h2>Comparación territorial</h2>
-            <p>Pulsa un municipio para revisar sus registros elegibles, verificados, pendientes y líderes activos.</p>
           </div>
           <div class="grouped-row-end">
             <span class="pill pill-blue">${municipalities.length} ${municipalities.length === 1 ? 'municipio' : 'municipios'}</span>
@@ -6009,7 +6007,6 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
         <div class="glass-card-head">
           <div>
             <h2>Auditoría de cambios</h2>
-            <p>Trazabilidad automática de quién modificó cuentas, metas, territorios o simpatizantes.</p>
           </div>
           <span class="pill pill-blue">${logs.length} ${logs.length === 1 ? 'evento' : 'eventos'}</span>
         </div>
@@ -6220,7 +6217,6 @@ function renderSweepSection({ isScopedRole = false } = {}) {
         <div class="glass-card-head">
           <div>
             <h2>Totales automáticos por mesa</h2>
-            <p>Se calculan automáticamente a partir de las marcas de barrido; no se permiten totales manuales.</p>
           </div>
           <div class="grouped-row-end">
             <span class="pill pill-blue">${tables.length} ${tables.length === 1 ? 'mesa' : 'mesas'}</span>
@@ -6288,9 +6284,7 @@ function renderSweepSection({ isScopedRole = false } = {}) {
           ? `<div class="team-list-shell">
               <div class="team-list-empty">
                 <strong>${verified.length === 0 ? 'Sin simpatizantes verificados para barrido' : 'Sin resultados con ese filtro'}</strong>
-                <p>${verified.length === 0
-                  ? 'Verifica puesto y mesa en Simpatizantes para habilitar a tus apoyos en el barrido electoral.'
-                  : 'Cambia la búsqueda o selecciona otra pestaña.'}</p>
+                ${verified.length === 0 ? '' : '<p>Cambia la búsqueda o selecciona otra pestaña.</p>'}
                 ${verified.length === 0 && state.user.role !== 'witness'
                   ? `<div class="empty-state-actions"><button class="button button-primary button-sm" type="button" data-sweep-go-supporters>${icon('list')} Ir a Simpatizantes</button></div>`
                   : verified.length > 0
@@ -6557,9 +6551,7 @@ function renderWitnessManagementSection({ witnesses, stations, assignments, canA
         <div class="glass-card-head">
           <div>
             <h2>${canAssign ? 'Asignación y asistencia de testigos' : 'Asistencia de testigos en tu zona'}</h2>
-            <p>${canAssign
-              ? 'Cada mesa admite un testigo activo. Si marcas "No asistió", la mesa queda disponible para reasignar.'
-              : 'Confirma si el testigo asistió o no asistió a la mesa asignada en tus municipios.'}</p>
+            ${canAssign ? '' : '<p>Confirma si el testigo asistió o no asistió a la mesa asignada en tus municipios.</p>'}
           </div>
           <div class="grouped-row-end">
             <span class="pill pill-blue">${rows.length} ${rows.length === 1 ? 'testigo' : 'testigos'}</span>
