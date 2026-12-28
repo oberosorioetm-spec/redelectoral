@@ -52,6 +52,26 @@ let livePulseTimer = null;
 let liveFallbackTimer = null;
 let livePulseActive = false;
 let liveLifecycleBound = false;
+const DEFAULT_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const IDLE_WARNING_MS = 60 * 1000;
+const ACTIVITY_PING_INTERVAL_MS = 60 * 1000;
+const SESSION_SYNC_STORAGE_KEY = 'red_session_sync_v1';
+let idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS;
+let lastUserActivityAt = Date.now();
+let lastActivityPingAt = 0;
+let idleWarned = false;
+let idleMonitorTimer = null;
+let sessionExpiredLock = false;
+let sessionBroadcastChannel = null;
+let idleListenersBound = false;
+let lastMouseMoveAt = 0;
+let liveSyncSeq = 0;
+let latestAppliedSyncSeq = 0;
+let lastLiveEventSeq = 0;
+let lastSyncSignature = '';
+let liveStatelessMode = false;
+let liveSessionTimer = null;
+let livePollTimer = null;
 
 const isDisclosureOpen = (key, defaultOpen = false) => (
   disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
@@ -432,6 +452,16 @@ async function api(path, options = {}) {
     const err = new Error(body.error || 'No se pudo completar la acción.');
     err.data = body;
     err.status = response.status;
+    if (
+      response.status === 401
+      && state?.user
+      && !sessionExpiredLock
+      && !path.startsWith('/api/login')
+      && !path.startsWith('/api/change-password')
+      && !path.startsWith('/api/logout')
+    ) {
+      forceClientSessionClose({ reason: 'expired', broadcast: true });
+    }
     throw err;
   }
   return body;
@@ -452,7 +482,13 @@ function updateLivePillDom() {
   pill.classList.toggle('is-updated', livePulseActive);
   const label = livePulseActive
     ? 'Actualizado'
-    : (liveStatus === 'live' ? 'En vivo' : liveStatus === 'reconnecting' ? 'Reconectando' : 'Conectando');
+    : (liveStatus === 'live'
+      ? 'En vivo'
+      : liveStatus === 'reconnecting'
+        ? 'Reconectando'
+        : liveStatus === 'offline'
+          ? 'Sin conexión'
+          : 'Conectando');
   pill.setAttribute('aria-label', `Estado de sincronización: ${label}`);
   const textEl = pill.querySelector('.live-label');
   if (textEl) textEl.textContent = label;
@@ -468,15 +504,191 @@ function pulseLivePill() {
   }, 1600);
 }
 
+function stopIdleMonitor() {
+  clearInterval(idleMonitorTimer);
+  idleMonitorTimer = null;
+  idleWarned = false;
+}
+
+function broadcastSessionEvent(type, extra = {}) {
+  const payload = { type, ts: Date.now(), userId: state?.user?.id || null, ...extra };
+  try {
+    sessionBroadcastChannel?.postMessage(payload);
+  } catch { /* noop */ }
+  try {
+    localStorage.setItem(SESSION_SYNC_STORAGE_KEY, JSON.stringify({ ...payload, nonce: Math.random() }));
+  } catch { /* noop */ }
+}
+
+function handleCrossTabSessionEvent(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'logout' || msg.type === 'expired') {
+    if (state?.user) {
+      forceClientSessionClose({ reason: msg.type === 'expired' ? 'expired' : 'logout', broadcast: false });
+    }
+    return;
+  }
+  if (msg.type === 'activity' && state?.user && !sessionExpiredLock) {
+    if (msg.userId && state.user.id && Number(msg.userId) !== Number(state.user.id)) return;
+    if (Date.now() - lastUserActivityAt >= idleTimeoutMs) return;
+    const incomingTs = Number(msg.ts) || 0;
+    if (incomingTs > lastUserActivityAt) {
+      lastUserActivityAt = incomingTs;
+      idleWarned = false;
+    }
+  }
+}
+
+function ensureSessionSyncChannel() {
+  if (sessionBroadcastChannel || typeof window === 'undefined') return;
+  if (typeof BroadcastChannel === 'function') {
+    try {
+      sessionBroadcastChannel = new BroadcastChannel('red-electoral-session');
+      sessionBroadcastChannel.addEventListener('message', (event) => handleCrossTabSessionEvent(event.data));
+    } catch { /* noop */ }
+  }
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SESSION_SYNC_STORAGE_KEY || !event.newValue) return;
+    try {
+      handleCrossTabSessionEvent(JSON.parse(event.newValue));
+    } catch { /* noop */ }
+  });
+}
+
+function applyServerSessionMeta(meta) {
+  if (!meta || typeof meta !== 'object') return;
+  if (Number(meta.idleTimeoutMs) > 0) idleTimeoutMs = Number(meta.idleTimeoutMs);
+  if (typeof meta.idleRemainingMs === 'number' && Number.isFinite(meta.idleRemainingMs)) {
+    const serverLastActive = Date.now() - Math.max(0, idleTimeoutMs - meta.idleRemainingMs);
+    if (meta.idleRemainingMs <= 0) {
+      forceClientSessionClose({ reason: 'expired', broadcast: true });
+      return;
+    }
+    lastUserActivityAt = Math.min(lastUserActivityAt, serverLastActive);
+  }
+}
+
+async function pingServerActivity() {
+  if (!state?.user || sessionExpiredLock || isStaticPreview()) return;
+  if (Date.now() - lastUserActivityAt >= idleTimeoutMs) return;
+  lastActivityPingAt = Date.now();
+  try {
+    const res = await fetch('/api/session/activity', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(state?.csrf ? { 'X-CSRF-Token': state.csrf } : {}),
+      },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: '{}',
+    });
+    if (res.status === 401) {
+      forceClientSessionClose({ reason: 'expired', broadcast: true });
+    }
+  } catch {
+    // Transient network error; next verifySessionAndSync checks server truth
+  }
+}
+
+function recordRealUserActivity(kind = 'interaction') {
+  if (!state?.user || sessionExpiredLock || isStaticPreview()) return;
+  const now = Date.now();
+  if (kind === 'mousemove') {
+    if (now - lastMouseMoveAt < 2000) return;
+    lastMouseMoveAt = now;
+  }
+  if (idleTimeoutMs > 0 && now - lastUserActivityAt >= idleTimeoutMs) {
+    forceClientSessionClose({ reason: 'expired', broadcast: true });
+    return;
+  }
+  lastUserActivityAt = now;
+  idleWarned = false;
+  broadcastSessionEvent('activity', { ts: now });
+  if (now - lastActivityPingAt >= ACTIVITY_PING_INTERVAL_MS) {
+    pingServerActivity();
+  }
+}
+
+function bindIdleActivityListeners() {
+  ensureSessionSyncChannel();
+  if (idleListenersBound || typeof document === 'undefined') return;
+  idleListenersBound = true;
+  for (const evName of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) {
+    document.addEventListener(evName, () => recordRealUserActivity(evName), { passive: true, capture: true });
+  }
+  document.addEventListener('mousemove', () => recordRealUserActivity('mousemove'), { passive: true });
+}
+
+function startIdleMonitor() {
+  bindIdleActivityListeners();
+  stopIdleMonitor();
+  if (!state?.user || isStaticPreview()) return;
+  idleMonitorTimer = setInterval(() => {
+    if (!state?.user || sessionExpiredLock || idleTimeoutMs <= 0) return;
+    const remaining = idleTimeoutMs - (Date.now() - lastUserActivityAt);
+    if (remaining <= 0) {
+      forceClientSessionClose({ reason: 'expired', broadcast: true });
+      return;
+    }
+    if (remaining <= IDLE_WARNING_MS && !idleWarned) {
+      idleWarned = true;
+      showToast('Tu sesión se cerrará en 60 segundos por inactividad. Interactúa para continuar.');
+    }
+  }, 1000);
+}
+
+async function forceClientSessionClose({ reason = 'expired', broadcast = true } = {}) {
+  if (sessionExpiredLock && !state?.user) return;
+  const hadUser = Boolean(state?.user);
+  const csrfToken = state?.csrf || '';
+  sessionExpiredLock = true;
+  stopIdleMonitor();
+  disconnectLiveEvents();
+  if (broadcast) broadcastSessionEvent(reason === 'expired' ? 'expired' : 'logout');
+  state = { user: null, csrf: null, campaign: null };
+  lastSyncSignature = '';
+  lastLiveEventSeq = 0;
+  resetSessionUiState();
+  if (hadUser && !isStaticPreview()) {
+    try {
+      await fetch('/api/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+        },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: '{}',
+      });
+    } catch { /* noop */ }
+  }
+  if (!isStaticPreview()) {
+    history.replaceState({}, '', reason === 'expired' ? '/?acceso=1' : '/');
+  }
+  render();
+  if (reason === 'expired') {
+    showToast('Tu sesión se cerró automáticamente por inactividad.');
+  } else if (reason === 'logout') {
+    showToast('Sesión cerrada');
+  }
+}
+
 function disconnectLiveEvents() {
   clearTimeout(liveSyncTimer);
   clearTimeout(livePulseTimer);
   clearInterval(liveFallbackTimer);
+  clearInterval(liveSessionTimer);
+  clearInterval(livePollTimer);
   liveSyncTimer = null;
   livePulseTimer = null;
   liveFallbackTimer = null;
+  liveSessionTimer = null;
+  livePollTimer = null;
   livePulseActive = false;
   liveHasConnected = false;
+  liveStatelessMode = false;
   pendingLiveSync = false;
   lastLiveKey = '';
   liveStatus = 'idle';
@@ -496,18 +708,91 @@ function bindLiveLifecycleListeners() {
     }, 30);
   });
   const resumeSync = () => {
-    if (document.hidden || !state?.user || state.user.mustChangePassword || isStaticPreview()) return;
+    if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
+    if (!navigator.onLine) {
+      liveStatus = 'offline';
+      updateLivePillDom();
+      return;
+    }
+    // Always verify session validity on return BEFORE allowing activity renewals
+    verifySessionAndSync({ showPulse: false });
     connectLiveEvents();
-    scheduleLiveSync(60, { showPulse: false });
   };
   document.addEventListener('visibilitychange', resumeSync);
   window.addEventListener('focus', resumeSync);
-  window.addEventListener('online', resumeSync);
+  window.addEventListener('online', () => {
+    if (!state?.user || sessionExpiredLock || isStaticPreview()) return;
+    liveStatus = 'reconnecting';
+    updateLivePillDom();
+    verifySessionAndSync({ showPulse: false });
+    connectLiveEvents();
+  });
+  window.addEventListener('offline', () => {
+    if (!state?.user || isStaticPreview()) return;
+    liveStatus = 'offline';
+    updateLivePillDom();
+  });
+}
+
+async function verifySessionAndSync({ showPulse = false, forceState = false } = {}) {
+  if (!state?.user || sessionExpiredLock || isStaticPreview()) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    liveStatus = 'offline';
+    updateLivePillDom();
+    return;
+  }
+  const seq = ++liveSyncSeq;
+  try {
+    const query = !forceState && lastSyncSignature ? `?since=${encodeURIComponent(lastSyncSignature)}` : '';
+    const response = await fetch(`/api/session/check${query}`, {
+      method: 'GET',
+      headers: { 'X-Red-Sync': 'background' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (seq < latestAppliedSyncSeq) return;
+    if (response.status === 401) {
+      forceClientSessionClose({ reason: 'expired', broadcast: true });
+      return;
+    }
+    if (!response.ok) {
+      liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
+      updateLivePillDom();
+      return;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (seq < latestAppliedSyncSeq) return;
+    if (!data?.valid || !data?.dbConnected) {
+      liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
+      updateLivePillDom();
+      return;
+    }
+    latestAppliedSyncSeq = seq;
+    applyServerSessionMeta(data);
+    if (sessionExpiredLock || !state?.user) return;
+    liveStatus = 'live';
+    updateLivePillDom();
+    if (data.syncSignature) lastSyncSignature = data.syncSignature;
+    if (data.changed && data.state) {
+      if (isEditingActiveForm()) {
+        state = data.state;
+        pendingLiveSync = true;
+        return;
+      }
+      state = data.state;
+      renderFast();
+      if (showPulse) pulseLivePill();
+    }
+  } catch {
+    if (seq < latestAppliedSyncSeq) return;
+    liveStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting';
+    updateLivePillDom();
+  }
 }
 
 function scheduleLiveSync(delay = 140, { showPulse = true } = {}) {
   clearTimeout(liveSyncTimer);
-  if (!state?.user || state.user.mustChangePassword || isStaticPreview()) return;
+  if (!state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
   if (isEditingActiveForm()) {
     pendingLiveSync = true;
     return;
@@ -520,22 +805,7 @@ function scheduleLiveSync(delay = 140, { showPulse = true } = {}) {
     liveSyncInFlight = true;
     pendingLiveSync = false;
     try {
-      const fresh = await api('/api/state');
-      if (!fresh?.user) {
-        state = fresh;
-        disconnectLiveEvents();
-        renderFast();
-        return;
-      }
-      state = fresh;
-      if (isEditingActiveForm()) {
-        pendingLiveSync = true;
-        return;
-      }
-      renderFast();
-      if (showPulse) pulseLivePill();
-    } catch {
-      // Ignore transient network hiccup; EventSource retries automatically
+      await verifySessionAndSync({ showPulse });
     } finally {
       liveSyncInFlight = false;
       if (pendingLiveSync && !isEditingActiveForm()) scheduleLiveSync(100, { showPulse });
@@ -545,50 +815,93 @@ function scheduleLiveSync(delay = 140, { showPulse = true } = {}) {
 
 function connectLiveEvents() {
   bindLiveLifecycleListeners();
-  if (!state?.user || state.user.mustChangePassword || isStaticPreview() || typeof EventSource !== 'function') {
+  if (!state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview() || typeof EventSource !== 'function') {
     disconnectLiveEvents();
     return;
   }
   const key = `${state.user.id || ''}:${state.user.role || ''}:${state.campaign?.id || ''}`;
-  if (liveEventSource && lastLiveKey === key && liveEventSource.readyState !== EventSource.CLOSED) {
+  if (
+    lastLiveKey === key
+    && ((liveEventSource && liveEventSource.readyState !== EventSource.CLOSED) || (liveStatelessMode && livePollTimer))
+  ) {
     updateLivePillDom();
     return;
   }
   disconnectLiveEvents();
   lastLiveKey = key;
-  liveStatus = 'connecting';
+  liveStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'connecting';
   updateLivePillDom();
   const es = new EventSource('/api/events');
   liveEventSource = es;
-  es.addEventListener('ready', () => {
+  es.addEventListener('ready', (event) => {
     if (liveEventSource !== es) return;
+    let payload = {};
+    try { payload = JSON.parse(event.data || '{}'); } catch { payload = {}; }
+    if (payload.stateless) {
+      liveStatelessMode = true;
+      try { es.close(); } catch { /* noop */ }
+      liveEventSource = null;
+      verifySessionAndSync({ showPulse: false });
+      clearInterval(livePollTimer);
+      livePollTimer = setInterval(() => {
+        if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
+        verifySessionAndSync({ showPulse: true });
+      }, 3500);
+      return;
+    }
     const isReconnect = liveHasConnected;
     liveHasConnected = true;
     liveStatus = 'live';
     updateLivePillDom();
-    if (isReconnect) scheduleLiveSync(50, { showPulse: false });
+    if (isReconnect) {
+      verifySessionAndSync({ showPulse: false });
+    }
   });
-  es.addEventListener('update', () => {
+  es.addEventListener('update', (event) => {
     if (liveEventSource !== es) return;
+    let payload = {};
+    try { payload = JSON.parse(event.data || '{}'); } catch { payload = {}; }
+    if (payload.seq && Number(payload.seq) <= lastLiveEventSeq) return;
+    if (payload.seq) lastLiveEventSeq = Number(payload.seq);
     liveHasConnected = true;
     liveStatus = 'live';
     updateLivePillDom();
     if (Date.now() < suppressLiveUntil) return;
-    scheduleLiveSync(120, { showPulse: true });
+    scheduleLiveSync(100, { showPulse: true });
   });
   es.addEventListener('error', () => {
     if (liveEventSource !== es) return;
-    liveStatus = es.readyState === EventSource.CLOSED ? 'idle' : 'reconnecting';
+    liveStatus = (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ? 'offline'
+      : (es.readyState === EventSource.CLOSED ? 'idle' : 'reconnecting');
     updateLivePillDom();
+    verifySessionAndSync({ showPulse: false });
   });
+  liveSessionTimer = setInterval(() => {
+    if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
+    verifySessionAndSync({ showPulse: false });
+  }, 30000);
   liveFallbackTimer = setInterval(() => {
-    if (document.hidden || !state?.user || state.user.mustChangePassword || isStaticPreview()) return;
-    if (liveStatus !== 'live') scheduleLiveSync(50, { showPulse: false });
+    if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
+    if (liveStatus !== 'live' && !liveStatelessMode) verifySessionAndSync({ showPulse: false });
   }, 12000);
 }
 
 async function refreshState() {
-  state = await api('/api/state');
+  const fresh = await api('/api/state');
+  state = fresh;
+  if (fresh?.user) {
+    sessionExpiredLock = false;
+    lastSyncSignature = fresh.syncSignature || '';
+    lastUserActivityAt = Date.now();
+    lastActivityPingAt = Date.now();
+    applyServerSessionMeta(fresh.sessionMeta);
+    if (!sessionExpiredLock) startIdleMonitor();
+  } else {
+    lastSyncSignature = '';
+    stopIdleMonitor();
+    disconnectLiveEvents();
+  }
   render();
 }
 
@@ -1532,7 +1845,14 @@ async function login(event) {
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify({ username, password, website }) });
     setRememberedUsername(username, remember);
     resetSessionUiState();
+    sessionExpiredLock = false;
+    lastUserActivityAt = Date.now();
+    lastActivityPingAt = Date.now();
+    idleWarned = false;
     state = await api('/api/state');
+    lastSyncSignature = state?.syncSignature || '';
+    applyServerSessionMeta(state?.sessionMeta);
+    startIdleMonitor();
     cleanAuthenticatedUrl();
     render();
     showToast(`Hola, ${result.user.displayName}`);
@@ -6717,13 +7037,7 @@ function confirmLogout() {
 }
 
 async function performLogout() {
-  disconnectLiveEvents();
-  try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch { /* noop */ }
-  state = { user: null, csrf: null };
-  resetSessionUiState();
-  history.replaceState({}, '', '/');
-  render();
-  showToast('Sesión cerrada');
+  await forceClientSessionClose({ reason: 'logout', broadcast: true });
 }
 
 refreshState().catch((err) => {
