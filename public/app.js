@@ -447,7 +447,47 @@ const roleLabel = (role) => ({
   leader: 'Líder',
   witness: 'Testigo',
 }[role] || role);
-const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('es-CO') || '').join('') || 'R';
+const PERSON_NAME_FIELDS = new Set([
+  'displayName',
+  'candidateName',
+  'fullName',
+  'display_name',
+  'candidate_name',
+  'leaderName',
+  'coordinatorName',
+  'witnessName',
+]);
+
+function formatPersonName(value = '') {
+  return String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.replace(/(^|[-'])(\p{L})(\p{L}*)/gu, (_, sep, first, rest) =>
+      `${sep}${first.toLocaleUpperCase('es-CO')}${rest.toLocaleLowerCase('es-CO')}`
+    ))
+    .join(' ');
+}
+
+function normalizePersonNamesInTree(node) {
+  if (!node || typeof node !== 'object') return node;
+  if (Array.isArray(node)) {
+    for (const item of node) normalizePersonNamesInTree(item);
+    return node;
+  }
+  for (const key of Object.keys(node)) {
+    const val = node[key];
+    if (typeof val === 'string' && PERSON_NAME_FIELDS.has(key)) {
+      node[key] = formatPersonName(val);
+    } else if (val && typeof val === 'object') {
+      normalizePersonNamesInTree(val);
+    }
+  }
+  return node;
+}
+
+const initials = (name = '') => formatPersonName(name).split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase('es-CO') || '').join('') || 'R';
 
 function showToast(message) {
   toast.textContent = message;
@@ -957,7 +997,7 @@ function connectLiveEvents() {
 }
 
 async function refreshState() {
-  const fresh = await api('/api/state');
+  const fresh = normalizePersonNamesInTree(await api('/api/state'));
   state = fresh;
   if (fresh?.user) {
     sessionExpiredLock = false;
@@ -1350,7 +1390,8 @@ function renderHeader() {
     return;
   }
   const roleText = roleLabel(state.user.role);
-  const subText = roleText.toLowerCase() === String(state.user.displayName || '').trim().toLowerCase()
+  const displayName = formatPersonName(state.user.displayName);
+  const subText = roleText.toLowerCase() === displayName.toLowerCase()
     ? `@${state.user.username}`
     : roleText;
   const liveStatusText = livePulseActive
@@ -1361,7 +1402,7 @@ function renderHeader() {
     : '';
   headerUser.hidden = false;
   headerUser.style.display = 'flex';
-  headerUser.innerHTML = `${liveBadgeHtml}<div class="header-user-pill"><span class="header-avatar">${escapeHtml(initials(state.user.displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(state.user.displayName)}</strong><span>${escapeHtml(subText)}</span></span><span class="header-divider" aria-hidden="true"></span><button class="text-button" id="logout-button" type="button" aria-label="Cerrar sesión">${icon('logout')}<span>Salir</span></button></div>`;
+  headerUser.innerHTML = `${liveBadgeHtml}<div class="header-user-pill"><span class="header-avatar">${escapeHtml(initials(displayName))}</span><span class="header-user-copy"><strong>${escapeHtml(displayName)}</strong><span>${escapeHtml(subText)}</span></span><span class="header-divider" aria-hidden="true"></span><button class="text-button" id="logout-button" type="button" aria-label="Cerrar sesión">${icon('logout')}<span>Salir</span></button></div>`;
   document.querySelector('#logout-button')?.addEventListener('click', confirmLogout);
 }
 
@@ -1394,6 +1435,9 @@ function bindFormValidationAria() {
   document.addEventListener('blur', (event) => {
     const el = event.target;
     if (!el?.matches?.('input, select, textarea')) return;
+    if (el.tagName === 'INPUT' && el.type === 'text' && PERSON_NAME_FIELDS.has(el.name) && el.value.trim()) {
+      el.value = formatPersonName(el.value);
+    }
     const st = dirty.get(el) || { interacted: false, blurred: false };
     st.blurred = true;
     dirty.set(el, st);
@@ -1919,13 +1963,13 @@ async function login(event) {
     lastUserActivityAt = Date.now();
     lastActivityPingAt = Date.now();
     idleWarned = false;
-    state = await api('/api/state');
+    state = normalizePersonNamesInTree(await api('/api/state'));
     lastSyncSignature = state?.syncSignature || '';
     applyServerSessionMeta(state?.sessionMeta);
     startIdleMonitor();
     cleanAuthenticatedUrl();
     render();
-    showToast(`Hola, ${result.user.displayName}`);
+    showToast(`Hola, ${formatPersonName(result.user.displayName)}`);
   } catch (error) {
     renderLogin(error.message, error.data?.suspended || null, username);
   }

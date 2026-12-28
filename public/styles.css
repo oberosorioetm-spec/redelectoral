@@ -253,6 +253,7 @@ body.has-sidebar .topbar-inner {
   font-size: 13px;
   font-weight: 670;
   letter-spacing: -.01em;
+  text-transform: uppercase;
 }
 .header-user-copy { display: grid; gap: 1px; padding-right: 4px; min-width: 0; max-width: 170px; }
 .header-user-copy strong { font-size: 13.5px; font-weight: 650; letter-spacing: -.015em; color: var(--ink); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
