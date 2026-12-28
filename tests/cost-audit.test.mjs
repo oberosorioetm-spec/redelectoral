@@ -479,12 +479,12 @@ test('Load fix: statePayloadCache invalidation is scoped per campaignId', async 
     if (u.includes('/campaigns?id=eq.1')) return new Response(JSON.stringify([campaigns[0]]), { status: 200 });
     if (u.includes('/campaigns?id=eq.2')) return new Response(JSON.stringify([campaigns[1]]), { status: 200 });
     if (u.includes('/rest/v1/campaigns')) return new Response(JSON.stringify(campaigns), { status: 200 });
-    if (u.includes('/supporters?campaign_id=eq.1') && u.includes('document_number=ilike.')) return new Response(JSON.stringify([]), { status: 200 });
-    if (u.includes('/supporters?campaign_id=eq.1')) {
+    if (u.includes('/supporters?') && u.includes('campaign_id=eq.1') && u.includes('document_number=ilike.')) return new Response(JSON.stringify([]), { status: 200 });
+    if (u.includes('/supporters?') && u.includes('campaign_id=eq.1')) {
       supporterReadsCampA += 1;
       return new Response(JSON.stringify(supportersA), { status: 200 });
     }
-    if (u.includes('/supporters?campaign_id=eq.2')) {
+    if (u.includes('/supporters?') && u.includes('campaign_id=eq.2')) {
       supporterReadsCampB += 1;
       return new Response(JSON.stringify([]), { status: 200 });
     }
