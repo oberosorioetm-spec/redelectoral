@@ -50,6 +50,7 @@ test('Launch readiness: legal pages, SEO assets, 404, cache headers, and cookiel
       ['/acceso', /text\/html/],
       ['/privacidad.html', /text\/html/],
       ['/terminos.html', /text\/html/],
+      ['/403.html', /text\/html/],
       ['/favicon.svg', /image\/svg\+xml/],
       ['/og-image.jpg', /image\/jpeg/],
       ['/sitemap.xml', /application\/xml/],
@@ -73,12 +74,11 @@ test('Launch readiness: legal pages, SEO assets, 404, cache headers, and cookiel
     assert.match(home.body, /property="og:image:alt"/);
     assert.match(home.body, /href="\.\/favicon\.svg"/);
 
-    // Real 404 responses for unknown paths (including nested paths)
+    // Deny-by-default: unauthenticated unknown paths redirect to login
     for (const missing of ['/ruta-inexistente', '/carpeta/no-existe']) {
       const res = await req(port, missing);
-      assert.equal(res.status, 404, `Expected 404 for ${missing}`);
-      assert.match(res.body, /Página no encontrada/);
-      assert.match(res.body, /href="\/styles\.css"/);
+      assert.equal(res.status, 302, `Expected 302 redirect to login for unauthenticated ${missing}`);
+      assert.equal(res.headers.location, '/?acceso=1');
     }
 
     // Cookieless aggregate metrics endpoint
@@ -99,6 +99,14 @@ test('Launch readiness: legal pages, SEO assets, 404, cache headers, and cookiel
     });
     assert.equal(login.status, 200);
     const cookie = String(login.headers['set-cookie'] || '').split(';')[0];
+
+    // Authenticated unknown paths return real 404 HTML
+    for (const missing of ['/ruta-inexistente', '/carpeta/no-existe']) {
+      const res = await req(port, missing, { headers: { Cookie: cookie } });
+      assert.equal(res.status, 404, `Expected 404 for authenticated ${missing}`);
+      assert.match(res.body, /Página no encontrada/);
+      assert.match(res.body, /href="\/styles\.css"/);
+    }
     const summary = await req(port, '/api/metrics/summary', { headers: { Cookie: cookie } });
     assert.equal(summary.status, 200);
     const data = JSON.parse(summary.body);

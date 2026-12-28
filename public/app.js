@@ -949,9 +949,11 @@ function animateCounters() {
   });
 }
 
+const isLoginRoute = () => new URLSearchParams(location.search).has('acceso') || /^\/acceso\/?$/i.test(location.pathname);
+
 function renderHeader() {
   if (!state?.user) {
-    const showBack = new URLSearchParams(location.search).has('acceso');
+    const showBack = isLoginRoute();
     headerUser.hidden = !showBack;
     headerUser.style.display = showBack ? 'flex' : 'none';
     headerUser.innerHTML = showBack
@@ -1052,7 +1054,7 @@ function bindFormValidationAria() {
 function render() {
   ensureDisclosureDelegation();
   bindFormValidationAria();
-  const welcomeMode = !new URLSearchParams(location.search).has('acceso') && !state?.user;
+  const welcomeMode = !isLoginRoute() && !state?.user;
   const authMode = (!state?.user && !welcomeMode) || Boolean(state?.user?.mustChangePassword);
   const hasSidebar = Boolean(state?.user && !state.user.mustChangePassword);
   document.body.classList.toggle('welcome-active', welcomeMode);
@@ -6759,7 +6761,7 @@ async function performLogout() {
   try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch { /* noop */ }
   state = { user: null, csrf: null };
   resetSessionUiState();
-  history.replaceState({}, '', location.pathname);
+  history.replaceState({}, '', '/');
   render();
   showToast('Sesión cerrada');
 }

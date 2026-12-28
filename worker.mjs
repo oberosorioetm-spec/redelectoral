@@ -1,5 +1,6 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createAppCore } from './lib/app-core.mjs';
+import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath } from './lib/route-guard.mjs';
 
 const WORKER_PORT = 8787;
 
@@ -84,9 +85,10 @@ async function getOrCreateApp(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const normalizedPath = url.pathname.replace(/\/+$/, '') || '/';
+    const normalizedPath = normalizeRoutePath(url.pathname);
+    const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
 
-    if (normalizedPath === '/acceso' && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (isReadMethod && normalizedPath === '/acceso') {
       if (env.ASSETS?.fetch) {
         const indexRequest = new Request(new URL('/index.html', url.origin), {
           method: request.method,
@@ -97,7 +99,7 @@ export default {
       return jsonResponse({ error: 'Activos estáticos no disponibles.' }, 503);
     }
 
-    if (!url.pathname.startsWith('/api/')) {
+    if (isReadMethod && !url.pathname.startsWith('/api/') && (isPublicAssetPath(normalizedPath) || isPublicPagePath(normalizedPath))) {
       if (env.ASSETS?.fetch) return env.ASSETS.fetch(request);
       return jsonResponse({ error: 'Ruta no encontrada.' }, 404);
     }
@@ -105,6 +107,16 @@ export default {
     const supabaseUrl = String(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
     const supabaseSecretKey = String(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     if (!supabaseUrl || !supabaseSecretKey) {
+      if (!url.pathname.startsWith('/api/')) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: '/?acceso=1',
+            'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+            Pragma: 'no-cache',
+          },
+        });
+      }
       console.error(JSON.stringify({
         ts: new Date().toISOString(),
         level: 'error',
@@ -125,7 +137,27 @@ export default {
         headers.set('x-forwarded-proto', 'https');
       }
       const forwardedRequest = new Request(request, { headers });
-      return await handleAsNodeRequest(WORKER_PORT, forwardedRequest);
+      const nodeRes = await handleAsNodeRequest(WORKER_PORT, forwardedRequest);
+      const assetPath = nodeRes.headers.get('x-red-asset');
+      if (assetPath && env.ASSETS?.fetch) {
+        const assetRes = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), { method: 'GET' }));
+        const finalHeaders = new Headers(nodeRes.headers);
+        finalHeaders.delete('x-red-asset');
+        finalHeaders.set('Content-Type', assetRes.headers.get('content-type') || 'text/html; charset=utf-8');
+        finalHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        finalHeaders.set('Pragma', 'no-cache');
+        const segments = normalizedPath.split('/').filter(Boolean);
+        if (assetPath === '/index.html' && segments.length >= 2) {
+          const html = await assetRes.text();
+          const patched = /<base\s/i.test(html)
+            ? html
+            : html.replace(/<head([^>]*)>/i, '<head$1>\n    <base href="/" />');
+          finalHeaders.delete('content-length');
+          return new Response(patched, { status: nodeRes.status, headers: finalHeaders });
+        }
+        return new Response(assetRes.body, { status: nodeRes.status, headers: finalHeaders });
+      }
+      return nodeRes;
     } catch (error) {
       console.error(JSON.stringify({
         ts: new Date().toISOString(),
