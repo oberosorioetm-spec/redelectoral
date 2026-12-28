@@ -767,7 +767,7 @@ function bindSidebarMagnification(navEl) {
     if (rafId) return;
     rafId = requestAnimationFrame(() => {
       rafId = 0;
-      const radius = 112;
+      const radius = 128;
       navEl.querySelectorAll('.sidebar-item').forEach((item) => {
         const rect = item.getBoundingClientRect();
         const cy = rect.top + rect.height / 2;
@@ -3407,8 +3407,12 @@ function bindTeamTabEvents(orderedMembers = []) {
   document.querySelector('#open-create-member')?.addEventListener('click', () => openCreate());
   document.querySelectorAll('[data-empty-create-member]').forEach((btn) => btn.addEventListener('click', () => openCreate()));
   document.querySelectorAll('[data-team-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    teamRoleFilter = btn.dataset.teamFilter;
-    renderManagementDashboard();
+    const nextFilter = btn.dataset.teamFilter;
+    if (nextFilter === teamRoleFilter) return;
+    transitionView(() => {
+      teamRoleFilter = nextFilter;
+      renderManagementDashboard();
+    }, { crossfade: true });
   }));
   document.querySelector('[data-cancel-team-create]')?.addEventListener('click', () => {
     teamCreateOpen = false;
@@ -4569,8 +4573,12 @@ function bindSupportersEvents() {
   bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; });
 
   document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    supporterFilter = btn.dataset.supporterFilter;
-    render();
+    const nextFilter = btn.dataset.supporterFilter;
+    if (nextFilter === supporterFilter) return;
+    transitionView(() => {
+      supporterFilter = nextFilter;
+      render();
+    }, { crossfade: true });
   }));
 
   const openCreateSup = () => {
@@ -5129,8 +5137,12 @@ function bindGoalOverlayEvents() {
 
 function bindGoalsEvents() {
   document.querySelectorAll('[data-goal-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    goalRoleFilter = btn.dataset.goalFilter;
-    render();
+    const nextFilter = btn.dataset.goalFilter;
+    if (nextFilter === goalRoleFilter) return;
+    transitionView(() => {
+      goalRoleFilter = nextFilter;
+      render();
+    }, { crossfade: true });
   }));
   document.querySelectorAll('[data-reset-goal-filters]').forEach((btn) => btn.addEventListener('click', () => {
     goalRoleFilter = 'all';
@@ -5452,8 +5464,12 @@ function bindAuditReportsEvents() {
     downloadExcelReport(btn.dataset.downloadReport, btn);
   }));
   document.querySelectorAll('[data-audit-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    auditEntityFilter = btn.dataset.auditFilter;
-    render();
+    const nextFilter = btn.dataset.auditFilter;
+    if (nextFilter === auditEntityFilter) return;
+    transitionView(() => {
+      auditEntityFilter = nextFilter;
+      render();
+    }, { crossfade: true });
   }));
   document.querySelectorAll('[data-reset-audit-filters]').forEach((btn) => btn.addEventListener('click', () => {
     auditEntityFilter = 'all';
@@ -5705,8 +5721,12 @@ function renderSweepSection({ isScopedRole = false } = {}) {
 
 function bindSweepEvents() {
   document.querySelectorAll('[data-sweep-filter]').forEach((btn) => btn.addEventListener('click', () => {
-    sweepFilter = btn.dataset.sweepFilter;
-    render();
+    const nextFilter = btn.dataset.sweepFilter;
+    if (nextFilter === sweepFilter) return;
+    transitionView(() => {
+      sweepFilter = nextFilter;
+      render();
+    }, { crossfade: true });
   }));
 
   bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; });
