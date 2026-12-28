@@ -56,6 +56,12 @@ test('Workers bundle files never import node:sqlite, node:fs, or node:dns', () =
     assert.doesNotMatch(content, /from\s+['"]node:fs(\/promises)?['"]/, `${relPath} must not import node:fs`);
     assert.doesNotMatch(content, /from\s+['"]node:dns(\/promises)?['"]/, `${relPath} must not import node:dns`);
   }
+
+  const topLevelDisallowedRe = /^(?:export\s+)?(?:const|let|var)\s+[^=\n]*=\s*(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(|^(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(/m;
+  for (const relPath of ['worker.mjs', 'lib/app-core.mjs', 'lib/supabase-store.mjs', 'lib/security.mjs', 'lib/xlsx.mjs']) {
+    const content = readFileSync(join(ROOT_DIR, relPath), 'utf8');
+    assert.doesNotMatch(content, topLevelDisallowedRe, `${relPath} must not invoke RNG or timers at module top level`);
+  }
 });
 
 test('createAppCore works in Cloudflare Workers mode with lazy bootstrap and stateless SSE', async () => {

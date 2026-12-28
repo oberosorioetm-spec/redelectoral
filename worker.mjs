@@ -17,7 +17,7 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-function getOrCreateApp(env) {
+async function getOrCreateApp(env) {
   const supabaseUrl = String(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
   const supabaseSecretKey = String(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const adminUser = String(env.RED_GLOBAL_ADMIN_USER || 'admin').trim();
@@ -40,6 +40,12 @@ function getOrCreateApp(env) {
     && cachedConfig.allowPrivateApiUrls === allowPrivateApiUrls;
 
   if (sameConfig) return cachedApp;
+
+  if (cachedApp) {
+    await cachedApp.close();
+    cachedApp = null;
+    cachedConfig = null;
+  }
 
   const app = createAppCore({
     env,
@@ -113,7 +119,7 @@ export default {
     }
 
     try {
-      getOrCreateApp(env);
+      await getOrCreateApp(env);
       const headers = new Headers(request.headers);
       if (url.protocol === 'https:' && !headers.has('x-forwarded-proto')) {
         headers.set('x-forwarded-proto', 'https');
