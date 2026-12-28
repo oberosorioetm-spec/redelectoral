@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
 import { createAppCore, makePasswordHash } from '../lib/app-core.mjs';
+import { encryptSecret, decryptSecret } from '../lib/security.mjs';
 
 const ROOT_DIR = join(import.meta.dirname, '..');
 
@@ -175,4 +176,13 @@ test('createAppCore works in Cloudflare Workers mode with lazy bootstrap and sta
   } finally {
     await app.close();
   }
+});
+
+test('decryptSecret supports dedicated APP_ENCRYPTION_KEY with legacy key fallback', () => {
+  const legacyEncrypted = encryptSecret('tok-legacy-123', 'old-secret');
+  const dedicatedEncrypted = encryptSecret('tok-new-456', 'new-dedicated-key');
+
+  assert.equal(decryptSecret(legacyEncrypted, 'new-dedicated-key', 'old-secret'), 'tok-legacy-123');
+  assert.equal(decryptSecret(legacyEncrypted, 'new-dedicated-key', 'wrong-key'), null);
+  assert.equal(decryptSecret(dedicatedEncrypted, 'new-dedicated-key', 'old-secret'), 'tok-new-456');
 });
