@@ -74,4 +74,10 @@ test('public/app.js has no duplicate top-level functions, no missing UI handlers
   assert.ok(code.includes('function removeDialogAfterExit('), 'Expected smooth dialog exit helper');
   assert.ok(code.includes('lastNavSharedOrigin'), 'Expected reverse nav shared-element tracking');
   assert.ok(code.includes('lastOverlaySharedOrigin'), 'Expected reverse overlay shared-element tracking');
+
+  // 8. Authenticated URL cleanup removes ?acceso=1 and temporary parameters via history.replaceState
+  assert.ok(code.includes('function cleanAuthenticatedUrl('), 'Expected cleanAuthenticatedUrl helper in public/app.js');
+  assert.ok(/function cleanAuthenticatedUrl\([\s\S]*?history\.replaceState/.test(code), 'Expected cleanAuthenticatedUrl to call history.replaceState');
+  assert.ok(/function render\([\s\S]*?cleanAuthenticatedUrl\(\)/.test(code), 'Expected render() to call cleanAuthenticatedUrl()');
+  assert.ok(/async function login\([\s\S]*?cleanAuthenticatedUrl\(\)/.test(code), 'Expected login() to call cleanAuthenticatedUrl()');
 });

@@ -951,6 +951,14 @@ function animateCounters() {
 
 const isLoginRoute = () => new URLSearchParams(location.search).has('acceso') || /^\/acceso\/?$/i.test(location.pathname);
 
+function cleanAuthenticatedUrl() {
+  if (!state?.user || typeof history?.replaceState !== 'function') return;
+  const targetPath = isStaticPreview() ? location.pathname : '/';
+  if (location.pathname !== targetPath || location.search !== '' || location.hash !== '') {
+    history.replaceState({}, '', targetPath);
+  }
+}
+
 function renderHeader() {
   if (!state?.user) {
     const showBack = isLoginRoute();
@@ -1052,6 +1060,7 @@ function bindFormValidationAria() {
 }
 
 function render() {
+  cleanAuthenticatedUrl();
   ensureDisclosureDelegation();
   bindFormValidationAria();
   const welcomeMode = !isLoginRoute() && !state?.user;
@@ -1526,6 +1535,7 @@ async function login(event) {
     setRememberedUsername(username, remember);
     resetSessionUiState();
     state = await api('/api/state');
+    cleanAuthenticatedUrl();
     render();
     showToast(`Hola, ${result.user.displayName}`);
   } catch (error) {
