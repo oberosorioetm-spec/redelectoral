@@ -2,7 +2,6 @@ const app = document.querySelector('#app');
 const overlayRoot = document.querySelector('#form-overlay-root');
 const headerUser = document.querySelector('#header-user');
 const toast = document.querySelector('#toast');
-const REGISTRADURIA_CENSO_URL = 'https://consultacenso.registraduria.gov.co/';
 let state = null;
 let campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '', customMunicipality: '' };
 let activeNav = null;
@@ -382,7 +381,6 @@ const icon = (name, cls = '') => {
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
-    externalLink: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.3 2.5 3.4 5.5 3.4 9s-1.1 6.5-3.4 9c-2.3-2.5-3.4-5.5-3.4-9S9.7 5.5 12 3Z"/>',
     people: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/>',
     logout: '<path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
@@ -4525,11 +4523,7 @@ function renderSupporterOverlayForm() {
           <div class="action-row" style="margin-top:4px">
             <button class="button button-primary button-sm" type="button" id="confirm-api-lookup">${icon('check')} Confirmar y aplicar resultado</button>
           </div>
-        ` : `
-          <div class="action-row" style="margin-top:4px">
-            <button class="button button-secondary button-sm" type="button" data-open-sup-registraduria>${icon('externalLink')} Abrir portal de la Registraduría</button>
-          </div>
-        `}
+        ` : ''}
       </div>
     `;
   }
@@ -4541,10 +4535,7 @@ function renderSupporterOverlayForm() {
           <label for="sup-doc">Número de documento (obligatorio)</label>
           <div class="doc-lookup-row">
             <input id="sup-doc" name="documentNumber" required maxlength="30" inputmode="numeric" value="${escapeHtml(draft.documentNumber)}" placeholder="Ej. 1020304050" />
-            <div class="doc-lookup-actions">
-              <button class="button button-secondary" type="button" id="sup-lookup-btn">${icon('search')} Consultar API</button>
-              <button class="button button-secondary" type="button" id="sup-registraduria-btn" title="Copiar documento y abrir consultacenso.registraduria.gov.co">${icon('externalLink')} Registraduría</button>
-            </div>
+            <button class="button button-secondary" type="button" id="sup-lookup-btn">${icon('search')} Consultar API</button>
           </div>
           ${lookupBannerHtml}
         </div>
@@ -4675,13 +4666,6 @@ async function runSupporterLookup() {
 
 function bindSupporterOverlayEvents() {
   document.querySelector('#sup-lookup-btn')?.addEventListener('click', runSupporterLookup);
-
-  const openSupRegistraduria = () => {
-    syncSupporterDraftFromDom();
-    openRegistraduriaPortal(supporterOverlay?.draft?.documentNumber || '');
-  };
-  document.querySelector('#sup-registraduria-btn')?.addEventListener('click', openSupRegistraduria);
-  document.querySelectorAll('[data-open-sup-registraduria]').forEach((btn) => btn.addEventListener('click', openSupRegistraduria));
 
   document.querySelector('#confirm-api-lookup')?.addEventListener('click', () => {
     syncSupporterDraftFromDom();
@@ -6402,18 +6386,6 @@ function openSupporterFromLookup(doc, res) {
   render();
 }
 
-function openRegistraduriaPortal(rawDoc = '') {
-  const cleaned = String(rawDoc || '').trim().replace(/[\s.-]+/g, '').toUpperCase();
-  window.open(REGISTRADURIA_CENSO_URL, '_blank', 'noopener,noreferrer');
-  if (cleaned && navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(cleaned)
-      .then(() => showToast(`Cédula ${cleaned} copiada · Pégala en la Registraduría para ver el puesto y mesa`))
-      .catch(() => showToast('Portal oficial de la Registraduría abierto en una nueva pestaña'));
-  } else {
-    showToast('Portal oficial de la Registraduría abierto en una nueva pestaña');
-  }
-}
-
 function renderDocumentLookup() {
   const canRegister = ['candidate', 'chief', 'coordinator', 'leader'].includes(state.user.role) && Boolean(state.campaign);
   const { query, loading, result, error } = docLookupState;
@@ -6424,7 +6396,7 @@ function renderDocumentLookup() {
     if (st === 'duplicate') return { cls: 'pill-amber', label: 'Ya registrado en la campaña' };
     if (st === 'not_found') return { cls: 'pill-green', label: 'Disponible para registro' };
     if (st === 'ambiguous') return { cls: 'pill-amber', label: 'Resultado ambiguo' };
-    if (st === 'not_configured') return { cls: 'pill-green', label: 'Disponible · Consulta en Registraduría' };
+    if (st === 'not_configured') return { cls: 'pill-green', label: 'Disponible para registro' };
     return { cls: 'pill-red', label: 'Sin respuesta' };
   };
 
@@ -6444,9 +6416,6 @@ function renderDocumentLookup() {
         <span class="pill pill-red">Error</span>
       </div>
       <p class="form-error" role="alert" style="margin:8px 0 0">${escapeHtml(error)}</p>
-      <div class="action-row">
-        <button type="button" class="button button-secondary" data-open-registraduria>${icon('externalLink')} Consultar lugar en Registraduría</button>
-      </div>
     </div>`;
   } else if (result) {
     const tone = statusTone(result.status);
@@ -6477,9 +6446,8 @@ function renderDocumentLookup() {
       ['Registrado por', ex.registeredByName],
     ].filter(([, v]) => v) : [];
 
-    const showRegistraduriaBtn = !result.duplicate && ['not_configured', 'not_found', 'partial', 'ambiguous', 'error'].includes(result.status);
     const showConfigBtn = state.user.role === 'global_admin' && result.status === 'not_configured';
-    const hasActions = !result.duplicate && (canRegister || showRegistraduriaBtn || showConfigBtn);
+    const hasActions = !result.duplicate && (canRegister || showConfigBtn);
 
     resultHtml = `<div class="glass-card doc-lookup-result anim-rise" data-glass>
       <div class="doc-lookup-status-row">
@@ -6494,7 +6462,6 @@ function renderDocumentLookup() {
       ${hasActions ? `
         <div class="action-row">
           ${canRegister ? `<button type="button" class="button button-primary" id="doc-lookup-register-btn">${icon('plus')} Registrar como simpatizante</button>` : ''}
-          ${showRegistraduriaBtn ? `<button type="button" class="button button-secondary" data-open-registraduria>${icon('externalLink')} Consultar lugar en Registraduría</button>` : ''}
           ${showConfigBtn ? `<button type="button" class="button button-quiet" id="doc-lookup-config-btn">${icon('shield')} Configurar API</button>` : ''}
         </div>` : ''}
     </div>`;
@@ -6503,7 +6470,7 @@ function renderDocumentLookup() {
   renderWithSidebar(`
     ${pageIntro(
       'Consulta de documento',
-      'Verifica si una cédula ya pertenece a la campaña y consulta su lugar de votación en el portal oficial de la Registraduría o mediante la API configurada.',
+      'Verifica si una cédula ya pertenece a la campaña y consulta los datos disponibles mediante la API configurada.',
       `${roleLabel(state.user.role)} · Verificación`,
     )}
     <div class="dash-stack doc-lookup-section">
@@ -6519,12 +6486,8 @@ function renderDocumentLookup() {
             <label for="doc-lookup-input">Número de documento</label>
             <div class="doc-lookup-row">
               <input id="doc-lookup-input" name="documentNumber" type="text" inputmode="numeric" maxlength="30" required placeholder="Ej. 1234567890" value="${escapeHtml(query)}" autocomplete="off" />
-              <div class="doc-lookup-actions">
-                <button type="submit" class="button button-primary" ${loading ? 'disabled' : ''}>${icon('search')} ${loading ? 'Consultando…' : 'Consultar'}</button>
-                <button type="button" class="button button-secondary" id="doc-lookup-registraduria-btn">${icon('externalLink')} Registraduría</button>
-              </div>
+              <button type="submit" class="button button-primary" ${loading ? 'disabled' : ''}>${icon('search')} ${loading ? 'Consultando…' : 'Consultar'}</button>
             </div>
-            <p class="field-hint">El botón Registraduría copia el documento y abre consultacenso.registraduria.gov.co para completar la verificación oficial y consultar puesto y mesa.</p>
           </div>
         </form>
       </section>
@@ -6559,19 +6522,6 @@ function renderDocumentLookup() {
     const rawDoc = String(new FormData(event.currentTarget).get('documentNumber') || '').trim();
     await runDocLookup(rawDoc);
   });
-
-  document.querySelector('#doc-lookup-registraduria-btn')?.addEventListener('click', () => {
-    const rawDoc = document.querySelector('#doc-lookup-input')?.value || '';
-    const cleaned = String(rawDoc).trim().replace(/[\s.-]+/g, '').toUpperCase();
-    openRegistraduriaPortal(rawDoc);
-    if (cleaned.length >= 4 && !docLookupState.loading && (cleaned !== docLookupState.query || !docLookupState.result)) {
-      runDocLookup(cleaned);
-    }
-  });
-
-  document.querySelectorAll('[data-open-registraduria]').forEach((btn) => btn.addEventListener('click', () => {
-    openRegistraduriaPortal(docLookupState.result?.documentNumber || docLookupState.query || document.querySelector('#doc-lookup-input')?.value || '');
-  }));
 
   document.querySelector('#doc-lookup-register-btn')?.addEventListener('click', () => {
     openSupporterFromLookup(docLookupState.result?.documentNumber || docLookupState.query, docLookupState.result?.candidateResult || null);
