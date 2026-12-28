@@ -1492,7 +1492,9 @@ function render() {
 /* Estructura de navegación lateral */
 function renderWithSidebar(mainHtml) {
   const navItems = getRoleNavItems();
-  const campaignName = state.campaign?.name || 'Red Electoral';
+  const campaignName = state.user.role === 'global_admin'
+    ? 'Panel administrativo'
+    : (state.campaign?.name || 'Red Electoral');
   const openClass = mobileSidebarOpen ? 'is-open' : '';
 
   if (!nextRenderAnimate) {

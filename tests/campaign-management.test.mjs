@@ -114,8 +114,9 @@ test('Global admin lists, creates with auto-candidate, edits, manages per-campai
     assert.equal(coordAdded.status, 201);
     assert.equal(coordAdded.data.member.campaignId, id1);
 
-    // Overview links users to campaign 1 cleanly
+    // Overview links users to campaign 1 cleanly, without attaching global_admin to any campaign
     const adminState = await admin.req('GET', '/api/state');
+    assert.equal(adminState.data.campaign, null);
     const camp1Users = adminState.data.systemOverview.accounts.filter((a) => a.campaignId === id1);
     assert.equal(camp1Users.length, 3); // candidate + chief + coordinator
 
