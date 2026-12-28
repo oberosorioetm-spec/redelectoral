@@ -4602,7 +4602,7 @@ function renderLeaderDashboard() {
   if (activeNav === 'supporters') {
     const supSummary = state.supportersSummary || { total: 0, eligible: 0, verified: 0, pending: 0, invalid: 0, retired: 0 };
     renderWithSidebar(`
-      ${pageIntro('Mis simpatizantes', 'Registra personas que aceptan apoyar la campaña, consulta su puesto y mesa o completa sus datos manualmente.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
+      ${pageIntro('Mis simpatizantes', '', '')}
       ${renderSupportersMetricsHtml(supSummary)}
       ${renderSupportersSection()}
     `);
@@ -4618,8 +4618,8 @@ function renderLeaderDashboard() {
   if (activeNav === 'sweep') {
     renderScopedSweepDashboard({
       title: 'Barrido electoral',
-      subtitle: 'Marca o desmarca qué simpatizantes verificados tuyos ya votaron durante la jornada electoral.',
-      eyebrow: `Líder · ${state.campaign?.name || 'Campaña'}`,
+      subtitle: '',
+      eyebrow: '',
     });
     return;
   }
@@ -4627,7 +4627,7 @@ function renderLeaderDashboard() {
   const sup = state.supervisor;
   const locs = state.assignedLocalities || [];
   renderWithSidebar(`
-    ${pageIntro(`Hola, ${state.user.displayName}`, 'Aquí ves tu coordinador y los barrios o veredas asignados para tu trabajo en territorio.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
+    ${pageIntro(`Hola, ${state.user.displayName}`, '', '')}
     <section class="glass-card anim-rise" style="max-width:740px;--stagger:1" data-glass>
       <details class="glass-accordion" open>
         ${accordionHead('Tu asignación vigente', `<span class="pill pill-blue">${locs.length} territorios</span>`)}
@@ -4759,7 +4759,6 @@ function renderSupportersSection() {
         <div class="glass-card-head">
           <div>
             <h2>Registro y gestión de simpatizantes</h2>
-            <p>Cada ficha conserva quién confirmó la aceptación de apoyo y evita documentos duplicados.</p>
           </div>
           <div class="grouped-row-end">
             <span class="pill pill-blue">${list.length} ${list.length === 1 ? 'registro' : 'registros'}</span>
@@ -5522,7 +5521,7 @@ function renderLeaderGoalsDashboard() {
   const complete = target > 0 && eligibleCount >= target;
 
   renderWithSidebar(`
-    ${pageIntro('Mi meta de simpatizantes', 'Seguimiento en tiempo real de tus registros válidos frente a la meta asignada.', `Líder · ${state.campaign?.name || 'Campaña'}`)}
+    ${pageIntro('Mi meta de simpatizantes', '', '')}
     <div class="metrics-strip">
       <div class="metric-pill anim-rise" style="--stagger:1" data-glass><span>Elegibles que suman</span><strong data-count="${eligibleCount}">${eligibleCount}</strong><small>Verificados + pendientes</small></div>
       <div class="metric-pill anim-rise" style="--stagger:2" data-glass><span>Mi meta</span><strong data-count="${target}">${target}</strong><small>${target > 0 ? 'Meta vigente' : 'Sin meta asignada'}</small></div>
@@ -5534,7 +5533,6 @@ function renderLeaderGoalsDashboard() {
       <div class="glass-card-head" style="margin-bottom:0">
         <div>
           <h2>Progreso hacia tu meta</h2>
-          <p>Cada simpatizante con aceptación libre cuenta automáticamente salvo que sea marcado inválido o retirado.</p>
         </div>
         <span class="pill ${stats.statusTone}">${escapeHtml(target <= 0 ? 'Sin meta' : complete ? 'Meta cumplida' : 'En curso')}</span>
       </div>
@@ -6152,7 +6150,6 @@ function renderSweepSection({ isScopedRole = false } = {}) {
         <div class="glass-card-head" style="margin-bottom:0">
           <div>
             <h2>Avance del barrido electoral</h2>
-            <p>Solo participan simpatizantes verificados activos; inválidos y retirados quedan excluidos automáticamente.</p>
           </div>
           <span class="pill ${complete ? 'pill-green' : verified.length ? 'pill-blue' : ''}">${complete ? '100% votado' : verified.length ? 'En jornada' : 'Sin verificados'}</span>
         </div>
@@ -6226,7 +6223,6 @@ function renderSweepSection({ isScopedRole = false } = {}) {
         <div class="glass-card-head">
           <div>
             <h2>Lista de votación</h2>
-            <p>Marca cuando el simpatizante haya votado o deshaz la marca si hubo un error.</p>
           </div>
           <span class="pill pill-blue">${visible.length} visibles</span>
         </div>
