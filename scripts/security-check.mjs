@@ -1,0 +1,124 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT_DIR = join(import.meta.dirname, '..');
+const failures = [];
+
+function check(condition, message) {
+  if (!condition) failures.push(message);
+}
+
+function stripJsonComments(raw) {
+  return raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+function listFilesRecursively(dir, prefix = '') {
+  const results = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) results.push(...listFilesRecursively(full, rel));
+    else if (entry.isFile()) results.push(rel);
+  }
+  return results;
+}
+
+// 1. SAST checks on backend & Worker modules
+const backendFiles = [
+  'worker.mjs',
+  'server.mjs',
+  'lib/app.mjs',
+  'lib/app-core.mjs',
+  'lib/security.mjs',
+  'lib/route-guard.mjs',
+  'lib/mfa.mjs',
+  'lib/store.mjs',
+  'lib/supabase-store.mjs',
+  'lib/xlsx.mjs',
+];
+const forbiddenBackendPatterns = [
+  [/\beval\s*\(/, 'eval() is forbidden'],
+  [/\bnew\s+Function\s*\(/, 'new Function() is forbidden'],
+  [/child_process/, 'child_process import is forbidden'],
+  [/\bMath\.random\s*\(/, 'Math.random() is forbidden in backend/Worker code'],
+];
+for (const file of backendFiles) {
+  const content = readFileSync(join(ROOT_DIR, file), 'utf8');
+  for (const [re, reason] of forbiddenBackendPatterns) {
+    check(!re.test(content), `${file}: ${reason}`);
+  }
+}
+
+// 2. Workers bundle hygiene (no Node-only sqlite/fs/dns or global-scope RNG/timers)
+const workerFiles = ['worker.mjs', 'lib/app-core.mjs', 'lib/supabase-store.mjs', 'lib/security.mjs', 'lib/route-guard.mjs', 'lib/mfa.mjs', 'lib/xlsx.mjs'];
+const topLevelDisallowedRe = /^(?:export\s+)?(?:const|let|var)\s+[^=\n]*=\s*(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(|^(?:makePasswordHash|randomBytes|setInterval|setTimeout)\s*\(/m;
+for (const file of workerFiles) {
+  const content = readFileSync(join(ROOT_DIR, file), 'utf8');
+  check(!/from\s+['"]node:sqlite['"]/.test(content), `${file}: must not import node:sqlite`);
+  check(!/from\s+['"]node:fs(\/promises)?['"]/.test(content), `${file}: must not import node:fs`);
+  check(!/from\s+['"]node:dns(\/promises)?['"]/.test(content), `${file}: must not import node:dns`);
+  check(!topLevelDisallowedRe.test(content), `${file}: must not call RNG or timers at module top level`);
+}
+
+// 3. Browser / config secret hygiene
+const secretPatterns = [
+  /sb_secret_/i,
+  /sb_publishable_/i,
+  /supabase\.co/i,
+  /eyJhbGci/,
+  /SUPABASE_/,
+  /SERVICE_ROLE/i,
+  /RED_GLOBAL_ADMIN_PASSWORD/,
+  /process\.env/,
+];
+for (const rel of listFilesRecursively(join(ROOT_DIR, 'public'))) {
+  const content = readFileSync(join(ROOT_DIR, 'public', rel), 'utf8');
+  for (const re of secretPatterns) {
+    check(!re.test(content), `public/${rel}: matches forbidden pattern ${re}`);
+  }
+}
+
+// 4. wrangler.jsonc Zero Trust configuration check
+const wranglerRaw = readFileSync(join(ROOT_DIR, 'wrangler.jsonc'), 'utf8');
+const wrangler = JSON.parse(stripJsonComments(wranglerRaw));
+check(wrangler.assets?.run_worker_first === true, 'wrangler.jsonc: assets.run_worker_first must be true');
+check(Array.isArray(wrangler.compatibility_flags) && wrangler.compatibility_flags.includes('nodejs_compat'), 'wrangler.jsonc: nodejs_compat required');
+check(wrangler.observability?.enabled === true, 'wrangler.jsonc: observability.enabled must be true');
+check(wrangler.observability?.traces?.enabled === true, 'wrangler.jsonc: observability.traces.enabled must be true');
+for (const re of [/sb_secret_/i, /sb_publishable_/i, /eyJhbGci/, /SUPABASE_SECRET_KEY/i]) {
+  check(!re.test(wranglerRaw), `wrangler.jsonc: must not contain secret pattern ${re}`);
+}
+
+// 5. Automatic future-route authorization gate on lib/app-core.mjs
+const appCore = readFileSync(join(ROOT_DIR, 'lib/app-core.mjs'), 'utf8');
+const handleApiStart = appCore.indexOf('async function handleApi(');
+const serverStart = appCore.indexOf('const server = createServer(');
+check(handleApiStart > 0 && serverStart > handleApiStart, 'Could not locate handleApi bounds in lib/app-core.mjs');
+const handleApiBody = appCore.slice(handleApiStart, serverStart);
+const lines = handleApiBody.split(/\r?\n/);
+
+const publicOrCustomAuthRoutes = new Set([
+  'POST /api/metrics/event',
+  'POST /api/login',
+  'GET /api/state',
+  'GET /api/events',
+  'POST /api/change-password',
+]);
+
+for (let i = 0; i < lines.length; i += 1) {
+  const m = lines[i].match(/if\s*\(\s*route\s*===\s*'([A-Z]+\s+\/api\/[^']+)'\s*\)/);
+  if (!m) continue;
+  const routeKey = m[1];
+  if (publicOrCustomAuthRoutes.has(routeKey)) continue;
+  const block = lines.slice(i, i + 8).join('\n');
+  check(/requireSession\s*\(/.test(block), `lib/app-core.mjs route "${routeKey}" must call requireSession()`);
+}
+
+if (failures.length) {
+  console.error('SECURITY CHECK FAILED:');
+  for (const f of failures) console.error(`  - ${f}`);
+  process.exit(1);
+}
+
+console.log('SECURITY CHECK PASSED: SAST, Workers hygiene, secrets, wrangler.jsonc, and API route auth gate OK.');

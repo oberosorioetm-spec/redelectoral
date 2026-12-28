@@ -6,7 +6,8 @@
   "description": "Plataforma de organización territorial de campaña electoral.",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "security:check": "node scripts/security-check.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
