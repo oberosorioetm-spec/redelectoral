@@ -49,4 +49,18 @@ test('public/app.js has no duplicate top-level functions, no missing UI handlers
   assert.ok(css.includes('text-wrap: pretty'), 'Expected text-wrap: pretty in styles.css');
   assert.ok(css.includes(':user-invalid'), 'Expected :user-invalid in styles.css');
   assert.ok(css.includes('transition-behavior: allow-discrete'), 'Expected transition-behavior: allow-discrete in styles.css');
+
+  // 6. Motion & focus primitives: crossfade, shared element, sidebar magnification, focus blur
+  assert.ok(code.includes('function transitionView('), 'Expected transitionView helper in public/app.js');
+  assert.ok(code.includes('function findCardTitleElement('), 'Expected findCardTitleElement helper in public/app.js');
+  assert.ok(code.includes('function bindSidebarMagnification('), 'Expected bindSidebarMagnification helper in public/app.js');
+  assert.ok(code.includes('document.startViewTransition'), 'Expected native View Transitions API in public/app.js');
+  assert.ok(code.includes('shared-card-title'), 'Expected shared-card-title view transition name in public/app.js');
+  assert.ok(code.includes("'--mag'"), 'Expected --mag CSS custom property in public/app.js');
+
+  assert.ok(css.includes('::view-transition-old(shell-view)'), 'Expected shell-view old crossfade rule');
+  assert.ok(css.includes('::view-transition-new(shell-view)'), 'Expected shell-view new crossfade rule');
+  assert.ok(css.includes('::view-transition-group(shared-card-title)'), 'Expected shared-card-title group transition');
+  assert.ok(css.includes(':has(> .disclosure-card[open]) > .disclosure-card:not([open])'), 'Expected sibling blur on expanded disclosure card');
+  assert.ok(css.includes('body.overlay-open .app-shell'), 'Expected background blur on overlay-open .app-shell');
 });

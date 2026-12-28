@@ -288,15 +288,23 @@ body.has-sidebar .topbar-inner {
   transition: filter .24s var(--ease-out), transform .24s var(--ease-out);
 }
 body.overlay-open .topbar,
-body.overlay-open .app-main {
-  filter: blur(14px) saturate(1.08);
-  transform: scale(.994);
+body.overlay-open .app-shell,
+body.overlay-open .mobile-nav-bar,
+body:has(dialog.modal-dialog[open]) .topbar,
+body:has(dialog.modal-dialog[open]) .app-shell,
+body:has(dialog.modal-dialog[open]) .mobile-nav-bar {
+  filter: blur(7px) saturate(92%);
+  transform: scale(.992);
 }
 body.has-sidebar .app-main {
   max-width: calc(1320px + (var(--page-gutter) * 2));
 }
 
 /* Menú lateral */
+.app-shell,
+.mobile-nav-bar {
+  transition: filter .24s var(--ease-out), transform .24s var(--ease-out);
+}
 .app-shell {
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
@@ -307,6 +315,36 @@ body.has-sidebar .app-main {
   min-width: 0;
   container-type: inline-size;
   container-name: shell;
+}
+.shell-content.is-crossfading {
+  animation: vtFadeIn 200ms var(--ease-out) both;
+}
+
+/* Transiciones Crossfade y Shared Element */
+@keyframes vtFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes vtFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .topbar { view-transition-name: app-topbar; }
+  .shell-content { view-transition-name: shell-view; }
+}
+@media (min-width: 961px) and (prefers-reduced-motion: no-preference) {
+  .sidebar { view-transition-name: app-sidebar; }
+}
+::view-transition-old(shell-view) {
+  animation: vtFadeOut 220ms var(--ease-out) both;
+}
+::view-transition-new(shell-view) {
+  animation: vtFadeIn 220ms var(--ease-out) both;
+}
+::view-transition-group(shared-card-title) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(shared-card-title),
+::view-transition-new(shared-card-title) {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
 }
 .sidebar {
   position: sticky;
@@ -355,6 +393,7 @@ body.has-sidebar .app-main {
   gap: 4px;
 }
 .sidebar-item {
+  --mag: 0;
   width: 100%;
   min-height: 44px;
   padding: 8px 11px;
@@ -397,7 +436,8 @@ body.has-sidebar .app-main {
   border-radius: 10px;
   color: var(--subtle);
   background: rgba(11, 19, 43, .055);
-  transition: background .2s ease, color .2s ease;
+  transform-origin: center;
+  transition: background .16s ease, color .16s ease, transform .12s var(--ease-out), box-shadow .16s ease;
 }
 .sidebar-item-ico svg { width: 16px; height: 16px; }
 .sidebar-item.is-active .sidebar-item-ico {
@@ -409,6 +449,24 @@ body.has-sidebar .app-main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: transform 140ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sidebar-item-ico {
+    transform: scale(calc(1 + var(--mag, 0) * 0.34));
+    will-change: transform;
+    color: color-mix(in srgb, var(--blue) calc(var(--mag, 0) * 100%), var(--subtle));
+    background: color-mix(in srgb, var(--blue) calc(var(--mag, 0) * 18%), rgba(11, 19, 43, .055));
+    box-shadow: 0 calc(var(--mag, 0) * 6px) calc(var(--mag, 0) * 14px) -4px rgba(0, 102, 230, calc(var(--mag, 0) * 0.34));
+  }
+  .sidebar-item.is-active .sidebar-item-ico {
+    color: #fff;
+    background: linear-gradient(155deg, #339cff, #0066e6);
+    transform: scale(calc(1 + var(--mag, 0) * 0.28));
+  }
+  .sidebar-item-label {
+    transform: translateX(calc(var(--mag, 0) * 4px));
+  }
 }
 .sidebar-badge {
   flex: none;
@@ -791,7 +849,17 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
   box-shadow: var(--glass-inset), 0 12px 26px -18px rgba(15, 52, 102, .22), 0 0 0 1px rgba(11, 25, 55, .05);
   backdrop-filter: blur(20px) saturate(150%);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
-  transition: transform .25s var(--ease-out), background .22s ease, box-shadow .25s ease;
+  transition: transform .25s var(--ease-out), background .22s ease, box-shadow .25s ease, filter .22s var(--ease-out), opacity .22s var(--ease-out);
+}
+.metrics-strip:has(.metric-pill:focus-visible) .metric-pill:not(:focus-visible) {
+  filter: blur(1.4px);
+  opacity: .72;
+}
+@media (hover: hover) and (pointer: fine) {
+  .metrics-strip:has(.metric-pill:hover) .metric-pill:not(:hover) {
+    filter: blur(1.4px);
+    opacity: .72;
+  }
 }
 .metric-pill-link {
   width: 100%;
@@ -1297,6 +1365,19 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .disclosure-card {
   padding: 0;
   overflow: hidden;
+  transition: filter .22s var(--ease-out), opacity .22s var(--ease-out), box-shadow .24s var(--ease-out), background .22s ease;
+}
+.disclosure-card[open] {
+  box-shadow: var(--glass-inset), 0 24px 54px -22px rgba(15, 52, 102, .26), 0 0 0 1px rgba(0, 122, 255, .18);
+}
+:has(> .disclosure-card[open]) > .disclosure-card:not([open]) {
+  filter: blur(1.6px);
+  opacity: .66;
+}
+:has(> .disclosure-card[open]) > .disclosure-card:not([open]):hover,
+:has(> .disclosure-card[open]) > .disclosure-card:not([open]):focus-within {
+  filter: none;
+  opacity: 1;
 }
 .disclosure-summary {
   list-style: none;
@@ -2825,5 +2906,13 @@ body.auth-active .app-main {
   body::before, body::after { animation: none !important; }
   .auth-electric-border::before, .auth-electric-glow::before { animation: none !important; }
   :is(.field input, .field select, .field textarea, .supporter-search input):is(:focus, :focus-visible) { animation: none !important; }
+  .sidebar-item-ico, .sidebar-item-label { transform: none !important; }
+  body.overlay-open .topbar,
+  body.overlay-open .app-shell,
+  body.overlay-open .mobile-nav-bar,
+  body:has(dialog.modal-dialog[open]) .topbar,
+  body:has(dialog.modal-dialog[open]) .app-shell,
+  body:has(dialog.modal-dialog[open]) .mobile-nav-bar { transform: none !important; }
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

@@ -663,7 +663,123 @@ function getRoleNavItems() {
   ];
 }
 
-/* Animaciones sutiles */
+/* Animaciones sutiles: Crossfade, Shared Element y Magnification */
+const magnifiedNavs = new WeakSet();
+let activeVtToken = 0;
+
+function findCardTitleElement(triggerEl) {
+  if (!triggerEl) return null;
+  const card = triggerEl.closest('.metric-pill, .disclosure-card, .role-guide-card, .glass-card, .grouped-row');
+  if (!card) return null;
+  const selectors = [
+    '.campaign-title-line strong',
+    '.grouped-row-copy strong',
+    '.role-guide-top strong',
+    'h2',
+    'h3',
+    ':scope > span',
+    'strong',
+  ];
+  for (const sel of selectors) {
+    const el = card.querySelector(sel);
+    if (el && el.getBoundingClientRect().width > 0) return el;
+  }
+  return null;
+}
+
+function clearSharedViewTransitionTags() {
+  document.querySelectorAll('[data-vt-shared]').forEach((el) => {
+    el.style.viewTransitionName = '';
+    delete el.dataset.vtShared;
+  });
+}
+
+function triggerShellCrossfadeFallback() {
+  const shell = document.querySelector('.shell-content');
+  if (!shell || prefersReducedMotion()) return;
+  shell.classList.remove('is-crossfading');
+  void shell.offsetWidth;
+  shell.classList.add('is-crossfading');
+  const clear = () => shell.classList.remove('is-crossfading');
+  shell.addEventListener('animationend', clear, { once: true });
+  setTimeout(clear, 260);
+}
+
+function transitionView(updateFn, { sharedEl = null, targetSelector = '.page-intro h1', crossfade = true } = {}) {
+  const token = ++activeVtToken;
+  clearSharedViewTransitionTags();
+  if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
+    updateFn();
+    if (crossfade) triggerShellCrossfadeFallback();
+    return;
+  }
+  const hasShared = Boolean(sharedEl && sharedEl.isConnected && sharedEl.getBoundingClientRect().width > 0);
+  if (hasShared) {
+    sharedEl.style.viewTransitionName = 'shared-card-title';
+    sharedEl.dataset.vtShared = '1';
+  }
+  try {
+    const vt = document.startViewTransition(() => {
+      if (hasShared && sharedEl.isConnected) {
+        sharedEl.style.viewTransitionName = '';
+        delete sharedEl.dataset.vtShared;
+      }
+      if (crossfade && document.querySelector('.shell-content')) {
+        nextRenderAnimate = false;
+      }
+      updateFn();
+      if (hasShared) {
+        const targetEl = document.querySelector(targetSelector);
+        if (targetEl && targetEl.getBoundingClientRect().width > 0) {
+          targetEl.style.viewTransitionName = 'shared-card-title';
+          targetEl.dataset.vtShared = '1';
+        }
+      }
+    });
+    vt.ready?.catch(() => {});
+    vt.finished?.catch(() => {}).finally(() => {
+      if (token === activeVtToken) clearSharedViewTransitionTags();
+    });
+  } catch {
+    if (token === activeVtToken) clearSharedViewTransitionTags();
+    updateFn();
+    if (crossfade) triggerShellCrossfadeFallback();
+  }
+}
+
+function bindSidebarMagnification(navEl) {
+  if (!navEl || magnifiedNavs.has(navEl) || prefersReducedMotion()) return;
+  magnifiedNavs.add(navEl);
+  let rafId = 0;
+  let pointerY = 0;
+  const reset = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    navEl.querySelectorAll('.sidebar-item').forEach((item) => {
+      item.style.setProperty('--mag', '0');
+    });
+  };
+  navEl.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    pointerY = event.clientY;
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      const radius = 112;
+      navEl.querySelectorAll('.sidebar-item').forEach((item) => {
+        const rect = item.getBoundingClientRect();
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.abs(pointerY - cy);
+        const t = dist < radius ? Math.cos((dist / radius) * (Math.PI / 2)) : 0;
+        item.style.setProperty('--mag', (t * t).toFixed(3));
+      });
+    });
+  }, { passive: true });
+  navEl.addEventListener('pointerleave', reset);
+}
+
 function bindScrollReveals() {
   const els = document.querySelectorAll('[data-reveal]');
   if (!els.length) return;
@@ -885,6 +1001,7 @@ function renderWithSidebar(mainHtml) {
       });
       existingContent.innerHTML = mainHtml;
       syncDisclosureBulkButtons();
+      bindSidebarMagnification(existingShell.querySelector('.sidebar-nav'));
       requestAnimationFrame(() => { nextRenderAnimate = false; });
       return;
     }
@@ -921,26 +1038,38 @@ function renderWithSidebar(mainHtml) {
     </div>
   `;
   syncDisclosureBulkButtons();
+  bindSidebarMagnification(document.querySelector('.sidebar-nav'));
   requestAnimationFrame(() => { nextRenderAnimate = false; });
 
   document.querySelectorAll('[data-nav]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = btn.dataset.nav;
-    activeDrawer = null;
-    adminCampaignDrawer = null;
-    adminUserAction = null;
-    teamCreateOpen = false;
-    territoryCreateMode = null;
-    territoryLocalityMuniId = null;
-    supporterOverlay = null;
-    goalRoleFilter = 'all';
-    goalSearch = '';
-    goalEditOverlay = null;
-    auditEntityFilter = 'all';
-    auditSearch = '';
+    const nextTab = btn.dataset.nav;
+    const wasOpen = mobileSidebarOpen;
     mobileSidebarOpen = false;
-    closeFocusOverlay();
-    nextRenderAnimate = true;
-    render();
+    if (nextTab === activeNav && !activeDrawer && !adminCampaignDrawer && !adminUserAction && !teamCreateOpen && !supporterOverlay && !goalEditOverlay) {
+      if (wasOpen) {
+        document.querySelector('.sidebar')?.classList.remove('is-open');
+        document.querySelector('#sidebar-backdrop')?.classList.remove('is-open');
+        document.querySelector('#open-mobile-nav')?.setAttribute('aria-expanded', 'false');
+      }
+      return;
+    }
+    transitionView(() => {
+      activeNav = nextTab;
+      activeDrawer = null;
+      adminCampaignDrawer = null;
+      adminUserAction = null;
+      teamCreateOpen = false;
+      territoryCreateMode = null;
+      territoryLocalityMuniId = null;
+      supporterOverlay = null;
+      goalRoleFilter = 'all';
+      goalSearch = '';
+      goalEditOverlay = null;
+      auditEntityFilter = 'all';
+      auditSearch = '';
+      closeFocusOverlay();
+      render();
+    }, { crossfade: true });
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   document.querySelector('#sidebar-logout')?.addEventListener('click', confirmLogout);
@@ -974,9 +1103,12 @@ function renderComingSoon(item) {
       </div>
     </section>
   `);
-  document.querySelector('#back-to-live')?.addEventListener('click', () => {
-    activeNav = getRoleNavItems()[0]?.id || null;
-    render();
+  document.querySelector('#back-to-live')?.addEventListener('click', (e) => {
+    const sharedEl = findCardTitleElement(e.currentTarget);
+    transitionView(() => {
+      activeNav = getRoleNavItems()[0]?.id || null;
+      render();
+    }, { sharedEl, targetSelector: '.page-intro h1' });
   });
 }
 
@@ -1499,11 +1631,14 @@ function renderAdminDashboard() {
   `);
 
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = btn.dataset.adminJump;
-    activeDrawer = null;
-    adminCampaignDrawer = null;
-    adminUserAction = null;
-    render();
+    const sharedEl = findCardTitleElement(btn);
+    transitionView(() => {
+      activeNav = btn.dataset.adminJump;
+      activeDrawer = null;
+      adminCampaignDrawer = null;
+      adminUserAction = null;
+      render();
+    }, { sharedEl, targetSelector: '.page-intro h1' });
   }));
   document.querySelectorAll('[data-dash-new-campaign]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = 'campaign';
@@ -1749,10 +1884,13 @@ function renderAdminCampaign() {
     const id = Number(btn.dataset.editCampaign);
     const target = campaigns.find((c) => Number(c.id || 1) === id);
     if (!target) return;
-    adminCampaignDrawer = adminCampaignDrawer?.mode === 'edit' && adminCampaignDrawer.campaignId === id
-      ? null
-      : buildAdminCampaignDraft(target);
-    render();
+    const isClosing = adminCampaignDrawer?.mode === 'edit' && adminCampaignDrawer.campaignId === id;
+    const apply = () => {
+      adminCampaignDrawer = isClosing ? null : buildAdminCampaignDraft(target);
+      render();
+    };
+    if (isClosing) return apply();
+    transitionView(apply, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
   }));
 
   document.querySelectorAll('[data-suspend-campaign]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -2132,10 +2270,13 @@ function renderAdminUsers() {
     renderAdminUsers();
   }));
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = btn.dataset.adminJump;
-    adminUserAction = null;
-    closeFocusOverlay();
-    render();
+    const sharedEl = findCardTitleElement(btn);
+    transitionView(() => {
+      activeNav = btn.dataset.adminJump;
+      adminUserAction = null;
+      closeFocusOverlay();
+      render();
+    }, { sharedEl, targetSelector: '.page-intro h1' });
   }));
   document.querySelectorAll('[data-cancel-admin-user-action]').forEach((btn) => btn.addEventListener('click', () => {
     adminUserAction = null;
@@ -2526,8 +2667,11 @@ function renderAdminApiUsage() {
     </section>
   `);
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = btn.dataset.adminJump;
-    render();
+    const sharedEl = findCardTitleElement(btn);
+    transitionView(() => {
+      activeNav = btn.dataset.adminJump;
+      render();
+    }, { sharedEl, targetSelector: '.page-intro h1' });
   }));
   animateCounters();
 }
@@ -2900,17 +3044,19 @@ function renderManagementDashboard() {
   `);
 
   document.querySelectorAll('[data-jump-tab]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = btn.dataset.jumpTab;
-    teamCreateOpen = Boolean(btn.dataset.preferRole);
-    territoryCreateMode = null;
-    supporterOverlay = null;
-    goalEditOverlay = null;
-    witnessAssignId = null;
-    if (btn.dataset.preferRole) newMemberRole = btn.dataset.preferRole;
-    teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
-    activeDrawer = null;
-    nextRenderAnimate = true;
-    render();
+    const sharedEl = findCardTitleElement(btn);
+    transitionView(() => {
+      activeNav = btn.dataset.jumpTab;
+      teamCreateOpen = Boolean(btn.dataset.preferRole);
+      territoryCreateMode = null;
+      supporterOverlay = null;
+      goalEditOverlay = null;
+      witnessAssignId = null;
+      if (btn.dataset.preferRole) newMemberRole = btn.dataset.preferRole;
+      teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
+      activeDrawer = null;
+      render();
+    }, { sharedEl, targetSelector: '.page-intro h1' });
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   if (currentSection === 'team') {
@@ -3342,9 +3488,14 @@ function bindTeamTabEvents(orderedMembers = []) {
   document.querySelectorAll('[data-open-drawer]').forEach((btn) => btn.addEventListener('click', () => {
     const [type, idStr] = btn.dataset.openDrawer.split(':');
     const id = Number(idStr);
-    teamCreateOpen = false;
-    activeDrawer = (activeDrawer?.type === type && activeDrawer?.id === id) ? null : { type, id };
-    renderManagementDashboard();
+    const isClosing = activeDrawer?.type === type && activeDrawer?.id === id;
+    const apply = () => {
+      teamCreateOpen = false;
+      activeDrawer = isClosing ? null : { type, id };
+      renderManagementDashboard();
+    };
+    if (isClosing) return apply();
+    transitionView(apply, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
   }));
 
   document.querySelectorAll('[data-close-drawer]').forEach((btn) => btn.addEventListener('click', () => {
@@ -4438,8 +4589,10 @@ function bindSupportersEvents() {
     const id = Number(btn.dataset.editSupporter);
     const s = (state.supporters || []).find((x) => Number(x.id) === id);
     if (!s) return;
-    openSupporterEditOverlay(s);
-    render();
+    transitionView(() => {
+      openSupporterEditOverlay(s);
+      render();
+    }, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
   }));
 
   document.querySelectorAll('[data-lookup-supporter]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -4998,16 +5151,18 @@ function bindGoalsEvents() {
     const member = allPool.find((m) => Number(m.id) === memberId);
     if (!member) return;
     const existingTarget = Number(member.goalTarget || 0);
-    goalEditOverlay = {
-      memberId,
-      displayName: member.displayName || member.display_name || '',
-      username: member.username,
-      role: member.role || 'leader',
-      eligible,
-      currentTarget: existingTarget,
-      draftTarget: existingTarget > 0 ? String(existingTarget) : '',
-    };
-    syncGoalEditOverlay();
+    transitionView(() => {
+      goalEditOverlay = {
+        memberId,
+        displayName: member.displayName || member.display_name || '',
+        username: member.username,
+        role: member.role || 'leader',
+        eligible,
+        currentTarget: existingTarget,
+        draftTarget: existingTarget > 0 ? String(existingTarget) : '',
+      };
+      syncGoalEditOverlay();
+    }, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
   }));
 }
 
@@ -5557,9 +5712,10 @@ function bindSweepEvents() {
   bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; });
 
   document.querySelectorAll('[data-sweep-go-supporters]').forEach((btn) => btn.addEventListener('click', () => {
-    activeNav = 'supporters';
-    nextRenderAnimate = true;
-    render();
+    transitionView(() => {
+      activeNav = 'supporters';
+      render();
+    }, { sharedEl: findCardTitleElement(btn), targetSelector: '.page-intro h1' });
   }));
   document.querySelectorAll('[data-reset-sweep-filters]').forEach((btn) => btn.addEventListener('click', () => {
     sweepFilter = 'all';
@@ -5925,7 +6081,9 @@ function bindWitnessOverlayEvents(stations) {
 function bindWitnessManagementEvents(witnesses, stations) {
   document.querySelectorAll('[data-open-witness-assign]').forEach((btn) => btn.addEventListener('click', () => {
     witnessAssignId = Number(btn.dataset.openWitnessAssign);
-    syncWitnessAssignOverlay(witnesses, stations);
+    transitionView(() => {
+      syncWitnessAssignOverlay(witnesses, stations);
+    }, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
   }));
 
   document.querySelectorAll('[data-witness-attendance]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -5994,10 +6152,11 @@ function renderWitnessDashboard() {
     </section>
   `);
 
-  document.querySelector('#witness-go-sweep')?.addEventListener('click', () => {
-    activeNav = 'sweep';
-    nextRenderAnimate = true;
-    render();
+  document.querySelector('#witness-go-sweep')?.addEventListener('click', (e) => {
+    transitionView(() => {
+      activeNav = 'sweep';
+      render();
+    }, { sharedEl: findCardTitleElement(e.currentTarget), targetSelector: '.page-intro h1' });
   });
 }
 
@@ -6203,10 +6362,11 @@ function renderDocumentLookup() {
     openSupporterFromLookup(docLookupState.result?.documentNumber || docLookupState.query, docLookupState.result?.candidateResult || null);
   });
 
-  document.querySelector('#doc-lookup-config-btn')?.addEventListener('click', () => {
-    activeNav = 'api-config';
-    nextRenderAnimate = true;
-    render();
+  document.querySelector('#doc-lookup-config-btn')?.addEventListener('click', (e) => {
+    transitionView(() => {
+      activeNav = 'api-config';
+      render();
+    }, { sharedEl: findCardTitleElement(e.currentTarget), targetSelector: '.page-intro h1' });
   });
 }
 
