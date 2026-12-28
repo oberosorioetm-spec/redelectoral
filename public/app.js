@@ -5087,6 +5087,10 @@ async function runSupporterLookup() {
     });
     supporterOverlay.lookup = res;
     supporterOverlay.draft.apiLookupStatus = res.status || 'none';
+    const foundName = res?.candidateResult?.fullName;
+    if (foundName && (res.status === 'found' || res.status === 'partial') && !supporterOverlay.draft.fullName.trim()) {
+      supporterOverlay.draft.fullName = formatPersonName(foundName);
+    }
     syncSupportersOverlay();
   } catch (error) {
     supporterOverlay.lookup = { status: 'error', candidateResult: null, message: error.message };
@@ -5101,7 +5105,7 @@ function bindSupporterOverlayEvents() {
     syncSupporterDraftFromDom();
     const res = supporterOverlay?.lookup?.candidateResult;
     if (!res) return;
-    if (res.fullName && !supporterOverlay.draft.fullName.trim()) supporterOverlay.draft.fullName = res.fullName;
+    if (res.fullName && !supporterOverlay.draft.fullName.trim()) supporterOverlay.draft.fullName = formatPersonName(res.fullName);
     if (res.pollingPlace) supporterOverlay.draft.pollingPlace = res.pollingPlace;
     if (res.pollingTable) supporterOverlay.draft.pollingTable = res.pollingTable;
     if (res.municipalityName) {
