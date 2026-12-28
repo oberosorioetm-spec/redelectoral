@@ -232,19 +232,41 @@ const renderBulkDisclosureButton = (prefix) => (
   `<button class="team-filter-chip disclosure-bulk-btn" type="button" data-toggle-all-disclosures="${escapeHtml(prefix)}" aria-pressed="false">${icon('chevron')} <span>Expandir todo</span></button>`
 );
 
-function closeFocusOverlay() {
-  const existing = overlayRoot?.querySelector('dialog.form-overlay-dialog');
-  if (existing && existing.open) {
-    closingFocusOverlay = true;
-    try {
-      existing.close();
-    } finally {
-      closingFocusOverlay = false;
-    }
+function removeDialogAfterExit(dialog) {
+  if (!dialog || !dialog.isConnected) return;
+  if (prefersReducedMotion()) {
+    dialog.remove();
+    return;
   }
-  if (overlayRoot) overlayRoot.replaceChildren();
+  dialog.dataset.closing = '1';
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (dialog.isConnected && !dialog.open) dialog.remove();
+  };
+  dialog.addEventListener('transitionend', (event) => {
+    if (event.target === dialog && event.propertyName === 'opacity') cleanup();
+  });
+  setTimeout(cleanup, MOTION.modal + 60);
+}
+
+function closeFocusOverlay({ immediate = false } = {}) {
+  const existing = overlayRoot?.querySelector('dialog.form-overlay-dialog:not([data-closing="1"])');
   document.body.classList.remove('overlay-open');
   activeOverlayClose = null;
+  if (existing) {
+    if (existing.open) {
+      closingFocusOverlay = true;
+      try {
+        existing.close();
+      } finally {
+        closingFocusOverlay = false;
+      }
+    }
+    if (immediate) existing.remove();
+    else removeDialogAfterExit(existing);
+  }
   if (pendingLiveSync) scheduleLiveSync(90);
 }
 
@@ -265,7 +287,8 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
     </div>
   `;
 
-  const existingDialog = overlayRoot.querySelector('dialog.form-overlay-dialog');
+  overlayRoot.querySelectorAll('dialog[data-closing="1"]').forEach((d) => d.remove());
+  const existingDialog = overlayRoot.querySelector('dialog.form-overlay-dialog:not([data-closing="1"])');
   const isSameOverlay = Boolean(existingDialog && existingDialog.open && existingDialog.dataset.overlayId === String(id));
 
   if (isSameOverlay) {
@@ -280,6 +303,7 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
       } finally {
         closingFocusOverlay = false;
       }
+      existingDialog.remove();
     }
     const dialog = document.createElement('dialog');
     dialog.className = 'form-overlay-dialog';
@@ -296,7 +320,7 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
       const closeHandler = activeOverlayClose;
       activeOverlayClose = null;
       document.body.classList.remove('overlay-open');
-      overlayRoot.replaceChildren();
+      removeDialogAfterExit(dialog);
       if (closeHandler && closeHandler !== closeFocusOverlay) closeHandler();
       if (pendingLiveSync) scheduleLiveSync(90);
     });
@@ -306,7 +330,18 @@ function openFocusOverlay({ id, title, subtitle = '', badge = '', bodyHtml, onCl
 
   document.body.classList.add('overlay-open');
   overlayRoot.querySelector('#form-overlay-close-btn')?.addEventListener('click', () => {
-    if (activeOverlayClose) activeOverlayClose();
+    const closeHandler = activeOverlayClose;
+    if (!closeHandler) return;
+    if (lastOverlaySharedOrigin?.sourceSelector) {
+      const originSel = lastOverlaySharedOrigin.sourceSelector;
+      const overlayTitle = overlayRoot.querySelector('#form-overlay-title');
+      lastOverlaySharedOrigin = null;
+      transitionView(() => {
+        closeHandler();
+      }, { sharedEl: overlayTitle, targetSelector: originSel, crossfade: false, mode: 'crossfade' });
+      return;
+    }
+    closeHandler();
   });
   bindPasswordToggles();
 
@@ -663,9 +698,41 @@ function getRoleNavItems() {
   ];
 }
 
-/* Animaciones sutiles: Crossfade, Shared Element y Magnification */
+/* Sistema global de movimiento: Crossfade, Shared Element y Magnification */
+const MOTION = Object.freeze({
+  micro: 180,
+  hover: 220,
+  blur: 400,
+  modal: 400,
+  crossfade: 450,
+  nav: 500,
+  shared: 600,
+  dockMaxScale: 1.18,
+  dockRadius: 124,
+  dockStiffness: 0.22,
+  dockDamping: 0.72,
+});
 const magnifiedNavs = new WeakSet();
 let activeVtToken = 0;
+let lastNavSharedOrigin = null;
+let lastOverlaySharedOrigin = null;
+
+function describeCardTitleSelector(triggerEl) {
+  if (!triggerEl) return null;
+  const disclosure = triggerEl.closest('[data-disclosure-key]');
+  if (disclosure?.dataset?.disclosureKey) {
+    return `[data-disclosure-key="${CSS.escape(disclosure.dataset.disclosureKey)}"] .campaign-title-line strong`;
+  }
+  const adminJump = triggerEl.closest('[data-admin-jump]');
+  if (adminJump?.dataset?.adminJump) {
+    return `[data-admin-jump="${CSS.escape(adminJump.dataset.adminJump)}"]`;
+  }
+  const jumpTab = triggerEl.closest('[data-jump-tab]');
+  if (jumpTab?.dataset?.jumpTab) {
+    return `[data-jump-tab="${CSS.escape(jumpTab.dataset.jumpTab)}"]`;
+  }
+  return null;
+}
 
 function findCardTitleElement(triggerEl) {
   if (!triggerEl) return null;
@@ -694,7 +761,14 @@ function clearSharedViewTransitionTags() {
   });
 }
 
-function triggerShellCrossfadeFallback() {
+function finishViewTransitionState(token) {
+  if (token !== activeVtToken) return;
+  clearSharedViewTransitionTags();
+  delete document.documentElement.dataset.vtMode;
+  document.body.classList.remove('is-view-transitioning');
+}
+
+function triggerShellCrossfadeFallback(durationMs = MOTION.crossfade) {
   const shell = document.querySelector('.shell-content');
   if (!shell || prefersReducedMotion()) return;
   shell.classList.remove('is-crossfading');
@@ -702,17 +776,29 @@ function triggerShellCrossfadeFallback() {
   shell.classList.add('is-crossfading');
   const clear = () => shell.classList.remove('is-crossfading');
   shell.addEventListener('animationend', clear, { once: true });
-  setTimeout(clear, 260);
+  setTimeout(clear, durationMs + 40);
 }
 
-function transitionView(updateFn, { sharedEl = null, targetSelector = '.page-intro h1', crossfade = true } = {}) {
+function transitionView(updateFn, {
+  sharedEl = null,
+  targetSelector = '.page-intro h1',
+  crossfade = true,
+  mode = 'crossfade',
+  returnOrigin = null,
+} = {}) {
   const token = ++activeVtToken;
   clearSharedViewTransitionTags();
+  if (returnOrigin) {
+    if (returnOrigin.type === 'nav') lastNavSharedOrigin = returnOrigin;
+    else if (returnOrigin.type === 'overlay') lastOverlaySharedOrigin = returnOrigin;
+  }
   if (prefersReducedMotion() || typeof document.startViewTransition !== 'function') {
     updateFn();
-    if (crossfade) triggerShellCrossfadeFallback();
+    if (crossfade) triggerShellCrossfadeFallback(mode === 'nav' ? MOTION.nav : MOTION.crossfade);
     return;
   }
+  document.documentElement.dataset.vtMode = mode;
+  document.body.classList.add('is-view-transitioning');
   const hasShared = Boolean(sharedEl && sharedEl.isConnected && sharedEl.getBoundingClientRect().width > 0);
   if (hasShared) {
     sharedEl.style.viewTransitionName = 'shared-card-title';
@@ -728,8 +814,11 @@ function transitionView(updateFn, { sharedEl = null, targetSelector = '.page-int
         nextRenderAnimate = false;
       }
       updateFn();
-      if (hasShared) {
-        const targetEl = document.querySelector(targetSelector);
+      if (hasShared && targetSelector) {
+        const matched = document.querySelector(targetSelector);
+        const targetEl = matched && targetSelector.startsWith('[data-')
+          ? (findCardTitleElement(matched) || matched)
+          : matched;
         if (targetEl && targetEl.getBoundingClientRect().width > 0) {
           targetEl.style.viewTransitionName = 'shared-card-title';
           targetEl.dataset.vtShared = '1';
@@ -737,47 +826,92 @@ function transitionView(updateFn, { sharedEl = null, targetSelector = '.page-int
       }
     });
     vt.ready?.catch(() => {});
-    vt.finished?.catch(() => {}).finally(() => {
-      if (token === activeVtToken) clearSharedViewTransitionTags();
-    });
+    vt.finished?.catch(() => {}).finally(() => finishViewTransitionState(token));
   } catch {
-    if (token === activeVtToken) clearSharedViewTransitionTags();
+    finishViewTransitionState(token);
     updateFn();
-    if (crossfade) triggerShellCrossfadeFallback();
+    if (crossfade) triggerShellCrossfadeFallback(mode === 'nav' ? MOTION.nav : MOTION.crossfade);
   }
 }
 
 function bindSidebarMagnification(navEl) {
   if (!navEl || magnifiedNavs.has(navEl) || prefersReducedMotion()) return;
   magnifiedNavs.add(navEl);
+  const physics = new WeakMap();
   let rafId = 0;
-  let pointerY = 0;
-  const reset = () => {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
+  let lastTime = 0;
+
+  const getItemState = (item) => {
+    let st = physics.get(item);
+    if (!st) {
+      st = { current: 0, velocity: 0, target: 0, lastWritten: '' };
+      physics.set(item, st);
     }
-    navEl.querySelectorAll('.sidebar-item').forEach((item) => {
-      item.style.setProperty('--mag', '0');
-    });
+    return st;
   };
+
+  const step = (now) => {
+    const dt = lastTime ? Math.min(32, now - lastTime) / 16.667 : 1;
+    lastTime = now;
+    const items = navEl.querySelectorAll('.sidebar-item');
+    let moving = false;
+
+    for (const item of items) {
+      const st = getItemState(item);
+      const force = (st.target - st.current) * MOTION.dockStiffness * dt;
+      st.velocity = (st.velocity + force) * Math.pow(MOTION.dockDamping, dt);
+      st.current += st.velocity * dt;
+
+      if (Math.abs(st.target - st.current) < 0.001 && Math.abs(st.velocity) < 0.001) {
+        st.current = st.target;
+        st.velocity = 0;
+      } else {
+        moving = true;
+      }
+
+      const formatted = st.current <= 0.0005 ? '0' : Math.min(1, st.current).toFixed(4);
+      if (formatted !== st.lastWritten) {
+        st.lastWritten = formatted;
+        item.style.setProperty('--mag', formatted);
+      }
+    }
+
+    if (moving) {
+      rafId = requestAnimationFrame(step);
+    } else {
+      rafId = 0;
+      lastTime = 0;
+      if (!navEl.matches(':hover')) navEl.classList.remove('is-magnifying');
+    }
+  };
+
+  const startLoop = () => {
+    if (!rafId) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(step);
+    }
+  };
+
   navEl.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
-    pointerY = event.clientY;
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      const radius = 128;
-      navEl.querySelectorAll('.sidebar-item').forEach((item) => {
-        const rect = item.getBoundingClientRect();
-        const cy = rect.top + rect.height / 2;
-        const dist = Math.abs(pointerY - cy);
-        const t = dist < radius ? Math.cos((dist / radius) * (Math.PI / 2)) : 0;
-        item.style.setProperty('--mag', (t * t).toFixed(3));
-      });
+    navEl.classList.add('is-magnifying');
+    const pointerY = event.clientY;
+    navEl.querySelectorAll('.sidebar-item').forEach((item) => {
+      const rect = item.getBoundingClientRect();
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.abs(pointerY - cy);
+      const t = dist < MOTION.dockRadius ? Math.cos((dist / MOTION.dockRadius) * (Math.PI / 2)) : 0;
+      getItemState(item).target = t * t;
     });
+    startLoop();
   }, { passive: true });
-  navEl.addEventListener('pointerleave', reset);
+
+  navEl.addEventListener('pointerleave', () => {
+    navEl.querySelectorAll('.sidebar-item').forEach((item) => {
+      getItemState(item).target = 0;
+    });
+    startLoop();
+  });
 }
 
 function bindScrollReveals() {
@@ -1053,6 +1187,16 @@ function renderWithSidebar(mainHtml) {
       }
       return;
     }
+    const isReverseNav = Boolean(
+      lastNavSharedOrigin
+      && lastNavSharedOrigin.toNav === activeNav
+      && lastNavSharedOrigin.fromNav === nextTab
+      && lastNavSharedOrigin.sourceSelector
+    );
+    const reverseSharedEl = isReverseNav ? document.querySelector('.page-intro h1') : null;
+    const reverseTargetSel = isReverseNav ? lastNavSharedOrigin.sourceSelector : null;
+    if (isReverseNav) lastNavSharedOrigin = null;
+    lastOverlaySharedOrigin = null;
     transitionView(() => {
       activeNav = nextTab;
       activeDrawer = null;
@@ -1067,9 +1211,14 @@ function renderWithSidebar(mainHtml) {
       goalEditOverlay = null;
       auditEntityFilter = 'all';
       auditSearch = '';
-      closeFocusOverlay();
+      closeFocusOverlay({ immediate: true });
       render();
-    }, { crossfade: true });
+    }, {
+      sharedEl: reverseSharedEl,
+      targetSelector: reverseTargetSel || '.page-intro h1',
+      crossfade: true,
+      mode: 'nav',
+    });
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   document.querySelector('#sidebar-logout')?.addEventListener('click', confirmLogout);
@@ -1632,13 +1781,21 @@ function renderAdminDashboard() {
 
   document.querySelectorAll('[data-admin-jump]').forEach((btn) => btn.addEventListener('click', () => {
     const sharedEl = findCardTitleElement(btn);
+    const fromNav = activeNav;
+    const toNav = btn.dataset.adminJump;
+    const srcSel = describeCardTitleSelector(btn);
     transitionView(() => {
-      activeNav = btn.dataset.adminJump;
+      activeNav = toNav;
       activeDrawer = null;
       adminCampaignDrawer = null;
       adminUserAction = null;
       render();
-    }, { sharedEl, targetSelector: '.page-intro h1' });
+    }, {
+      sharedEl,
+      targetSelector: '.page-intro h1',
+      mode: 'nav',
+      returnOrigin: srcSel ? { type: 'nav', fromNav, toNav, sourceSelector: srcSel } : null,
+    });
   }));
   document.querySelectorAll('[data-dash-new-campaign]').forEach((btn) => btn.addEventListener('click', () => {
     activeNav = 'campaign';
@@ -1890,7 +2047,13 @@ function renderAdminCampaign() {
       render();
     };
     if (isClosing) return apply();
-    transitionView(apply, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
+    const srcSel = describeCardTitleSelector(btn);
+    transitionView(apply, {
+      sharedEl: findCardTitleElement(btn),
+      targetSelector: '#form-overlay-title',
+      crossfade: false,
+      returnOrigin: srcSel ? { type: 'overlay', sourceSelector: srcSel } : null,
+    });
   }));
 
   document.querySelectorAll('[data-suspend-campaign]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -3045,8 +3208,11 @@ function renderManagementDashboard() {
 
   document.querySelectorAll('[data-jump-tab]').forEach((btn) => btn.addEventListener('click', () => {
     const sharedEl = findCardTitleElement(btn);
+    const fromNav = activeNav;
+    const toNav = btn.dataset.jumpTab;
+    const srcSel = describeCardTitleSelector(btn);
     transitionView(() => {
-      activeNav = btn.dataset.jumpTab;
+      activeNav = toNav;
       teamCreateOpen = Boolean(btn.dataset.preferRole);
       territoryCreateMode = null;
       supporterOverlay = null;
@@ -3056,7 +3222,12 @@ function renderManagementDashboard() {
       teamMemberDraft = { displayName: '', documentNumber: '', phone: '', goalTarget: '' };
       activeDrawer = null;
       render();
-    }, { sharedEl, targetSelector: '.page-intro h1' });
+    }, {
+      sharedEl,
+      targetSelector: '.page-intro h1',
+      mode: 'nav',
+      returnOrigin: srcSel ? { type: 'nav', fromNav, toNav, sourceSelector: srcSel } : null,
+    });
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }));
   if (currentSection === 'team') {
@@ -3499,7 +3670,13 @@ function bindTeamTabEvents(orderedMembers = []) {
       renderManagementDashboard();
     };
     if (isClosing) return apply();
-    transitionView(apply, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
+    const srcSel = describeCardTitleSelector(btn);
+    transitionView(apply, {
+      sharedEl: findCardTitleElement(btn),
+      targetSelector: '#form-overlay-title',
+      crossfade: false,
+      returnOrigin: srcSel ? { type: 'overlay', sourceSelector: srcSel } : null,
+    });
   }));
 
   document.querySelectorAll('[data-close-drawer]').forEach((btn) => btn.addEventListener('click', () => {
@@ -4597,10 +4774,16 @@ function bindSupportersEvents() {
     const id = Number(btn.dataset.editSupporter);
     const s = (state.supporters || []).find((x) => Number(x.id) === id);
     if (!s) return;
+    const srcSel = describeCardTitleSelector(btn);
     transitionView(() => {
       openSupporterEditOverlay(s);
       render();
-    }, { sharedEl: findCardTitleElement(btn), targetSelector: '#form-overlay-title', crossfade: false });
+    }, {
+      sharedEl: findCardTitleElement(btn),
+      targetSelector: '#form-overlay-title',
+      crossfade: false,
+      returnOrigin: srcSel ? { type: 'overlay', sourceSelector: srcSel } : null,
+    });
   }));
 
   document.querySelectorAll('[data-lookup-supporter]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -6429,7 +6612,7 @@ function createModalDialog({ id, labelledBy, wide = false, innerHtml }) {
 
   modal.addEventListener('close', () => {
     modal.returnValue = '';
-    modal.remove();
+    removeDialogAfterExit(modal);
     if (pendingLiveSync) scheduleLiveSync(90);
   });
   bindDialogLightDismissFallback(modal);

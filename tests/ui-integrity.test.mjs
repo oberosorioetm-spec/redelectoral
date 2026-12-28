@@ -63,4 +63,15 @@ test('public/app.js has no duplicate top-level functions, no missing UI handlers
   assert.ok(css.includes('::view-transition-group(shared-card-title)'), 'Expected shared-card-title group transition');
   assert.ok(css.includes(':has(> .disclosure-card[open]) > .disclosure-card:not([open])'), 'Expected sibling blur on expanded disclosure card');
   assert.ok(css.includes('body.overlay-open .app-shell'), 'Expected background blur on overlay-open .app-shell');
+
+  // 7. Global iOS motion system tokens, physics, reverse shared-element, and perf rules
+  for (const token of ['--motion-crossfade', '--motion-shared', '--motion-blur', '--motion-modal', '--motion-nav', '--ease-ios']) {
+    assert.ok(css.includes(token), `Expected motion token ${token} in styles.css`);
+  }
+  assert.ok(!/transition\s*:\s*all\b/.test(css), 'Avoid transition: all in styles.css');
+  assert.ok(code.includes('const MOTION = Object.freeze('), 'Expected centralized MOTION config in public/app.js');
+  assert.ok(code.includes('dockMaxScale: 1.18'), 'Expected dockMaxScale capped at 1.18');
+  assert.ok(code.includes('function removeDialogAfterExit('), 'Expected smooth dialog exit helper');
+  assert.ok(code.includes('lastNavSharedOrigin'), 'Expected reverse nav shared-element tracking');
+  assert.ok(code.includes('lastOverlaySharedOrigin'), 'Expected reverse overlay shared-element tracking');
 });
