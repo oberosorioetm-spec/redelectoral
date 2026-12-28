@@ -1542,7 +1542,7 @@ function renderWithSidebar(mainHtml) {
     <div class="app-shell">
       <aside class="sidebar ${openClass}" aria-label="Menú del rol">
         <div class="sidebar-role-head">
-          <div class="sidebar-role-kicker"><span class="context-dot"></span> ${escapeHtml(roleLabel(state.user.role))}</div>
+          ${state.user.role === 'global_admin' ? '' : `<div class="sidebar-role-kicker"><span class="context-dot"></span> ${escapeHtml(roleLabel(state.user.role))}</div>`}
           <strong>${escapeHtml(campaignName)}</strong>
           <span>@${escapeHtml(state.user.username)}</span>
         </div>
@@ -1685,7 +1685,6 @@ function renderWelcome() {
 
     <section class="w-hero" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <div class="w-eyebrow" data-reveal style="--delay:0">Gestión territorial y día electoral</div>
         <h1 id="welcome-title" data-reveal style="--delay:1">Coordina tu equipo, <em>metas y puestos de votación.</em></h1>
         <p class="w-hero-lead" data-reveal style="--delay:2">Organiza coordinadores por municipio, líderes por barrio o vereda, registro de simpatizantes con consulta de documento y testigos por mesa.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
@@ -1738,7 +1737,6 @@ function renderWelcome() {
 
     <section class="w-section" id="plataforma" aria-labelledby="plataforma-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow">Estructura operativa</div>
         <h2 id="plataforma-title">Cada rol trabaja sobre su jurisdicción.</h2>
         <p>Permisos separados por campaña y territorio para proteger la información del equipo y los registros de simpatizantes.</p>
       </div>
@@ -1763,7 +1761,6 @@ function renderWelcome() {
 
     <section class="w-section" id="organizacion" aria-labelledby="organizacion-title">
       <div class="w-section-head" data-reveal>
-        <div class="w-eyebrow">Flujo de trabajo</div>
         <h2 id="organizacion-title">Tres pasos para operar la campaña.</h2>
       </div>
       <div class="w-steps">
@@ -1986,8 +1983,10 @@ async function changePassword(event) {
   } catch (error) { renderPasswordChange(error.message); }
 }
 
-function pageIntro(title, copy, eyebrow = 'Red Electoral', meta = '') {
-  return `<div class="page-intro anim-rise" style="--stagger:0"><div><p class="context-label"><span class="context-dot"></span>${escapeHtml(eyebrow)}</p><h1>${escapeHtml(title)}</h1><p class="intro-copy">${escapeHtml(copy)}</p></div>${meta ? `<div class="intro-meta">${meta}</div>` : ''}</div>`;
+function pageIntro(title, copy = '', eyebrow = 'Red Electoral', meta = '') {
+  const eyebrowHtml = eyebrow ? `<p class="context-label"><span class="context-dot"></span>${escapeHtml(eyebrow)}</p>` : '';
+  const copyHtml = copy ? `<p class="intro-copy">${escapeHtml(copy)}</p>` : '';
+  return `<div class="page-intro anim-rise" style="--stagger:0"><div>${eyebrowHtml}<h1>${escapeHtml(title)}</h1>${copyHtml}</div>${meta ? `<div class="intro-meta">${meta}</div>` : ''}</div>`;
 }
 
 function stepsBar(current) {
@@ -2127,11 +2126,7 @@ function renderAdminDashboard() {
       </div>`;
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Panel general',
-      'Resumen claro de tus campañas, cuentas vinculadas y servicio de consulta.',
-      'Admin global · Resumen',
-    )}
+    ${pageIntro('Panel general', '', '')}
 
     <div class="metrics-strip metrics-strip-3">
       <button type="button" class="metric-pill metric-pill-link anim-rise" style="--stagger:1" data-glass data-admin-jump="campaign">
@@ -2388,15 +2383,11 @@ function renderAdminCampaign() {
       </div>`;
 
   renderWithSidebar(`
-    ${pageIntro(
-      'Campañas',
-      'Registra nuevas campañas con los datos del candidato y administra su estado o edición desde la lista.',
-      'Admin global · Campañas',
-    )}
+    ${pageIntro('Campañas', '', '')}
 
     <section class="glass-card anim-rise" style="--stagger:1" data-glass>
       <div class="glass-card-head">
-        <div><h2>Lista de campañas</h2><p>Pulsa una campaña para ver sus datos completos, editar, suspender o eliminar.</p></div>
+        <div><h2>Lista de campañas</h2></div>
         <div class="grouped-row-end">
           <span class="pill ${campaigns.length ? 'pill-blue' : 'pill-amber'}">${campaigns.length} ${campaigns.length === 1 ? 'registrada' : 'registradas'}</span>
           ${campaigns.length > 0 ? renderBulkDisclosureButton('campaign:') : ''}
