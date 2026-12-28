@@ -72,6 +72,10 @@ let lastSyncSignature = '';
 let liveStatelessMode = false;
 let liveSessionTimer = null;
 let livePollTimer = null;
+let verifySessionInFlight = null;
+let livePollConsecutiveIdle = 0;
+let livePollErrorStreak = 0;
+let livePollRetryAfterMs = 0;
 
 const isDisclosureOpen = (key, defaultOpen = false) => (
   disclosureState.has(key) ? Boolean(disclosureState.get(key)) : defaultOpen
@@ -615,6 +619,7 @@ function recordRealUserActivity(kind = 'interaction') {
   }
   lastUserActivityAt = now;
   idleWarned = false;
+  if (livePollConsecutiveIdle > 0) livePollConsecutiveIdle = 0;
   broadcastSessionEvent('activity', { ts: now });
   if (now - lastActivityPingAt >= ACTIVITY_PING_INTERVAL_MS) {
     pingServerActivity();
@@ -691,12 +696,17 @@ function disconnectLiveEvents() {
   clearTimeout(livePulseTimer);
   clearInterval(liveFallbackTimer);
   clearInterval(liveSessionTimer);
+  clearTimeout(livePollTimer);
   clearInterval(livePollTimer);
   liveSyncTimer = null;
   livePulseTimer = null;
   liveFallbackTimer = null;
   liveSessionTimer = null;
   livePollTimer = null;
+  verifySessionInFlight = null;
+  livePollConsecutiveIdle = 0;
+  livePollErrorStreak = 0;
+  livePollRetryAfterMs = 0;
   livePulseActive = false;
   liveHasConnected = false;
   liveStatelessMode = false;
@@ -745,6 +755,34 @@ function bindLiveLifecycleListeners() {
   });
 }
 
+function computeStatelessPollDelayMs() {
+  if (livePollErrorStreak > 0) {
+    return Math.min(60_000, Math.max(livePollRetryAfterMs, 5000 * (2 ** livePollErrorStreak)));
+  }
+  const idleMs = Date.now() - lastUserActivityAt;
+  if (idleMs > 60_000 && livePollConsecutiveIdle >= 3) {
+    return 15_000;
+  }
+  return 5_000;
+}
+
+function scheduleStatelessPoll() {
+  clearTimeout(livePollTimer);
+  if (!liveStatelessMode || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) {
+    livePollTimer = null;
+    return;
+  }
+  const delay = computeStatelessPollDelayMs();
+  livePollTimer = setTimeout(async () => {
+    livePollTimer = null;
+    if (!liveStatelessMode || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
+    if (!document.hidden) {
+      await verifySessionAndSync({ showPulse: true });
+    }
+    scheduleStatelessPoll();
+  }, delay);
+}
+
 async function verifySessionAndSync({ showPulse = false, forceState = false } = {}) {
   if (!state?.user || sessionExpiredLock || isStaticPreview()) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -752,53 +790,75 @@ async function verifySessionAndSync({ showPulse = false, forceState = false } = 
     updateLivePillDom();
     return;
   }
+  if (verifySessionInFlight && !forceState) return verifySessionInFlight;
   const seq = ++liveSyncSeq;
-  try {
-    const query = !forceState && lastSyncSignature ? `?since=${encodeURIComponent(lastSyncSignature)}` : '';
-    const response = await fetch(`/api/session/check${query}`, {
-      method: 'GET',
-      headers: { 'X-Red-Sync': 'background' },
-      credentials: 'same-origin',
-      cache: 'no-store',
-    });
-    if (seq < latestAppliedSyncSeq) return;
-    if (response.status === 401) {
-      forceClientSessionClose({ reason: 'expired', broadcast: true });
-      return;
-    }
-    if (!response.ok) {
-      liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
-      updateLivePillDom();
-      return;
-    }
-    const data = await response.json().catch(() => ({}));
-    if (seq < latestAppliedSyncSeq) return;
-    if (!data?.valid || !data?.dbConnected) {
-      liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
-      updateLivePillDom();
-      return;
-    }
-    latestAppliedSyncSeq = seq;
-    applyServerSessionMeta(data);
-    if (sessionExpiredLock || !state?.user) return;
-    liveStatus = 'live';
-    updateLivePillDom();
-    if (data.syncSignature) lastSyncSignature = data.syncSignature;
-    if (data.changed && data.state) {
-      if (isEditingActiveForm()) {
-        state = data.state;
-        pendingLiveSync = true;
+  const task = (async () => {
+    try {
+      const query = !forceState && lastSyncSignature ? `?since=${encodeURIComponent(lastSyncSignature)}` : '';
+      const response = await fetch(`/api/session/check${query}`, {
+        method: 'GET',
+        headers: { 'X-Red-Sync': 'background' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (seq < latestAppliedSyncSeq) return;
+      if (response.status === 401) {
+        forceClientSessionClose({ reason: 'expired', broadcast: true });
         return;
       }
-      state = data.state;
-      renderFast();
-      if (showPulse) pulseLivePill();
+      if (!response.ok) {
+        if (response.status === 429 || response.status >= 500) {
+          livePollErrorStreak = Math.min(livePollErrorStreak + 1, 5);
+          const ra = response.headers?.get?.('retry-after');
+          const raSec = ra !== null && ra !== undefined && ra !== '' ? Number(ra) : NaN;
+          if (Number.isFinite(raSec) && raSec > 0) {
+            livePollRetryAfterMs = Math.min(60_000, Math.max(5000, raSec * 1000));
+          }
+        }
+        liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
+        updateLivePillDom();
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (seq < latestAppliedSyncSeq) return;
+      if (!data?.valid || !data?.dbConnected) {
+        livePollErrorStreak = Math.min(livePollErrorStreak + 1, 5);
+        liveStatus = navigator.onLine ? 'reconnecting' : 'offline';
+        updateLivePillDom();
+        return;
+      }
+      latestAppliedSyncSeq = seq;
+      livePollErrorStreak = 0;
+      livePollRetryAfterMs = 0;
+      applyServerSessionMeta(data);
+      if (sessionExpiredLock || !state?.user) return;
+      liveStatus = 'live';
+      updateLivePillDom();
+      if (data.syncSignature) lastSyncSignature = data.syncSignature;
+      if (data.changed && data.state) {
+        livePollConsecutiveIdle = 0;
+        if (isEditingActiveForm()) {
+          state = data.state;
+          pendingLiveSync = true;
+          return;
+        }
+        state = data.state;
+        renderFast();
+        if (showPulse) pulseLivePill();
+      } else {
+        livePollConsecutiveIdle += 1;
+      }
+    } catch {
+      if (seq < latestAppliedSyncSeq) return;
+      livePollErrorStreak = Math.min(livePollErrorStreak + 1, 5);
+      liveStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting';
+      updateLivePillDom();
+    } finally {
+      if (verifySessionInFlight === task) verifySessionInFlight = null;
     }
-  } catch {
-    if (seq < latestAppliedSyncSeq) return;
-    liveStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting';
-    updateLivePillDom();
-  }
+  })();
+  verifySessionInFlight = task;
+  return task;
 }
 
 function scheduleLiveSync(delay = 140, { showPulse = true } = {}) {
@@ -852,12 +912,9 @@ function connectLiveEvents() {
       liveStatelessMode = true;
       try { es.close(); } catch { /* noop */ }
       liveEventSource = null;
-      verifySessionAndSync({ showPulse: false });
-      clearInterval(livePollTimer);
-      livePollTimer = setInterval(() => {
-        if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
-        verifySessionAndSync({ showPulse: true });
-      }, 3500);
+      verifySessionAndSync({ showPulse: false }).finally(() => {
+        scheduleStatelessPoll();
+      });
       return;
     }
     const isReconnect = liveHasConnected;
@@ -889,6 +946,7 @@ function connectLiveEvents() {
     verifySessionAndSync({ showPulse: false });
   });
   liveSessionTimer = setInterval(() => {
+    if (liveStatelessMode) return;
     if (document.hidden || !state?.user || state.user.mustChangePassword || sessionExpiredLock || isStaticPreview()) return;
     verifySessionAndSync({ showPulse: false });
   }, 30000);
