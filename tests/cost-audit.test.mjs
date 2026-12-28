@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
 import { createApp } from '../lib/app.mjs';
 import { createAppCore, makePasswordHash } from '../lib/app-core.mjs';
+import { createSupabaseRestStore } from '../lib/supabase-store.mjs';
 
 const ROOT_DIR = join(import.meta.dirname, '..');
 
@@ -336,4 +337,216 @@ test('Cost audit: frontend polling guards and Workers log sampling are enforced'
   const wranglerRaw = readFileSync(join(ROOT_DIR, 'wrangler.jsonc'), 'utf8');
   const wrangler = JSON.parse(stripJsonComments(wranglerRaw));
   assert.ok(wrangler.observability.logs.head_sampling_rate <= 0.1);
+});
+
+test('Load fix: Supabase findSupporterByDocument queries directly without full campaign scan', async () => {
+  const seenUrls = [];
+  const store = createSupabaseRestStore({
+    url: 'https://example.supabase.co',
+    secretKey: 'sb_secret_test',
+    fetchImpl: async (url) => {
+      seenUrls.push(String(url));
+      if (String(url).includes('/supporters?campaign_id=eq.7&document_number=ilike.')) {
+        return new Response(JSON.stringify([{ id: 42 }]), { status: 200 });
+      }
+      if (String(url).includes('/supporters?id=eq.42')) {
+        return new Response(JSON.stringify([{
+          id: 42,
+          campaign_id: 7,
+          document_number: '100200300',
+          full_name: 'Carlos Directo',
+          status: 'pending',
+          accepted_support: true,
+        }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    },
+  });
+
+  const found = await store.findSupporterByDocument(7, '100200300');
+  assert.equal(found?.id, 42);
+  assert.equal(found?.fullName, 'Carlos Directo');
+  assert.ok(seenUrls.some((u) => u.includes('/supporters?campaign_id=eq.7&document_number=ilike.100200300&select=id&limit=1')));
+  assert.ok(!seenUrls.some((u) => u.includes('/users?select=id,display_name,coordinator_id')));
+});
+
+test('Load fix: forged session cookie still triggers strict apiMax while valid NAT users use authIpApiMax', async () => {
+  const env = await startSqliteApp({
+    trustProxy: '1',
+    rateLimits: { apiMax: 3, authIpApiMax: 12, apiWindowMs: 60_000 },
+  });
+  try {
+    const sharedIp = '198.51.100.77';
+    // Valid authenticated user logs in on sharedIp
+    const loginRes = await rawReq(env.port, {
+      method: 'POST',
+      path: '/api/login',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': sharedIp },
+      body: JSON.stringify({ username: 'admin', password: 'AdminPassword123!' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const validCookie = String(loginRes.headers['set-cookie']?.[0] || '').split(';')[0];
+
+    // 6 authenticated requests on sharedIp all succeed (> apiMax=3, < authIpApiMax=12)
+    for (let i = 0; i < 6; i += 1) {
+      const ok = await rawReq(env.port, {
+        path: '/api/state',
+        headers: { Cookie: validCookie, 'X-Forwarded-For': sharedIp },
+      });
+      assert.equal(ok.status, 200);
+    }
+
+    // Forged cookie on a fresh IP CANNOT bypass strict apiMax=3
+    const attackerIp = '198.51.100.88';
+    const statuses = [];
+    for (let i = 0; i < 5; i += 1) {
+      const r = await rawReq(env.port, {
+        path: '/api/state',
+        headers: { Cookie: 'red_session=forged-token-value', 'X-Forwarded-For': attackerIp },
+      });
+      statuses.push(r.status);
+    }
+    assert.ok(statuses.includes(429), `Expected 429 for forged cookie flood, got ${JSON.stringify(statuses)}`);
+  } finally {
+    await env.close();
+  }
+});
+
+test('Load fix: statePayloadCache invalidation is scoped per campaignId', async () => {
+  const adminRow = {
+    id: 1,
+    username: 'admin',
+    display_name: 'Admin',
+    role: 'global_admin',
+    campaign_id: null,
+    password_hash: makePasswordHash('AdminPassword123!'),
+    must_change_password: false,
+    blocked: false,
+    goal_target: 0,
+  };
+  const candA = {
+    id: 10,
+    username: 'cand.a',
+    display_name: 'Cand A',
+    role: 'candidate',
+    campaign_id: 1,
+    password_hash: makePasswordHash('CandAPassword123!'),
+    must_change_password: false,
+    blocked: false,
+    goal_target: 0,
+  };
+  const candB = {
+    id: 20,
+    username: 'cand.b',
+    display_name: 'Cand B',
+    role: 'candidate',
+    campaign_id: 2,
+    password_hash: makePasswordHash('CandBPassword123!'),
+    must_change_password: false,
+    blocked: false,
+    goal_target: 0,
+  };
+  const usersByName = { admin: adminRow, 'cand.a': candA, 'cand.b': candB };
+  const campaigns = [
+    { id: 1, name: 'Camp A', scope_type: 'department', department: 'Córdoba', status: 'active' },
+    { id: 2, name: 'Camp B', scope_type: 'department', department: 'Sucre', status: 'active' },
+  ];
+  const sessions = new Map();
+  let supportersA = [];
+  let supporterReadsCampA = 0;
+  let supporterReadsCampB = 0;
+
+  const fakeFetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (u.includes('/users?role=eq.global_admin')) return new Response(JSON.stringify([adminRow]), { status: 200 });
+    if (u.includes('/users?username=ilike.')) {
+      const m = u.match(/username=ilike\.([^&]+)/);
+      const uname = m ? decodeURIComponent(m[1]).toLowerCase() : '';
+      return new Response(JSON.stringify(usersByName[uname] ? [usersByName[uname]] : []), { status: 200 });
+    }
+    if (u.includes('/rest/v1/sessions') && method === 'POST') {
+      const owner = [adminRow, candA, candB].find((x) => x.id === Number(body.user_id));
+      sessions.set(body.token_hash, { ...body, user: owner });
+      return new Response(JSON.stringify([body]), { status: 201 });
+    }
+    if (u.includes('/rest/v1/sessions') && method === 'GET') {
+      const m = u.match(/token_hash=eq\.([^&]+)/);
+      const row = m ? sessions.get(decodeURIComponent(m[1])) : null;
+      return new Response(JSON.stringify(row ? [row] : []), { status: 200 });
+    }
+    if (u.includes('/campaigns?id=eq.1')) return new Response(JSON.stringify([campaigns[0]]), { status: 200 });
+    if (u.includes('/campaigns?id=eq.2')) return new Response(JSON.stringify([campaigns[1]]), { status: 200 });
+    if (u.includes('/rest/v1/campaigns')) return new Response(JSON.stringify(campaigns), { status: 200 });
+    if (u.includes('/supporters?campaign_id=eq.1') && u.includes('document_number=ilike.')) return new Response(JSON.stringify([]), { status: 200 });
+    if (u.includes('/supporters?campaign_id=eq.1')) {
+      supporterReadsCampA += 1;
+      return new Response(JSON.stringify(supportersA), { status: 200 });
+    }
+    if (u.includes('/supporters?campaign_id=eq.2')) {
+      supporterReadsCampB += 1;
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (u.includes('/rest/v1/supporters') && method === 'POST') {
+      const created = { id: 99, ...body };
+      supportersA = [created];
+      return new Response(JSON.stringify([created]), { status: 201 });
+    }
+    if (u.includes('/supporters?id=eq.99')) {
+      return new Response(JSON.stringify(supportersA), { status: 200 });
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+
+  const app = createAppCore({
+    env: {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_test',
+      RED_GLOBAL_ADMIN_USER: 'admin',
+      RED_GLOBAL_ADMIN_PASSWORD: 'AdminPassword123!',
+    },
+    fetchImpl: fakeFetch,
+    enforceHttps: false,
+    lazyBootstrap: true,
+    enableSseHeartbeat: false,
+    enablePruneTimer: false,
+    stateCacheTtlMs: 30_000,
+    quiet: true,
+  });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const { port } = app.server.address();
+  try {
+    const a = new Client(port);
+    const b = new Client(port);
+    assert.equal((await a.login('cand.a', 'CandAPassword123!')).status, 200);
+    assert.equal((await b.login('cand.b', 'CandBPassword123!')).status, 200);
+    assert.equal(supporterReadsCampA, 1);
+    assert.equal(supporterReadsCampB, 1);
+
+    const aState0 = await a.req('GET', '/api/state');
+    const bState0 = await b.req('GET', '/api/state');
+    assert.equal(supporterReadsCampA, 1);
+    assert.equal(supporterReadsCampB, 1);
+
+    // Mutate Campaign A only
+    const createA = await a.req('POST', '/api/supporters', {
+      documentNumber: '55566677',
+      fullName: 'Simpatizante Solo A',
+      acceptedSupport: true,
+    });
+    assert.equal(createA.status, 201);
+
+    // Campaign A MUST refresh and see changed: true
+    const aChk = await a.req('GET', `/api/session/check?since=${encodeURIComponent(aState0.data.syncSignature)}`);
+    assert.equal(aChk.data.changed, true);
+    assert.equal(supporterReadsCampA, 2);
+
+    // Campaign B MUST still hit its warm cache (0 extra DB reads)
+    const bChk = await b.req('GET', `/api/session/check?since=${encodeURIComponent(bState0.data.syncSignature)}`);
+    assert.equal(bChk.data.changed, false);
+    assert.equal(supporterReadsCampB, 1);
+  } finally {
+    await app.close();
+  }
 });
