@@ -1,6 +1,6 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createAppCore } from './lib/app-core.mjs';
-import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath, patchInitialHtml } from './lib/route-guard.mjs';
+import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath, patchInitialHtml, PUBLIC_PAGE_FILES } from './lib/route-guard.mjs';
 
 const WORKER_PORT = 8787;
 
@@ -113,6 +113,17 @@ export default {
         finalHeaders.delete('content-length');
         finalHeaders.delete('etag');
         return new Response(html, { status: assetRes.status, headers: finalHeaders });
+      }
+      return jsonResponse({ error: 'Activos estáticos no disponibles.' }, 503);
+    }
+
+    if (isReadMethod && !url.pathname.startsWith('/api/') && PUBLIC_PAGE_FILES[normalizedPath]) {
+      if (env.ASSETS?.fetch) {
+        const pageRequest = new Request(new URL(PUBLIC_PAGE_FILES[normalizedPath], url.origin), {
+          method: request.method,
+          headers: request.headers,
+        });
+        return env.ASSETS.fetch(pageRequest);
       }
       return jsonResponse({ error: 'Activos estáticos no disponibles.' }, 503);
     }

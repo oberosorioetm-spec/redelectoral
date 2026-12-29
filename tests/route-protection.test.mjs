@@ -68,10 +68,12 @@ test('Global route protection: deny-by-default pages/APIs, role checks, URL tamp
   const { port } = app.server.address();
 
   try {
-    // 1. Public routes stay accessible without authentication
-    for (const pub of ['/', '/acceso', '/privacidad.html', '/terminos.html', '/styles.css', '/app.js', '/favicon.svg', '/robots.txt', '/sitemap.xml']) {
+    // 1. Public routes stay accessible without authentication (with and without .html for legal pages)
+    for (const pub of ['/', '/acceso', '/privacidad', '/privacidad.html', '/terminos', '/terminos.html', '/styles.css', '/app.js', '/favicon.svg', '/robots.txt', '/sitemap.xml']) {
       const res = await req(port, pub);
       assert.equal(res.status, 200, `Expected public route ${pub} to return 200`);
+      if (pub.startsWith('/terminos')) assert.match(res.body, /Términos y condiciones/);
+      if (pub.startsWith('/privacidad')) assert.match(res.body, /Política de privacidad/);
     }
 
     // 2. Unauthenticated access to private & future routes redirects 302 -> /?acceso=1 with no-store
