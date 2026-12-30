@@ -213,19 +213,46 @@ function renderFast() {
   window.scrollTo(scrollX, scrollY);
 }
 
-function bindSearchInput(selector, onValue) {
+let searchDebounceTimer = null;
+
+function bindSearchInput(selector, onValue, delayMs = 90) {
   document.querySelector(selector)?.addEventListener('input', (event) => {
-    const pos = event.currentTarget.selectionStart;
-    onValue(event.currentTarget.value);
-    renderFast();
-    const restored = document.querySelector(selector);
-    if (restored) {
-      restored.focus();
-      try {
-        if (typeof pos === 'number') restored.setSelectionRange(pos, pos);
-      } catch { /* ignore */ }
-    }
+    const input = event.currentTarget;
+    const pos = input.selectionStart;
+    onValue(input.value);
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = null;
+      const shouldRestore = document.activeElement === input || document.activeElement?.matches?.(selector);
+      renderFast();
+      if (shouldRestore) {
+        const restored = document.querySelector(selector);
+        if (restored) {
+          restored.focus({ preventScroll: true });
+          try {
+            if (typeof pos === 'number') restored.setSelectionRange(pos, pos);
+          } catch { /* ignore */ }
+        }
+      }
+    }, delayMs);
   });
+}
+
+async function withSubmitBusy(form, fn, busyLabel = 'Guardando…') {
+  if (!form || form.dataset.submitting === '1') return;
+  form.dataset.submitting = '1';
+  const btn = form.querySelector('button[type="submit"]');
+  const labelEl = btn?.querySelector('span') || btn;
+  const prevText = labelEl ? labelEl.textContent : '';
+  if (btn) btn.disabled = true;
+  if (labelEl) labelEl.textContent = busyLabel;
+  try {
+    return await fn();
+  } finally {
+    delete form.dataset.submitting;
+    if (btn?.isConnected) btn.disabled = false;
+    if (labelEl?.isConnected) labelEl.textContent = prevText;
+  }
 }
 
 function syncDisclosureBulkButtons() {
@@ -1198,6 +1225,7 @@ const MOTION = Object.freeze({
 });
 const magnifiedNavs = new WeakSet();
 let activeVtToken = 0;
+let activeViewTransition = null;
 let lastNavSharedOrigin = null;
 let lastOverlaySharedOrigin = null;
 
@@ -1247,6 +1275,7 @@ function clearSharedViewTransitionTags() {
 
 function finishViewTransitionState(token) {
   if (token !== activeVtToken) return;
+  activeViewTransition = null;
   clearSharedViewTransitionTags();
   delete document.documentElement.dataset.vtMode;
   document.body.classList.remove('is-view-transitioning');
@@ -1271,6 +1300,10 @@ function transitionView(updateFn, {
   returnOrigin = null,
 } = {}) {
   const token = ++activeVtToken;
+  if (activeViewTransition) {
+    try { activeViewTransition.skipTransition?.(); } catch { /* noop */ }
+    activeViewTransition = null;
+  }
   clearSharedViewTransitionTags();
   if (returnOrigin) {
     if (returnOrigin.type === 'nav') lastNavSharedOrigin = returnOrigin;
@@ -1309,6 +1342,7 @@ function transitionView(updateFn, {
         }
       }
     });
+    activeViewTransition = vt;
     vt.ready?.catch(() => {});
     vt.finished?.catch(() => {}).finally(() => finishViewTransitionState(token));
   } catch {
@@ -2250,7 +2284,8 @@ function renderWelcome() {
     if (!animate || reduced || !muniDetailEl) { applyMuni(); return; }
     clearTimeout(muniSwapTimer);
     muniDetailEl.classList.add('is-swapping');
-    muniSwapTimer = setTimeout(applyMuni, 140);
+    applyMuni();
+    requestAnimationFrame(() => muniDetailEl.classList.remove('is-swapping'));
   };
 
   // Precargar descripciones culturales en segundo plano para respuesta inmediata
@@ -2360,7 +2395,7 @@ function renderWelcome() {
       if (reduced) { renderTabBody(); return; }
       clearTimeout(tabSwapTimer);
       tabPanel.classList.add('is-swapping');
-      tabSwapTimer = setTimeout(renderTabBody, 170);
+      renderTabBody();
     });
   });
 
@@ -2625,12 +2660,14 @@ async function changePassword(event) {
   const passErr = validateClientPassword(data.password);
   if (passErr) return renderPasswordChange(passErr);
   if (data.password !== data.confirmPassword) return renderPasswordChange('Las contraseñas no coinciden.');
-  try {
-    const result = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ ...data, csrf: state.csrf }) });
-    state.csrf = result.csrf;
-    await refreshState();
-    showToast('Contraseña actualizada');
-  } catch (error) { renderPasswordChange(error.message); }
+  await withSubmitBusy(form, async () => {
+    try {
+      const result = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ ...data, csrf: state.csrf }) });
+      state.csrf = result.csrf;
+      await refreshState();
+      showToast('Contraseña actualizada');
+    } catch (error) { renderPasswordChange(error.message); }
+  }, 'Guardando…');
 }
 
 function pageIntro(title, copy = '', eyebrow = BRAND.name, meta = '') {
@@ -3598,15 +3635,17 @@ async function updateOwnAdminPassword(event) {
     errEl.textContent = 'Las contraseñas no coinciden.';
     return;
   }
-  try {
-    const result = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ ...data, csrf: state.csrf }) });
-    state.csrf = result.csrf;
-    form.reset();
-    showToast('Tu contraseña de Admin global fue actualizada');
-  } catch (error) {
-    errEl.hidden = false;
-    errEl.textContent = error.message;
-  }
+  await withSubmitBusy(form, async () => {
+    try {
+      const result = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ ...data, csrf: state.csrf }) });
+      state.csrf = result.csrf;
+      form.reset();
+      showToast('Tu contraseña de Admin global fue actualizada');
+    } catch (error) {
+      errEl.hidden = false;
+      errEl.textContent = error.message;
+    }
+  }, 'Actualizando…');
 }
 
 /* Administración global: conexión API y métricas de uso */
@@ -4751,13 +4790,15 @@ function bindTeamTabEvents(orderedMembers = []) {
     event.preventDefault();
     const id = Number(form.dataset.editForm);
     const data = Object.fromEntries(new FormData(form));
-    try {
-      await api(`/api/team/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
-      activeDrawer = null;
-      closeFocusOverlay();
-      await refreshState();
-      showToast('Cuenta actualizada');
-    } catch (error) { showToast(error.message); }
+    await withSubmitBusy(form, async () => {
+      try {
+        await api(`/api/team/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+        activeDrawer = null;
+        closeFocusOverlay();
+        await refreshState();
+        showToast('Cuenta actualizada');
+      } catch (error) { showToast(error.message); }
+    }, 'Guardando…');
   }));
 
   document.querySelectorAll('[data-reset-form]').forEach((form) => form.addEventListener('submit', async (event) => {
@@ -4765,23 +4806,25 @@ function bindTeamTabEvents(orderedMembers = []) {
     const id = Number(form.dataset.resetForm);
     const raw = Object.fromEntries(new FormData(form));
     const payload = { temporaryPassword: (raw.temporaryPassword || '').trim() || undefined };
-    try {
-      const res = await api(`/api/team/${id}/reset-password`, { method: 'POST', body: JSON.stringify(payload) });
-      activeDrawer = null;
-      closeFocusOverlay();
-      await refreshState();
-      showCredentialsModal({
-        title: 'Contraseña temporal restablecida',
-        subtitle: 'Comparte esta clave privada; deberá cambiarla al iniciar sesión.',
-        displayName: res.member.displayName,
-        username: res.member.username,
-        password: res.temporaryPassword,
-        role: res.member.role,
-        documentNumber: res.member.documentNumber,
-        phone: res.member.phone,
-        goalTarget: res.member.goalTarget,
-      });
-    } catch (error) { showToast(error.message); }
+    await withSubmitBusy(form, async () => {
+      try {
+        const res = await api(`/api/team/${id}/reset-password`, { method: 'POST', body: JSON.stringify(payload) });
+        activeDrawer = null;
+        closeFocusOverlay();
+        await refreshState();
+        showCredentialsModal({
+          title: 'Contraseña temporal restablecida',
+          subtitle: 'Comparte esta clave privada; deberá cambiarla al iniciar sesión.',
+          displayName: res.member.displayName,
+          username: res.member.username,
+          password: res.temporaryPassword,
+          role: res.member.role,
+          documentNumber: res.member.documentNumber,
+          phone: res.member.phone,
+          goalTarget: res.member.goalTarget,
+        });
+      } catch (error) { showToast(error.message); }
+    }, 'Restableciendo…');
   }));
 
   document.querySelectorAll('[data-leader-loc-form]').forEach((form) => {
@@ -4792,13 +4835,15 @@ function bindTeamTabEvents(orderedMembers = []) {
       event.preventDefault();
       const id = Number(form.dataset.leaderLocForm);
       const localityIds = [...form.querySelectorAll('input[name="localityIds"]:checked')].map((el) => Number(el.value));
-      try {
-        await api(`/api/leaders/${id}/localities`, { method: 'PUT', body: JSON.stringify({ localityIds }) });
-        activeDrawer = null;
-        closeFocusOverlay();
-        await refreshState();
-        showToast('Territorios del líder actualizados');
-      } catch (error) { showToast(error.message); }
+      await withSubmitBusy(form, async () => {
+        try {
+          await api(`/api/leaders/${id}/localities`, { method: 'PUT', body: JSON.stringify({ localityIds }) });
+          activeDrawer = null;
+          closeFocusOverlay();
+          await refreshState();
+          showToast('Territorios del líder actualizados');
+        } catch (error) { showToast(error.message); }
+      }, 'Guardando…');
     });
   });
 }
@@ -5071,18 +5116,20 @@ function bindTerritoriesTabEvents() {
     const name = raw.name?.trim() || (raw.selectedName && raw.selectedName !== '__other__' ? raw.selectedName.trim() : '');
     const errEl = document.querySelector('#muni-error');
     errEl.hidden = true;
-    try {
-      await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify({ name }) });
-      muniCustomMode = false;
-      territoryCreateMode = null;
-      territoryLocalityMuniId = null;
-      closeFocusOverlay();
-      await refreshState();
-      showToast('Municipio registrado');
-    } catch (error) {
-      errEl.hidden = false;
-      errEl.textContent = error.message;
-    }
+    await withSubmitBusy(form, async () => {
+      try {
+        await api('/api/territories/municipalities', { method: 'POST', body: JSON.stringify({ name }) });
+        muniCustomMode = false;
+        territoryCreateMode = null;
+        territoryLocalityMuniId = null;
+        closeFocusOverlay();
+        await refreshState();
+        showToast('Municipio registrado');
+      } catch (error) {
+        errEl.hidden = false;
+        errEl.textContent = error.message;
+      }
+    }, 'Guardando…');
   });
 
   document.querySelector('#add-locality-form')?.addEventListener('submit', async (event) => {
@@ -5092,17 +5139,19 @@ function bindTerritoriesTabEvents() {
     data.kind = newLocalityKind;
     const errEl = document.querySelector('#loc-error');
     errEl.hidden = true;
-    try {
-      await api('/api/territories/localities', { method: 'POST', body: JSON.stringify(data) });
-      territoryCreateMode = null;
-      territoryLocalityMuniId = null;
-      closeFocusOverlay();
-      await refreshState();
-      showToast('Ubicación agregada');
-    } catch (error) {
-      errEl.hidden = false;
-      errEl.textContent = error.message;
-    }
+    await withSubmitBusy(form, async () => {
+      try {
+        await api('/api/territories/localities', { method: 'POST', body: JSON.stringify(data) });
+        territoryCreateMode = null;
+        territoryLocalityMuniId = null;
+        closeFocusOverlay();
+        await refreshState();
+        showToast('Ubicación agregada');
+      } catch (error) {
+        errEl.hidden = false;
+        errEl.textContent = error.message;
+      }
+    }, 'Guardando…');
   });
 
   document.querySelectorAll('[data-coord-munis-form]').forEach((form) => {
@@ -5113,21 +5162,15 @@ function bindTerritoriesTabEvents() {
       event.preventDefault();
       const coordId = Number(form.dataset.coordMunisForm);
       const municipalityIds = [...form.querySelectorAll('input[name="municipalityIds"]:checked')].map((el) => Number(el.value));
-      const submitBtn = form.querySelector('button[type="submit"]');
-      if (hasUnsafeInputChars(String(data.name || '')) || hasUnsafeInputChars(String(data.candidateName || '')) || hasUnsafeInputChars(String(data.candidateDocument || '')) || hasUnsafeInputChars(String(data.candidatePhone || ''))) {
-        errEl.textContent = 'Los campos contienen caracteres de control no permitidos.';
-        errEl.hidden = false;
-        return;
-      }
-      submitBtn.disabled = true;
-      try {
-        await api(`/api/coordinators/${coordId}/municipality`, { method: 'PUT', body: JSON.stringify({ municipalityIds }) });
-        await refreshState();
-        showToast('Municipios del coordinador guardados');
-      } catch (error) {
-        submitBtn.disabled = false;
-        showToast(error.message);
-      }
+      await withSubmitBusy(form, async () => {
+        try {
+          await api(`/api/coordinators/${coordId}/municipality`, { method: 'PUT', body: JSON.stringify({ municipalityIds }) });
+          await refreshState();
+          showToast('Municipios del coordinador guardados');
+        } catch (error) {
+          showToast(error.message);
+        }
+      }, 'Guardando…');
     });
   });
 }
@@ -5233,11 +5276,13 @@ function renderCoordinatorDashboard() {
       event.preventDefault();
       const leaderId = Number(form.dataset.coordLeaderForm);
       const localityIds = [...form.querySelectorAll('input[name="localityIds"]:checked')].map((el) => Number(el.value));
-      try {
-        await api(`/api/leaders/${leaderId}/localities`, { method: 'PUT', body: JSON.stringify({ localityIds }) });
-        await refreshState();
-        showToast('Territorios guardados');
-      } catch (error) { showToast(error.message); }
+      await withSubmitBusy(form, async () => {
+        try {
+          await api(`/api/leaders/${leaderId}/localities`, { method: 'PUT', body: JSON.stringify({ localityIds }) });
+          await refreshState();
+          showToast('Territorios guardados');
+        } catch (error) { showToast(error.message); }
+      }, 'Guardando…');
     });
   });
   animateCounters();

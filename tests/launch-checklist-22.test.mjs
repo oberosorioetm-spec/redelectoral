@@ -130,6 +130,15 @@ test('Mobile polish: thumb zone bottom nav, 44px tap targets, inputmode tel, one
   assert.match(indexHtml, /viewport-fit=cover/);
   assert.match(styles, /\.mobile-nav-bar\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?bottom:\s*max\(12px,\s*env\(safe-area-inset-bottom/);
   assert.match(styles, /\.mobile-nav-trigger\s*\{[\s\S]*?color:\s*#fff;[\s\S]*?background:\s*linear-gradient\(/);
+  assert.match(styles, /::view-transition\s*\{\s*pointer-events:\s*none;/);
+  assert.match(styles, /\.auth-quiet-footer a\s*\{[\s\S]*?min-height:\s*44px;/);
+  assert.match(appJs, /skipTransition/);
+  assert.match(appJs, /async function withSubmitBusy\(/);
+  assert.match(appJs, /function bindSearchInput\([\s\S]*?setTimeout\(/);
+  const coordMunisIdx = appJs.indexOf('[data-coord-munis-form]');
+  assert.ok(coordMunisIdx > 0);
+  const coordMunisBlock = appJs.slice(coordMunisIdx, coordMunisIdx + 900);
+  assert.doesNotMatch(coordMunisBlock, /data\.candidateName/);
   assert.doesNotMatch(styles, /\.team-filter-chip\s*\{\s*flex:\s*0 1 auto;\s*min-height:\s*40px;/);
   assert.match(styles, /\.show-password\s*\{\s*min-height:\s*44px;/);
   assert.match(appJs, /inputmode="tel"/);

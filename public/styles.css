@@ -376,6 +376,9 @@ body.has-sidebar .app-main {
 @media (min-width: 961px) and (prefers-reduced-motion: no-preference) {
   .sidebar { view-transition-name: app-sidebar; }
 }
+::view-transition {
+  pointer-events: none;
+}
 ::view-transition-old(shell-view) {
   animation: vtCrossfadeOut var(--motion-crossfade) var(--ease-ios) both;
 }
@@ -3003,6 +3006,10 @@ body.auth-active .app-main {
   text-align: center;
 }
 .auth-quiet-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
   color: #0058cc;
   text-decoration: none;
   font-weight: 560;
