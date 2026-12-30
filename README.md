@@ -1,6 +1,6 @@
-# Red Electoral
+# GOVENTIA (GOVENTIA COLOMBIA)
 
-Plataforma web para organizar campañas electorales por departamento, municipio, barrio y vereda: gestión de cuentas y roles, metas, registro de simpatizantes con consulta de documento, puestos y mesas, testigos, barrido electoral, auditoría y reportes Excel.
+Plataforma tecnológica de gestión territorial para Colombia: administración de estructuras, cuentas y roles, metas, registros, puestos y mesas, auditoría y reportes Excel/CSV.
 
 ## Requisitos
 

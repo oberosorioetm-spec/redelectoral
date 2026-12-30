@@ -25,7 +25,7 @@ const backlog = Math.max(511, Number(process.env.TCP_BACKLOG || 4096));
 
 app.server.listen({ port, host, backlog }, () => {
   const modeLabel = app.backend === 'supabase' ? 'Supabase Postgres' : 'SQLite local (.data/campaign.sqlite)';
-  console.log(`Red Electoral disponible en http://${host === '0.0.0.0' ? 'localhost' : host}:${port} · Base de datos: ${modeLabel}`);
+  console.log(`GOVENTIA disponible en http://${host === '0.0.0.0' ? 'localhost' : host}:${port} · Base de datos: ${modeLabel}`);
   if (app.backend === 'sqlite' && (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) && !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     console.log('Aviso: SUPABASE_URL está definida, pero falta SUPABASE_SECRET_KEY en .env para activar Supabase en el servidor.');
   }

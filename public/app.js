@@ -2,6 +2,20 @@ const app = document.querySelector('#app');
 const overlayRoot = document.querySelector('#form-overlay-root');
 const headerUser = document.querySelector('#header-user');
 const toast = document.querySelector('#toast');
+const BRAND = window.GOVENTIA_BRAND || Object.freeze({
+  name: 'GOVENTIA',
+  institutionalName: 'GOVENTIA COLOMBIA',
+  descriptor: 'Plataforma de gestión territorial.',
+  shortDescriptor: 'Gestión territorial',
+  slogan: 'Tecnología para la gestión y organización territorial.',
+  description: 'GOVENTIA es una plataforma tecnológica integral diseñada para facilitar la administración, organización, supervisión y seguimiento de estructuras territoriales mediante herramientas digitales.',
+  heroDescription: 'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
+  exportPrefix: 'goventia',
+  logoSvg(className = '') {
+    const cls = className ? ` class="${className}"` : '';
+    return `<svg${cls} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M22.75 10.45A8.75 8.75 0 1 0 24.75 16H16.4" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.4" cy="16" r="1.35" fill="currentColor"/></svg>`;
+  },
+});
 let state = null;
 let campaignDraft = { name: '', scopeType: 'department', department: '', municipality: '', customMunicipality: '' };
 let activeNav = null;
@@ -1584,7 +1598,7 @@ function renderWithSidebar(mainHtml) {
   const navItems = getRoleNavItems();
   const campaignName = state.user.role === 'global_admin'
     ? 'Panel administrativo'
-    : (state.campaign?.name || 'Red Electoral');
+    : (state.campaign?.name || BRAND.name);
   const openClass = mobileSidebarOpen ? 'is-open' : '';
 
   if (!nextRenderAnimate) {
@@ -1633,6 +1647,10 @@ function renderWithSidebar(mainHtml) {
     <div class="sidebar-backdrop ${openClass}" id="sidebar-backdrop"></div>
     <div class="app-shell">
       <aside class="sidebar ${openClass}" aria-label="Menú del rol">
+        <div class="sidebar-brand">
+          <span class="sidebar-brand-mark" aria-hidden="true">${BRAND.logoSvg()}</span>
+          <strong>${escapeHtml(BRAND.name)}</strong>
+        </div>
         <div class="sidebar-role-head">
           ${state.user.role === 'global_admin' ? '' : `<div class="sidebar-role-kicker"><span class="context-dot"></span> ${escapeHtml(roleLabel(state.user.role))}</div>`}
           <strong>${escapeHtml(campaignName)}</strong>
@@ -1775,11 +1793,11 @@ function renderWelcome() {
     <div class="w-menu-backdrop" id="w-menu-backdrop" aria-hidden="true"></div>
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
-        <a class="w-brand" href="#inicio" aria-label="Red Electoral, inicio">
+        <a class="w-brand" href="#inicio" aria-label="${escapeHtml(BRAND.name)}, inicio">
           <span class="w-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 7.75h15.5c.83 0 1.5.67 1.5 1.5v13.5c0 .83-.67 1.5-1.5 1.5H8.25c-.83 0-1.5-.67-1.5-1.5V9.25c0-.83.67-1.5 1.5-1.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M11 12.25h10M11 16h6M11 20l2.2 2.1 5.8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            ${BRAND.logoSvg()}
           </span>
-          <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización territorial</small></span>
+          <span class="w-brand-text"><strong>${escapeHtml(BRAND.name)}</strong><small>${escapeHtml(BRAND.shortDescriptor)}</small></span>
         </a>
         <div class="w-nav-links">
           <a href="#inicio">Inicio</a>
@@ -1805,9 +1823,10 @@ function renderWelcome() {
 
     <section class="w-hero" id="inicio" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <span class="w-eyebrow" data-reveal style="--delay:0">${icon('shield')} Plataforma institucional de organización</span>
-        <h1 id="welcome-title" data-reveal style="--delay:1">LA ORGANIZACIÓN TERRITORIAL, <em>EN UN SOLO LUGAR.</em></h1>
-        <p class="w-hero-lead" data-reveal style="--delay:2">RED ELECTORAL es una plataforma integral diseñada para organizar, administrar y supervisar estructuras territoriales mediante herramientas tecnológicas que facilitan el control, la transparencia y la toma de decisiones.</p>
+        <span class="w-eyebrow" data-reveal style="--delay:0">${icon('shield')} ${escapeHtml(BRAND.institutionalName)} · ${escapeHtml(BRAND.descriptor)}</span>
+        <h1 id="welcome-title" data-reveal style="--delay:1">${escapeHtml(BRAND.name)}</h1>
+        <p class="w-hero-subtitle" data-reveal style="--delay:1">${escapeHtml(BRAND.slogan.toUpperCase())}</p>
+        <p class="w-hero-lead" data-reveal style="--delay:2">${escapeHtml(BRAND.heroDescription)}</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
           <a class="w-btn w-btn-primary" href="./?acceso=1">Ingresar a la plataforma ${icon('arrow')}</a>
           <a class="w-btn w-btn-glass" href="#herramientas">Conocer nuestras herramientas</a>
@@ -1820,10 +1839,10 @@ function renderWelcome() {
       </div>
 
       <div class="w-showcase-wrap" data-reveal style="--delay:2">
-        <div class="w-showcase" aria-label="Estructura real del panel de Red Electoral">
+        <div class="w-showcase" aria-label="Estructura real del panel de ${escapeHtml(BRAND.name)}">
           <div class="w-showcase-head">
             <span class="w-window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span class="w-showcase-title">Panel administrativo</span>
+            <span class="w-showcase-title">Panel ${escapeHtml(BRAND.name)}</span>
             <span class="w-showcase-badge">Acceso por rol</span>
           </div>
           <div class="w-mock-modules">
@@ -1863,7 +1882,7 @@ function renderWelcome() {
       <div class="w-section-head" data-reveal>
         <span class="w-section-kicker">Confianza y transparencia</span>
         <h2 id="plataforma-title">Diseñada para operar con orden y claridad.</h2>
-        <p>Cada campaña gestiona su estructura bajo reglas explícitas de acceso, trazabilidad y supervisión territorial.</p>
+        <p>${escapeHtml(BRAND.description)}</p>
       </div>
       <div class="w-pillars">
         <article class="w-feature-card" data-reveal style="--delay:0">
@@ -1999,7 +2018,7 @@ function renderWelcome() {
       <div class="w-section-head" data-reveal>
         <span class="w-section-kicker">Privacidad y administración</span>
         <h2 id="seguridad-title">TU INFORMACIÓN, BAJO CONTROL.</h2>
-        <p>RED ELECTORAL incorpora mecanismos de administración de usuarios y permisos para facilitar el control de acceso a la información y la gestión responsable de los datos.</p>
+        <p>${escapeHtml(BRAND.name)} incorpora mecanismos de administración de usuarios y permisos para facilitar el control de acceso a la información y la gestión responsable de los datos.</p>
       </div>
       <div class="w-security-grid">
         <article class="w-feature-card" data-reveal style="--delay:0">
@@ -2031,19 +2050,19 @@ function renderWelcome() {
           <h2>LA ORGANIZACIÓN COMIENZA CON UNA BUENA HERRAMIENTA.</h2>
           <p>Centraliza tu estructura territorial y administra tu organización desde una plataforma diseñada para facilitar el control y el seguimiento.</p>
         </div>
-        <a class="w-btn w-btn-primary" href="./?acceso=1">INGRESAR A RED ELECTORAL ${icon('arrow')}</a>
+        <a class="w-btn w-btn-primary" href="./?acceso=1">INGRESAR A ${escapeHtml(BRAND.name)} ${icon('arrow')}</a>
       </div>
     </section>
 
     <footer class="w-footer" id="contacto">
       <div class="w-footer-brand">
-        <a class="w-brand" href="#inicio" aria-label="Red Electoral">
+        <a class="w-brand" href="#inicio" aria-label="${escapeHtml(BRAND.name)}">
           <span class="w-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 7.75h15.5c.83 0 1.5.67 1.5 1.5v13.5c0 .83-.67 1.5-1.5 1.5H8.25c-.83 0-1.5-.67-1.5-1.5V9.25c0-.83.67-1.5 1.5-1.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M11 12.25h10M11 16h6M11 20l2.2 2.1 5.8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            ${BRAND.logoSvg()}
           </span>
-          <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización territorial de campaña</small></span>
+          <span class="w-brand-text"><strong>${escapeHtml(BRAND.name)}</strong><small>${escapeHtml(BRAND.institutionalName)} · ${escapeHtml(BRAND.shortDescriptor)}</small></span>
         </a>
-        <p>Plataforma institucional para organizar equipos, territorios, metas y seguimiento operativo bajo control por rol.</p>
+        <p>${escapeHtml(BRAND.description)}</p>
       </div>
       <div class="w-footer-col">
         <h3>Legal y datos</h3>
@@ -2463,12 +2482,12 @@ function renderLogin(error = '', suspended = null, usernameValue = '', mfaRequir
       : '';
   app.innerHTML = `<section class="auth-stage" aria-label="Inicio de sesión">
     ${renderBackdrop()}
-    <a class="auth-back-home" href="./" aria-label="Volver al inicio de Red Electoral">${icon('back')}<span>Red Electoral</span></a>
+    <a class="auth-back-home" href="./" aria-label="Volver al inicio de ${escapeHtml(BRAND.name)}">${icon('back')}<span>${escapeHtml(BRAND.name)}</span></a>
     <div class="auth-wrapper">
       <div class="auth-panel auth-login-panel">
-        <div class="auth-logo" aria-hidden="true">${icon('lock')}</div>
+        <div class="auth-logo" aria-hidden="true">${BRAND.logoSvg()}</div>
         <h1>Bienvenido</h1>
-        <p class="auth-subtitle">Inicia sesión para continuar en Red Electoral</p>
+        <p class="auth-subtitle">Inicia sesión para continuar en ${escapeHtml(BRAND.name)}</p>
         ${staticNotice}
         <form id="login-form">
           <div class="auth-input-group">
@@ -2506,7 +2525,7 @@ function renderLogin(error = '', suspended = null, usernameValue = '', mfaRequir
         </form>
       </div>
     </div>
-    <p class="auth-quiet-footer">Red Electoral · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
+    <p class="auth-quiet-footer">${escapeHtml(BRAND.institutionalName)} · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
   </section>`;
 
   const forgotBtn = document.querySelector('#auth-forgot-btn');
@@ -2598,7 +2617,7 @@ function renderPasswordChange(error = '') {
         </div>
       </div>
     </div>
-    <p class="auth-quiet-footer">Red Electoral · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
+    <p class="auth-quiet-footer">${escapeHtml(BRAND.institutionalName)} · <a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a></p>
   </section>`;
   document.querySelector('#change-password-form')?.addEventListener('submit', changePassword);
   document.querySelector('#auth-logout-btn')?.addEventListener('click', confirmLogout);
@@ -2620,7 +2639,7 @@ async function changePassword(event) {
   } catch (error) { renderPasswordChange(error.message); }
 }
 
-function pageIntro(title, copy = '', eyebrow = 'Red Electoral', meta = '') {
+function pageIntro(title, copy = '', eyebrow = BRAND.name, meta = '') {
   const eyebrowHtml = eyebrow ? `<p class="context-label"><span class="context-dot"></span>${escapeHtml(eyebrow)}</p>` : '';
   const copyHtml = copy ? `<p class="intro-copy">${escapeHtml(copy)}</p>` : '';
   return `<div class="page-intro anim-rise" style="--stagger:0"><div>${eyebrowHtml}<h1>${escapeHtml(title)}</h1>${copyHtml}</div>${meta ? `<div class="intro-meta">${meta}</div>` : ''}</div>`;
@@ -6428,7 +6447,7 @@ async function downloadExcelReport(scope, button = null) {
     const link = document.createElement('a');
     const stamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `redelectoral-${scope}-${stamp}.xlsx`;
+    link.download = `${BRAND.exportPrefix}-${scope}-${stamp}.xlsx`;
     document.body.appendChild(link);
     link.click();
     link.remove();

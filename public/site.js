@@ -1,4 +1,19 @@
 (() => {
+  window.GOVENTIA_BRAND = Object.freeze({
+    name: 'GOVENTIA',
+    institutionalName: 'GOVENTIA COLOMBIA',
+    descriptor: 'Plataforma de gestión territorial.',
+    shortDescriptor: 'Gestión territorial',
+    slogan: 'Tecnología para la gestión y organización territorial.',
+    description: 'GOVENTIA es una plataforma tecnológica integral diseñada para facilitar la administración, organización, supervisión y seguimiento de estructuras territoriales mediante herramientas digitales.',
+    heroDescription: 'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
+    exportPrefix: 'goventia',
+    logoSvg(className = '') {
+      const cls = className ? ` class="${className}"` : '';
+      return `<svg${cls} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M22.75 10.45A8.75 8.75 0 1 0 24.75 16H16.4" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.4" cy="16" r="1.35" fill="currentColor"/></svg>`;
+    },
+  });
+
   const COOKIE_KEY = 'red_electoral_cookie_notice_v1';
 
   function getConsent() {

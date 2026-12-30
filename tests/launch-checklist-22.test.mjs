@@ -142,7 +142,7 @@ test('Structured data JSON-LD in index.html is valid Schema.org SoftwareApplicat
   const data = JSON.parse(match[1]);
   assert.equal(data['@context'], 'https://schema.org');
   assert.equal(data['@type'], 'SoftwareApplication');
-  assert.equal(data.name, 'Red Electoral');
+  assert.equal(data.name, 'GOVENTIA');
   assert.equal(data.url, 'https://redelectoral.oberosorio-etm.workers.dev/');
 });
 

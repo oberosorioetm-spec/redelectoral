@@ -1,6 +1,6 @@
 # Plan de Respuesta a Incidentes y Matriz Zero Trust (OWASP ASVS)
 
-Este documento define el protocolo operativo de detección, contención, erradicación, recuperación y verificación **Zero Trust** para **Red Electoral**.
+Este documento define el protocolo operativo de detección, contención, erradicación, recuperación y verificación **Zero Trust** para **GOVENTIA** (**GOVENTIA COLOMBIA**).
 
 ---
 

@@ -68,7 +68,7 @@ test('Launch readiness: legal pages, SEO assets, 404, cache headers, and cookiel
 
     // Legal & SEO tags present
     const home = await req(port, '/');
-    assert.match(home.body, /<title>.*Red Electoral.*<\/title>/);
+    assert.match(home.body, /<title>.*GOVENTIA.*<\/title>/);
     assert.match(home.body, /name="description"/);
     assert.match(home.body, /property="og:image"/);
     assert.match(home.body, /property="og:image:alt"/);

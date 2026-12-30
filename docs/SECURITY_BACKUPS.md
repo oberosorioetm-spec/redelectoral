@@ -1,6 +1,6 @@
-# Guía de Seguridad, Copias de Seguridad y Recuperación — Red Electoral
+# Guía de Seguridad, Copias de Seguridad y Recuperación — GOVENTIA
 
-Este documento describe los procedimientos operativos para respaldar, recuperar, rotar secretos y responder a incidentes en **Red Electoral** (Cloudflare Workers + Supabase Postgres / SQLite local).
+Este documento describe los procedimientos operativos para respaldar, recuperar, rotar secretos y responder a incidentes en **GOVENTIA** (**GOVENTIA COLOMBIA**, Cloudflare Workers + Supabase Postgres / SQLite local).
 
 ---
 

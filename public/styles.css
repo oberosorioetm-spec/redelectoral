@@ -402,6 +402,30 @@ html[data-vt-mode="nav"]::view-transition-new(shell-view) {
   backdrop-filter: blur(26px) saturate(175%);
   -webkit-backdrop-filter: blur(26px) saturate(175%);
 }
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 8px 10px;
+}
+.sidebar-brand-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(155deg, #339cff 0%, #0066e6 100%);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .52), 0 4px 10px -4px rgba(0, 102, 230, .55);
+}
+.sidebar-brand-mark svg { width: 16px; height: 16px; }
+.sidebar-brand strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+}
 .sidebar-role-head {
   padding: 6px 8px 12px;
   border-bottom: 1px solid var(--line);
