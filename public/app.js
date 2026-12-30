@@ -1757,70 +1757,87 @@ function renderWelcome() {
   app.innerHTML = `<div class="welcome-root">
     ${renderBackdrop()}
 
+    <div class="w-scroll-progress" id="w-scroll-progress" aria-hidden="true"></div>
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
-        <a class="w-brand" href="./" aria-label="Red Electoral, inicio">
+        <a class="w-brand" href="#inicio" aria-label="Red Electoral, inicio">
           <span class="w-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 7.75h15.5c.83 0 1.5.67 1.5 1.5v13.5c0 .83-.67 1.5-1.5 1.5H8.25c-.83 0-1.5-.67-1.5-1.5V9.25c0-.83.67-1.5 1.5-1.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M11 12.25h10M11 16h6M11 20l2.2 2.1 5.8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
-          <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización de campaña</small></span>
+          <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización territorial</small></span>
         </a>
         <div class="w-nav-links">
-          <a href="#plataforma">La plataforma</a>
-          <a href="#organizacion">Cómo funciona</a>
+          <a href="#inicio">Inicio</a>
+          <a href="#plataforma">Plataforma</a>
+          <a href="#herramientas">Herramientas</a>
+          <a href="#seguridad">Seguridad</a>
+          <a href="#contacto">Contacto</a>
         </div>
         <div class="w-nav-actions">
-          <a class="w-btn w-btn-primary w-btn-sm" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
+          <a class="w-btn w-btn-primary w-btn-sm" href="./?acceso=1">INGRESAR ${icon('arrow')}</a>
+          <button type="button" class="w-menu-toggle" id="w-menu-toggle" aria-expanded="false" aria-controls="w-mobile-menu" aria-label="Abrir menú de navegación">${icon('menu')}</button>
         </div>
       </nav>
+      <div class="w-mobile-menu" id="w-mobile-menu" role="navigation" aria-label="Menú móvil">
+        <a href="#inicio">Inicio</a>
+        <a href="#plataforma">Plataforma</a>
+        <a href="#herramientas">Herramientas</a>
+        <a href="#territorio">Territorio</a>
+        <a href="#seguridad">Seguridad</a>
+        <a href="#contacto">Contacto</a>
+      </div>
     </div>
 
-    <section class="w-hero" aria-labelledby="welcome-title">
+    <section class="w-hero" id="inicio" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <h1 id="welcome-title" data-reveal style="--delay:1">Coordina tu equipo, <em>metas y puestos de votación.</em></h1>
-        <p class="w-hero-lead" data-reveal style="--delay:2">Organiza coordinadores por municipio, líderes por barrio o vereda, registro de simpatizantes con consulta de documento y testigos por mesa.</p>
+        <span class="w-eyebrow" data-reveal style="--delay:0">${icon('shield')} Plataforma institucional de organización</span>
+        <h1 id="welcome-title" data-reveal style="--delay:1">LA ORGANIZACIÓN TERRITORIAL, <em>EN UN SOLO LUGAR.</em></h1>
+        <p class="w-hero-lead" data-reveal style="--delay:2">RED ELECTORAL es una plataforma integral diseñada para organizar, administrar y supervisar estructuras territoriales mediante herramientas tecnológicas que facilitan el control, la transparencia y la toma de decisiones.</p>
         <div class="w-hero-actions" data-reveal style="--delay:3">
-          <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
+          <a class="w-btn w-btn-primary" href="./?acceso=1">Ingresar a la plataforma ${icon('arrow')}</a>
+          <a class="w-btn w-btn-glass" href="#herramientas">Conocer nuestras herramientas</a>
         </div>
         <div class="w-hero-meta" data-reveal style="--delay:4">
-          <span>${icon('shield')} Acceso por rol y campaña</span>
+          <span>${icon('lock')} Acceso por rol y campaña</span>
           <span>${icon('pin')} Municipios, barrios y veredas</span>
           <span>${icon('check')} Computador, tableta y móvil</span>
         </div>
       </div>
 
       <div class="w-showcase-wrap" data-reveal style="--delay:2">
-        <div class="w-showcase" aria-label="Vista previa de organización territorial">
+        <div class="w-showcase" aria-label="Estructura real del panel de Red Electoral">
           <div class="w-showcase-head">
-            <span class="w-showcase-title">Resumen operativo</span>
-            <span class="w-showcase-badge">Corte departamental</span>
+            <span class="w-window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="w-showcase-title">Panel administrativo</span>
+            <span class="w-showcase-badge">Acceso por rol</span>
           </div>
-          <div class="w-mock-kpis">
-            <div class="w-mock-kpi"><span>Municipios</span><strong>12</strong></div>
-            <div class="w-mock-kpi"><span>Coordinadores</span><strong>12</strong></div>
-            <div class="w-mock-kpi"><span>Líderes</span><strong>84</strong></div>
+          <div class="w-mock-modules">
+            <div class="w-mock-mod"><span>Estructura</span><strong>Equipos y roles</strong></div>
+            <div class="w-mock-mod"><span>Cobertura</span><strong>Municipios y zonas</strong></div>
+            <div class="w-mock-mod"><span>Seguimiento</span><strong>Metas y barrido</strong></div>
+            <div class="w-mock-mod"><span>Auditoría</span><strong>Reportes Excel y CSV</strong></div>
           </div>
           <div class="w-mock-list">
             <div class="w-mock-row">
               <div class="w-mock-row-left">
                 <span class="w-mock-ico">${icon('shield')}</span>
-                <div><strong>Candidato y Jefe</strong><small>Dirección única de campaña</small></div>
+                <div><strong>Candidato y Jefe</strong><small>Dirección y supervisión de campaña</small></div>
               </div>
-              <span class="w-mock-status">Control total</span>
+              <span class="w-mock-status">Control por campaña</span>
             </div>
             <div class="w-mock-row">
               <div class="w-mock-row-left">
                 <span class="w-mock-ico">${icon('pin')}</span>
-                <div><strong>Coordinadores por municipio</strong><small>Asignan barrios y veredas a sus líderes</small></div>
+                <div><strong>Coordinadores</strong><small>Gestión de municipios y líderes asignados</small></div>
               </div>
-              <span class="w-mock-status">Validado</span>
+              <span class="w-mock-status">Jurisdicción</span>
             </div>
             <div class="w-mock-row">
               <div class="w-mock-row-left">
                 <span class="w-mock-ico">${icon('people')}</span>
-                <div><strong>Líderes en territorio</strong><small>Operación clara en campo y móvil</small></div>
+                <div><strong>Líderes y testigos</strong><small>Registro en campo y seguimiento por mesa</small></div>
               </div>
-              <span class="w-mock-status">En marcha</span>
+              <span class="w-mock-status">Alcance acotado</span>
             </div>
           </div>
         </div>
@@ -1829,47 +1846,156 @@ function renderWelcome() {
 
     <section class="w-section" id="plataforma" aria-labelledby="plataforma-title">
       <div class="w-section-head" data-reveal>
-        <h2 id="plataforma-title">Cada rol trabaja sobre su jurisdicción.</h2>
-        <p>Permisos separados por campaña y territorio para proteger la información del equipo y los registros de simpatizantes.</p>
+        <span class="w-section-kicker">Confianza y transparencia</span>
+        <h2 id="plataforma-title">Diseñada para operar con orden y claridad.</h2>
+        <p>Cada campaña gestiona su estructura bajo reglas explícitas de acceso, trazabilidad y supervisión territorial.</p>
       </div>
-      <div class="w-features">
+      <div class="w-pillars">
         <article class="w-feature-card" data-reveal style="--delay:0">
-          <span class="w-feature-ico">${icon('people')}</span>
-          <h3>Jerarquía por roles</h3>
-          <p>Admin global, candidato, jefe de campaña, coordinadores, líderes y testigos con acceso exactamente a lo que necesitan.</p>
+          <span class="w-feature-ico">${icon('shield')}</span>
+          <h3>SEGURIDAD</h3>
+          <p>La información se administra mediante controles de acceso y permisos según los roles habilitados.</p>
         </article>
         <article class="w-feature-card" data-reveal style="--delay:1">
-          <span class="w-feature-ico">${icon('pin')}</span>
-          <h3>Territorios consistentes</h3>
-          <p>Cada coordinador gestiona un municipio y solo puede asignar a sus líderes barrios o veredas dentro de esa jurisdicción.</p>
+          <span class="w-feature-ico">${icon('file')}</span>
+          <h3>TRANSPARENCIA</h3>
+          <p>Información organizada para facilitar la supervisión y el seguimiento de la estructura territorial.</p>
         </article>
         <article class="w-feature-card" data-reveal style="--delay:2">
-          <span class="w-feature-ico">${icon('lock')}</span>
-          <h3>Seguridad desde el ingreso</h3>
-          <p>Usuarios únicos, contraseñas protegidas en el servidor, cambio obligatorio de clave temporal y bloqueo instantáneo de sesiones.</p>
+          <span class="w-feature-ico">${icon('target')}</span>
+          <h3>CONTROL</h3>
+          <p>Una visión centralizada de equipos, coordinadores y cobertura territorial.</p>
         </article>
       </div>
     </section>
 
-    <section class="w-section" id="organizacion" aria-labelledby="organizacion-title">
+    <section class="w-section" id="herramientas" aria-labelledby="herramientas-title">
       <div class="w-section-head" data-reveal>
-        <h2 id="organizacion-title">Tres pasos para operar la campaña.</h2>
+        <span class="w-section-kicker">Herramientas de la plataforma</span>
+        <h2 id="herramientas-title">Módulos integrados para toda la organización.</h2>
+        <p>Solo herramientas reales disponibles dentro del sistema, separadas por campaña y por nivel de permiso.</p>
       </div>
-      <div class="w-steps">
-        <article class="w-step-card" data-reveal style="--delay:0">
-          <span class="w-step-num">1</span>
-          <h3>Configura el alcance</h3>
-          <p>El candidato define el nombre de la campaña, si cubre un departamento o municipio, y habilita al jefe de campaña.</p>
+      <div class="w-tools-grid">
+        <article class="w-tool-card" data-reveal style="--delay:0">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('people')}</span><h3>Coordinadores y líderes</h3></div>
+          <p>Crea cuentas, asigna responsabilidades y gestiona el estado de cada integrante de la estructura.</p>
         </article>
-        <article class="w-step-card" data-reveal style="--delay:1">
-          <span class="w-step-num">2</span>
-          <h3>Estructura el equipo</h3>
-          <p>Se registran municipios, barrios y veredas, y se crean las cuentas de coordinadores, líderes y testigos.</p>
+        <article class="w-tool-card" data-reveal style="--delay:1">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('grid')}</span><h3>Equipos territoriales</h3></div>
+          <p>Organiza la jerarquía entre candidato, jefe de campaña, coordinadores, líderes y testigos.</p>
         </article>
-        <article class="w-step-card" data-reveal style="--delay:2">
-          <span class="w-step-num">3</span>
-          <h3>Coordina en territorio</h3>
-          <p>Cada coordinador asigna barrios o veredas a sus líderes y hace seguimiento al avance real de metas y mesas.</p>
+        <article class="w-tool-card" data-reveal style="--delay:2">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('globe')}</span><h3>Cobertura de Córdoba</h3></div>
+          <p>Referencia territorial oficial DIVIPOLA con los municipios del departamento de Córdoba.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:0">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('pin')}</span><h3>Municipios y zonas</h3></div>
+          <p>Registra municipios, barrios y veredas con validaciones para evitar cruces de jurisdicción.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:1">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('activity')}</span><h3>Estadísticas e indicadores</h3></div>
+          <p>Seguimiento automático de simpatizantes elegibles, metas definidas y avance por responsable.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:2">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('list')}</span><h3>Puestos de votación</h3></div>
+          <p>Administra puestos, número de mesas y asignación sin duplicados de testigos electorales.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:0">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('calendar')}</span><h3>Generación de reportes</h3></div>
+          <p>Resúmenes ejecutivos de simpatizantes, cumplimiento de metas y cobertura por municipio.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:1">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('file')}</span><h3>Exportación a Excel y CSV</h3></div>
+          <p>Descarga hojas organizadas en formato .xlsx y .csv respetando el alcance de cada rol.</p>
+        </article>
+        <article class="w-tool-card" data-reveal style="--delay:2">
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('lock')}</span><h3>Usuarios y permisos</h3></div>
+          <p>Control de acceso por rol, cambio obligatorio de clave temporal y revocación de sesiones.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="w-section" id="territorio" aria-labelledby="territorio-title">
+      <div class="w-section-head" data-reveal>
+        <span class="w-section-kicker">Organización territorial</span>
+        <h2 id="territorio-title">UNA VISIÓN COMPLETA DEL TERRITORIO.</h2>
+        <p>Organiza la estructura territorial, visualiza su distribución y facilita el seguimiento de los equipos desde una plataforma centralizada.</p>
+      </div>
+      <div class="w-territory-panel" data-reveal>
+        <div class="w-territory-info">
+          <div class="w-territory-selected" id="w-muni-detail" aria-live="polite">
+            <span>Departamento de Córdoba · DIVIPOLA</span>
+            <strong id="w-muni-name">Montería</strong>
+            <p id="w-muni-desc">Municipio oficial disponible para asignar coordinadores, barrios o veredas, puestos de votación y seguimiento interno de campaña.</p>
+          </div>
+          <div>
+            <label for="w-muni-search" class="w-section-kicker" style="margin-bottom:6px">Buscar municipio de Córdoba</label>
+            <input type="search" id="w-muni-search" class="w-territory-search" placeholder="Filtrar entre los municipios oficiales…" aria-label="Filtrar municipios de Córdoba" />
+          </div>
+        </div>
+        <div class="w-muni-grid" id="w-muni-grid" role="group" aria-label="Municipios oficiales del departamento de Córdoba">
+          ${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA['Córdoba']) || []).map((name, idx) => `
+            <button type="button" class="w-muni-chip ${name === 'Montería' ? 'is-active' : ''}" data-w-muni="${escapeHtml(name)}" aria-pressed="${name === 'Montería' ? 'true' : 'false'}">
+              <span>${escapeHtml(name)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </section>
+
+    <section class="w-section" aria-labelledby="seguimiento-title">
+      <div class="w-section-head" data-reveal>
+        <span class="w-section-kicker">Información y seguimiento</span>
+        <h2 id="seguimiento-title">INFORMACIÓN QUE FACILITA LAS DECISIONES.</h2>
+        <p>Explora cómo el panel interno organiza cada frente operativo de la campaña sin saturar la pantalla.</p>
+      </div>
+      <div class="w-tabs-wrap" data-reveal>
+        <div class="w-tablist" role="tablist" aria-label="Vistas de seguimiento">
+          <button type="button" class="w-tab is-active" role="tab" aria-selected="true" data-w-tab="indicadores">Panel de indicadores</button>
+          <button type="button" class="w-tab" role="tab" aria-selected="false" data-w-tab="distribucion">Distribución territorial</button>
+          <button type="button" class="w-tab" role="tab" aria-selected="false" data-w-tab="coordinadores">Seguimiento de coordinadores</button>
+          <button type="button" class="w-tab" role="tab" aria-selected="false" data-w-tab="reportes">Reportes descargables</button>
+        </div>
+        <div class="w-tab-panel" id="w-tab-panel" role="tabpanel" aria-live="polite">
+          <div>
+            <h3>Panel de indicadores</h3>
+            <p>Visualiza el estado operativo de la campaña con métricas calculadas automáticamente a partir de registros elegibles.</p>
+          </div>
+          <ul class="w-check-list">
+            <li>${icon('check')}<span>Conteo separado de registros verificados, pendientes, inválidos y retirados.</span></li>
+            <li>${icon('check')}<span>Cumplimiento de metas calculado únicamente sobre simpatizantes elegibles.</span></li>
+            <li>${icon('check')}<span>Sincronización en vivo sin necesidad de recargar la página.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="w-section" id="seguridad" aria-labelledby="seguridad-title">
+      <div class="w-section-head" data-reveal>
+        <span class="w-section-kicker">Privacidad y administración</span>
+        <h2 id="seguridad-title">TU INFORMACIÓN, BAJO CONTROL.</h2>
+        <p>RED ELECTORAL incorpora mecanismos de administración de usuarios y permisos para facilitar el control de acceso a la información y la gestión responsable de los datos.</p>
+      </div>
+      <div class="w-security-grid">
+        <article class="w-feature-card" data-reveal style="--delay:0">
+          <span class="w-feature-ico">${icon('people')}</span>
+          <h3>Administración de usuarios</h3>
+          <p>Altas con clave temporal de cambio obligatorio, suspensión inmediata y revocación de sesiones activas.</p>
+        </article>
+        <article class="w-feature-card" data-reveal style="--delay:1">
+          <span class="w-feature-ico">${icon('shield')}</span>
+          <h3>Permisos por roles</h3>
+          <p>Cada solicitud se valida en el servidor según rol y campaña asignada; no depende de controles visuales.</p>
+        </article>
+        <article class="w-feature-card" data-reveal style="--delay:2">
+          <span class="w-feature-ico">${icon('lock')}</span>
+          <h3>Acceso controlado</h3>
+          <p>Sesiones en cookies HttpOnly seguras con expiración por inactividad, límite de intentos y soporte MFA (TOTP).</p>
+        </article>
+        <article class="w-feature-card" data-reveal style="--delay:3">
+          <span class="w-feature-ico">${icon('file')}</span>
+          <h3>Privacidad y trazabilidad</h3>
+          <p>Políticas RLS en base de datos por usuario/campaña y registro de cambios relevantes con autor y fecha.</p>
         </article>
       </div>
     </section>
@@ -1877,21 +2003,202 @@ function renderWelcome() {
     <section class="w-section" data-reveal>
       <div class="w-cta-banner">
         <div>
-          <h2>Acceso para equipos autorizados.</h2>
-          <p>Ingresa con el usuario asignado por tu campaña para gestionar tu zona o reportar tu mesa.</p>
+          <h2>LA ORGANIZACIÓN COMIENZA CON UNA BUENA HERRAMIENTA.</h2>
+          <p>Centraliza tu estructura territorial y administra tu organización desde una plataforma diseñada para facilitar el control y el seguimiento.</p>
         </div>
-        <a class="w-btn w-btn-primary" href="./?acceso=1">Iniciar sesión ${icon('arrow')}</a>
+        <a class="w-btn w-btn-primary" href="./?acceso=1">INGRESAR A RED ELECTORAL ${icon('arrow')}</a>
       </div>
     </section>
 
-    <footer class="w-footer">
-      <span>Red Electoral · Organización territorial de campaña</span>
-      <nav class="w-footer-links" aria-label="Enlaces legales">
-        <a href="./privacidad.html">Política de privacidad</a>
-        <a href="./terminos.html">Términos y condiciones</a>
-      </nav>
+    <footer class="w-footer" id="contacto">
+      <div class="w-footer-brand">
+        <a class="w-brand" href="#inicio" aria-label="Red Electoral">
+          <span class="w-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 7.75h15.5c.83 0 1.5.67 1.5 1.5v13.5c0 .83-.67 1.5-1.5 1.5H8.25c-.83 0-1.5-.67-1.5-1.5V9.25c0-.83.67-1.5 1.5-1.5Z" stroke="currentColor" stroke-width="1.8"/><path d="M11 12.25h10M11 16h6M11 20l2.2 2.1 5.8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="w-brand-text"><strong>Red Electoral</strong><small>Organización territorial de campaña</small></span>
+        </a>
+        <p>Plataforma institucional para organizar equipos, territorios, metas y seguimiento operativo bajo control por rol.</p>
+      </div>
+      <div class="w-footer-col">
+        <h3>Legal y datos</h3>
+        <nav class="w-footer-links" aria-label="Enlaces legales">
+          <a href="./privacidad.html">Política de privacidad</a>
+          <a href="./privacidad.html">Tratamiento de datos personales</a>
+          <a href="./terminos.html">Términos y condiciones</a>
+        </nav>
+      </div>
+      <div class="w-footer-col">
+        <h3>Contacto y soporte</h3>
+        <p class="w-footer-note">El soporte y las solicitudes de acceso o datos se atienden directamente a través del candidato, jefe de campaña o administrador global de tu organización.</p>
+      </div>
     </footer>
   </div>`;
+
+  // Menú móvil
+  const menuToggle = document.querySelector('#w-menu-toggle');
+  const mobileMenu = document.querySelector('#w-mobile-menu');
+  menuToggle?.addEventListener('click', () => {
+    if (!mobileMenu) return;
+    const willOpen = !mobileMenu.classList.contains('is-open');
+    mobileMenu.classList.toggle('is-open', willOpen);
+    menuToggle.setAttribute('aria-expanded', String(willOpen));
+  });
+  mobileMenu?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+    mobileMenu.classList.remove('is-open');
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  }));
+
+  // Selector y filtro real de municipios de Córdoba (DIVIPOLA) con transición suave
+  const muniSearch = document.querySelector('#w-muni-search');
+  const muniGrid = document.querySelector('#w-muni-grid');
+  const muniDetailEl = document.querySelector('#w-muni-detail');
+  const muniNameEl = document.querySelector('#w-muni-name');
+  const muniDescEl = document.querySelector('#w-muni-desc');
+  let muniSwapTimer = null;
+  muniGrid?.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-w-muni]') : null;
+    if (!btn) return;
+    const name = btn.dataset.wMuni || '';
+    muniGrid.querySelectorAll('.w-muni-chip').forEach((el) => {
+      const active = el === btn;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-pressed', String(active));
+    });
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const applyMuni = () => {
+      if (muniNameEl) muniNameEl.textContent = name;
+      if (muniDescEl) muniDescEl.textContent = `Municipio oficial de Córdoba (${name}) disponible para asignar coordinadores, barrios o veredas, puestos de votación y seguimiento interno.`;
+      muniDetailEl?.classList.remove('is-swapping');
+    };
+    if (reduced || !muniDetailEl) { applyMuni(); return; }
+    clearTimeout(muniSwapTimer);
+    muniDetailEl.classList.add('is-swapping');
+    muniSwapTimer = setTimeout(applyMuni, 140);
+  });
+  muniSearch?.addEventListener('input', () => {
+    const q = muniSearch.value.trim().toLocaleLowerCase('es-CO');
+    muniGrid?.querySelectorAll('[data-w-muni]').forEach((el) => {
+      const match = !q || (el.dataset.wMuni || '').toLocaleLowerCase('es-CO').includes(q);
+      el.hidden = !match;
+    });
+  });
+
+  // Pestañas de seguimiento (contenido real del sistema)
+  const tabContent = {
+    indicadores: {
+      title: 'Panel de indicadores',
+      desc: 'Visualiza el estado operativo de la campaña con métricas calculadas automáticamente a partir de registros elegibles.',
+      bullets: [
+        'Conteo separado de registros verificados, pendientes, inválidos y retirados.',
+        'Cumplimiento de metas calculado únicamente sobre simpatizantes elegibles.',
+        'Sincronización en vivo sin necesidad de recargar la página.',
+      ],
+    },
+    distribucion: {
+      title: 'Distribución territorial',
+      desc: 'Consulta cómo se organiza la campaña entre municipios, barrios y veredas respetando los límites de cada zona.',
+      bullets: [
+        'Estructura departamental o municipal según el alcance configurado.',
+        'Localidades vinculadas únicamente a su municipio correspondiente.',
+        'Comparación territorial para candidato y jefe de campaña.',
+      ],
+    },
+    coordinadores: {
+      title: 'Seguimiento de coordinadores',
+      desc: 'Cada coordinador supervisa su zona asignada y acompaña el trabajo de sus líderes y testigos de mesa.',
+      bullets: [
+        'Metas individuales con porcentaje de avance automático.',
+        'Control de testigos por mesa con liberación ante inasistencia.',
+        'Auditoría de cambios con autor, rol y fecha.',
+      ],
+    },
+    reportes: {
+      title: 'Reportes descargables',
+      desc: 'Exporta información estructurada para revisión ejecutiva o respaldo operativo en hojas de cálculo.',
+      bullets: [
+        'Exportación en Excel (.xlsx) y CSV con columnas independientes.',
+        'Reportes acotados automáticamente al alcance del rol.',
+        'Descargas registradas en el historial de auditoría.',
+      ],
+    },
+  };
+  const tabPanel = document.querySelector('#w-tab-panel');
+  let tabSwapTimer = null;
+  document.querySelectorAll('[data-w-tab]').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const key = tabBtn.dataset.wTab;
+      const item = tabContent[key];
+      if (!item || !tabPanel) return;
+      document.querySelectorAll('[data-w-tab]').forEach((b) => {
+        const active = b === tabBtn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const renderTabBody = () => {
+        tabPanel.innerHTML = `
+          <div>
+            <h3>${escapeHtml(item.title)}</h3>
+            <p>${escapeHtml(item.desc)}</p>
+          </div>
+          <ul class="w-check-list">
+            ${item.bullets.map((b) => `<li>${icon('check')}<span>${escapeHtml(b)}</span></li>`).join('')}
+          </ul>
+        `;
+        requestAnimationFrame(() => tabPanel.classList.remove('is-swapping'));
+      };
+      if (reduced) { renderTabBody(); return; }
+      clearTimeout(tabSwapTimer);
+      tabPanel.classList.add('is-swapping');
+      tabSwapTimer = setTimeout(renderTabBody, 170);
+    });
+  });
+
+  // Barra de progreso de scroll y tilt sutil 3D (con limpieza y respeto a reduced-motion)
+  const progressBar = document.querySelector('#w-scroll-progress');
+  const showcaseEl = document.querySelector('.w-showcase');
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+  let scrollRaf = 0;
+  const updateScrollProgress = () => {
+    scrollRaf = 0;
+    if (!progressBar || document.visibilityState === 'hidden') return;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  };
+  const onScroll = () => {
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(updateScrollProgress);
+  };
+  if (!reducedMotion && progressBar) {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    updateScrollProgress();
+  }
+  if (!reducedMotion && finePointer && showcaseEl) {
+    let tiltRaf = 0;
+    let targetX = 0;
+    let targetY = 0;
+    const applyTilt = () => {
+      tiltRaf = 0;
+      if (document.visibilityState === 'hidden') return;
+      showcaseEl.style.setProperty('--tilt-x', `${targetX.toFixed(2)}deg`);
+      showcaseEl.style.setProperty('--tilt-y', `${targetY.toFixed(2)}deg`);
+    };
+    showcaseEl.addEventListener('pointermove', (e) => {
+      const rect = showcaseEl.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+      const py = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+      targetX = -py * 4.4;
+      targetY = px * 4.4;
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
+    }, { passive: true });
+    showcaseEl.addEventListener('pointerleave', () => {
+      targetX = 0;
+      targetY = 0;
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
+    });
+  }
 
   bindScrollReveals();
 }
