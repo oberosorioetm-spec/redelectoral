@@ -104,9 +104,28 @@ body::after {
 button, input, select, textarea { font: inherit; touch-action: manipulation; }
 input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
 button, select { cursor: pointer; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 2.5px solid rgba(0, 122, 255, .45);
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
+  outline: 2.5px solid rgba(0, 122, 255, .55);
   outline-offset: 2px;
+}
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 10000;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #0066e6;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform .15s ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
 }
 button:disabled { opacity: .52; cursor: wait; }
 
@@ -1316,6 +1335,7 @@ h1 { margin-bottom: 8px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.1; 
 .show-password:hover { background: var(--blue-tint); }
 .check-row { display: flex; align-items: flex-start; gap: 11px; margin-top: 16px; min-height: 44px; padding: 6px 0; color: var(--subtle); font-size: 13.5px; line-height: 1.45; cursor: pointer; }
 .check-row input { width: 20px; height: 20px; flex: 0 0 20px; margin: 1px 0 0; accent-color: var(--blue); }
+.check-row a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---- Admin Campaigns List ---- */
 .campaign-list { display: grid; gap: 12px; }
@@ -2320,7 +2340,29 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
 }
 @media (max-width: 960px) {
   .app-shell { grid-template-columns: 1fr; gap: 0; }
-  .mobile-nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mobile-nav-bar {
+    position: fixed;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    transform: translateX(-50%);
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: auto;
+    max-width: calc(100vw - 24px);
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--glass-inset), 0 12px 28px -12px rgba(11, 38, 84, .32);
+  }
+  body.has-sidebar .toast {
+    bottom: max(80px, calc(70px + env(safe-area-inset-bottom, 0px)));
+  }
   .sidebar {
     position: fixed;
     top: 0;
@@ -2366,9 +2408,9 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .header-user-pill { gap: 6px; padding: 3px 4px; }
   .header-avatar { width: 32px; height: 32px; font-size: 12px; }
   .text-button { min-height: 44px; padding: 0 11px; font-size: 12.5px; white-space: nowrap; flex: none; }
-  .button-sm, .team-filter-chip, .goal-preset-chip { min-height: 44px; }
+  .button-sm, .team-filter-chip, .goal-preset-chip, .show-password { min-height: 44px; }
   .app-main,
-  body.has-sidebar .app-main { min-height: calc(100dvh - 64px); padding-top: 18px; padding-bottom: max(92px, calc(64px + env(safe-area-inset-bottom, 0px))); }
+  body.has-sidebar .app-main { min-height: calc(100dvh - 64px); padding-top: 18px; padding-bottom: max(108px, calc(84px + env(safe-area-inset-bottom, 0px))); }
   .page-intro { display: block; margin-bottom: 18px; padding-inline: 4px; }
   h1 { font-size: clamp(24px, 6.2vw, 28px); }
   .glass-card-head { flex-direction: column; align-items: stretch; gap: 12px; }
@@ -2433,7 +2475,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; }
   .campaign-row-actions .button { width: 100%; justify-content: center; white-space: normal; padding: 8px 10px; text-align: center; line-height: 1.2; }
   .team-filter-bar { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
-  .team-filter-chip { flex: 0 1 auto; min-height: 40px; }
+  .team-filter-chip { flex: 0 1 auto; min-height: 44px; }
   .team-list-cols { display: none; }
   .role-guide-grid, .territory-group-grid { grid-template-columns: 1fr; }
   dialog.form-overlay-dialog { width: calc(100% - (var(--page-gutter) * 2)); padding: 22px 20px; border-radius: 22px; max-height: calc(100dvh - 28px); }
@@ -2997,7 +3039,7 @@ body.auth-active .app-main {
     grid-column: 1 / -1;
     order: 3;
     justify-self: center;
-    min-height: 40px;
+    min-height: 44px;
   }
   .cookie-reject-btn,
   .cookie-accept-btn {
@@ -3026,6 +3068,25 @@ body.auth-active .app-main {
   .auth-subtitle {
     margin-bottom: 22px;
   }
+}
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(11, 19, 43, .08);
+}
+.pagination-meta {
+  font-size: 13px;
+  color: var(--subtle);
+}
+.pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after { animation: none !important; }

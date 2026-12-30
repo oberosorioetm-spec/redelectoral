@@ -6,13 +6,13 @@
     <meta name="theme-color" content="#007aff" />
     <title>Política de privacidad · Red Electoral</title>
     <meta name="description" content="Conoce cómo Red Electoral protege los datos personales, cookies esenciales y seguridad conforme a la Ley 1581 de 2012 (Habeas Data)." />
-    <link rel="canonical" href="https://redelectoral-production.up.railway.app/privacidad.html" />
+    <link rel="canonical" href="https://redelectoral.oberosorio-etm.workers.dev/privacidad.html" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CO" />
-    <meta property="og:url" content="https://redelectoral-production.up.railway.app/privacidad.html" />
+    <meta property="og:url" content="https://redelectoral.oberosorio-etm.workers.dev/privacidad.html" />
     <meta property="og:title" content="Política de privacidad · Red Electoral" />
     <meta property="og:description" content="Tratamiento de datos personales, cookies esenciales y controles de seguridad de Red Electoral." />
-    <meta property="og:image" content="https://redelectoral-production.up.railway.app/og-image.jpg" />
+    <meta property="og:image" content="https://redelectoral.oberosorio-etm.workers.dev/og-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./styles.css" />
@@ -55,11 +55,26 @@
           <li>Protección contra abuso mediante WAF de aplicación, límites de velocidad y campos antibot.</li>
         </ul>
 
-        <h2>4. Derechos del titular</h2>
-        <p>Toda persona cuyos datos hayan sido registrados puede solicitar conocer, actualizar, rectificar o retirar su información en cualquier momento a través del responsable o administrador de la campaña correspondiente.</p>
+        <h2>4. Proveedores tecnológicos (subencargados)</h2>
+        <ul>
+          <li><strong>Cloudflare Workers</strong>: alojamiento de la aplicación, cifrado TLS, entrega de archivos estáticos, mitigación DDoS/WAF y registros operativos muestreados.</li>
+          <li><strong>Supabase (PostgreSQL, región us-east-1)</strong>: almacenamiento de base de datos con aislamiento por campaña y políticas RLS.</li>
+          <li><strong>Servicio externo de consulta electoral (opcional)</strong>: únicamente si el administrador global habilita y configura una API externa autorizada.</li>
+        </ul>
 
-        <h2>5. Contacto</h2>
-        <p>Para solicitudes de actualización o eliminación de datos, comunícate directamente con el candidato, jefe de campaña o administrador global que gestiona tu acceso en la plataforma.</p>
+        <h2>5. Principios de minimización, menores, marketing e IA</h2>
+        <ul>
+          <li><strong>Sin datos innecesarios</strong>: no solicitamos fotos, ubicación GPS ni métodos de pago a los usuarios finales.</li>
+          <li><strong>Menores de edad</strong>: la plataforma está orientada a personas mayores de edad habilitadas para procesos electorales; cualquier dato de un menor requiere autorización previa y expresa de sus padres o representante legal.</li>
+          <li><strong>Marketing separado</strong>: el registro operativo no autoriza comunicaciones comerciales ni publicidad; cualquier uso promocional requiere consentimiento independiente.</li>
+          <li><strong>Sin entrenamiento de IA</strong>: los datos registrados no se utilizan para entrenar modelos de inteligencia artificial.</li>
+        </ul>
+
+        <h2>6. Derechos del titular (acceso, descarga y eliminación)</h2>
+        <p>Toda persona cuyos datos hayan sido registrados puede solicitar conocer, actualizar, rectificar, <strong>descargar</strong> (exportación tabular disponible para los roles autorizados) o <strong>retirar/eliminar</strong> su información en cualquier momento a través del responsable o administrador de la campaña correspondiente.</p>
+
+        <h2>7. Contacto y responsable</h2>
+        <p>Para solicitudes de actualización, descarga, eliminación de datos o reclamos de privacidad, comunícate directamente con el candidato, jefe de campaña o administrador global que gestiona tu acceso en la plataforma.</p>
       </article>
       <footer class="legal-footer">
         <span>Red Electoral · Organización territorial de campaña</span>

@@ -20,6 +20,42 @@ let territoryCreateMode = null; // null | 'municipality' | 'locality'
 let territoryLocalityMuniId = null;
 let supporterFilter = 'all';
 let supporterSearch = '';
+const DEFAULT_PAGE_SIZE = 25;
+const listPages = { supporters: 1, audit: 1, sweep: 1 };
+
+function paginateItems(items, page = 1, pageSize = DEFAULT_PAGE_SIZE) {
+  const safeSize = Math.max(1, Number(pageSize) || DEFAULT_PAGE_SIZE);
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const currentPage = Math.max(1, Math.min(totalPages, Number(page) || 1));
+  const start = (currentPage - 1) * safeSize;
+  const slice = items.slice(start, start + safeSize);
+  return {
+    items: slice,
+    page: currentPage,
+    pageSize: safeSize,
+    totalItems,
+    totalPages,
+    startIndex: totalItems === 0 ? 0 : start + 1,
+    endIndex: start + slice.length,
+  };
+}
+
+function renderPaginationBar(listKey, info) {
+  if (!info || info.totalPages <= 1) return '';
+  const prevDisabled = info.page <= 1 ? ' disabled' : '';
+  const nextDisabled = info.page >= info.totalPages ? ' disabled' : '';
+  return `
+    <nav class="pagination-bar" aria-label="Paginación">
+      <span class="pagination-meta">Mostrando ${info.startIndex}–${info.endIndex} de ${info.totalItems}</span>
+      <div class="pagination-controls">
+        <button class="button button-secondary button-sm" type="button" data-page-target="${escapeHtml(listKey)}:${info.page - 1}"${prevDisabled}>Anterior</button>
+        <span class="pill pill-blue">${info.page} / ${info.totalPages}</span>
+        <button class="button button-secondary button-sm" type="button" data-page-target="${escapeHtml(listKey)}:${info.page + 1}"${nextDisabled}>Siguiente</button>
+      </div>
+    </nav>
+  `;
+}
 let supporterOverlay = null; // null | { mode: 'create' | 'edit', supporterId?: number, draft: object, lookup?: object | null }
 let goalRoleFilter = 'all';
 let goalSearch = '';
@@ -201,6 +237,16 @@ function ensureDisclosureDelegation() {
   }, true);
 
   app.addEventListener('click', (event) => {
+    const pageBtn = event.target instanceof Element ? event.target.closest('[data-page-target]') : null;
+    if (pageBtn && !pageBtn.disabled) {
+      const [key, numStr] = String(pageBtn.dataset.pageTarget || '').split(':');
+      const nextPage = Math.max(1, Number(numStr) || 1);
+      if (key && key in listPages && listPages[key] !== nextPage) {
+        listPages[key] = nextPage;
+        renderFast();
+      }
+      return;
+    }
     const btn = event.target instanceof Element ? event.target.closest('[data-toggle-all-disclosures]') : null;
     if (!btn) return;
     const prefix = btn.dataset.toggleAllDisclosures || '';
@@ -1865,7 +1911,7 @@ function setRememberedUsername(username, remember) {
   } catch { /* almacenamiento opcional */ }
 }
 
-function renderLogin(error = '', suspended = null, usernameValue = '') {
+function renderLogin(error = '', suspended = null, usernameValue = '', mfaRequired = false) {
   const rememberedUser = getRememberedUsername();
   const resolvedUsername = usernameValue || rememberedUser;
   const rememberChecked = Boolean(rememberedUser);
@@ -1908,6 +1954,12 @@ function renderLogin(error = '', suspended = null, usernameValue = '') {
             <label for="password">Contraseña</label>
             <button type="button" class="auth-password-toggle" data-toggle-password="password" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
           </div>
+          ${mfaRequired ? `<div class="auth-input-group">
+            <div class="auth-electric-glow" aria-hidden="true"></div>
+            <div class="auth-electric-border" aria-hidden="true"></div>
+            <input type="text" id="totp-code" name="totpCode" placeholder=" " inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+            <label for="totp-code">Código de verificación (6 dígitos)</label>
+          </div>` : ''}
           <div class="hp-field" aria-hidden="true"><label for="hp-website">Sitio web</label><input id="hp-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
           <div class="auth-options">
             <label class="auth-checkbox">
@@ -1945,6 +1997,7 @@ async function login(event) {
   const formData = new FormData(form);
   const username = String(formData.get('username') || '').trim();
   const password = String(formData.get('password') || '');
+  const totpCode = String(formData.get('totpCode') || '').replace(/\s+/g, '');
   const website = String(formData.get('website') || '');
   const remember = Boolean(form.querySelector('#remember-username')?.checked);
   if (!username || !password) {
@@ -1956,7 +2009,15 @@ async function login(event) {
   if (button) button.disabled = true;
   if (label) label.textContent = 'Ingresando…';
   try {
-    const result = await api('/api/login', { method: 'POST', body: JSON.stringify({ username, password, website }) });
+    const payload = { username, password, website, ...(totpCode ? { totpCode } : {}) };
+    const result = await api('/api/login', { method: 'POST', body: JSON.stringify(payload) });
+    if (result?.mfaRequired) {
+      renderLogin('Ingresa el código de 6 dígitos de tu aplicación autenticadora o SMS.', null, username, true);
+      const pwInput = document.querySelector('#password');
+      if (pwInput) pwInput.value = password;
+      document.querySelector('#totp-code')?.focus();
+      return;
+    }
     setRememberedUsername(username, remember);
     resetSessionUiState();
     sessionExpiredLock = false;
@@ -1971,7 +2032,7 @@ async function login(event) {
     render();
     showToast(`Hola, ${formatPersonName(result.user.displayName)}`);
   } catch (error) {
-    renderLogin(error.message, error.data?.suspended || null, username);
+    renderLogin(error.message, error.data?.suspended || null, username, Boolean(totpCode));
   }
 }
 
@@ -4786,6 +4847,8 @@ function renderSupportersSection() {
       .filter(Boolean)
       .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
   });
+  const pagedSupporters = paginateItems(visible, listPages.supporters, DEFAULT_PAGE_SIZE);
+  listPages.supporters = pagedSupporters.page;
 
   const filters = [
     { id: 'all', label: `Todos (${counts.all})` },
@@ -4835,7 +4898,7 @@ function renderSupportersSection() {
               </div>
             </div>`
           : `<div class="campaign-list">
-              ${visible.map((s) => {
+              ${pagedSupporters.items.map((s) => {
                 const st = supporterStatusLabel(s.status);
                 const locParts = [
                   s.municipalityName || 'Municipio pendiente',
@@ -4900,7 +4963,8 @@ function renderSupportersSection() {
                   `,
                 });
               }).join('')}
-            </div>`}
+            </div>
+            ${renderPaginationBar('supporters', pagedSupporters)}`}
       </section>
     </div>
   `;
@@ -5013,7 +5077,7 @@ function renderSupporterOverlayForm() {
       </div>
 
       ${mode === 'create'
-        ? `<label class="check-row"><input id="sup-accept" type="checkbox" name="acceptedSupport" ${draft.acceptedSupport ? 'checked' : ''} required /><span>Confirmo que esta persona aceptó apoyar la campaña libremente (obligatorio).</span></label>`
+        ? `<label class="check-row"><input id="sup-accept" type="checkbox" name="acceptedSupport" ${draft.acceptedSupport ? 'checked' : ''} required /><span>Confirmo que esta persona aceptó apoyar la campaña libremente y autorizó el tratamiento de sus datos personales conforme a la <a href="./privacidad.html" target="_blank" rel="noopener noreferrer">Política de privacidad</a> (obligatorio).</span></label>`
         : `<div class="notice" style="margin-top:16px;margin-bottom:0">${icon('shield')}<span>Aceptación de apoyo confirmada por <strong>${escapeHtml(supporter?.acceptedByName || state.user.displayName)}</strong>${formatShortDate(supporter?.acceptedAt) ? ` el ${formatShortDate(supporter.acceptedAt)}` : ''}.</span></div>`}
 
       <p class="form-error" id="supporter-form-error" role="alert" hidden></p>
@@ -5182,13 +5246,14 @@ function bindSupporterOverlayEvents() {
 }
 
 function bindSupportersEvents() {
-  bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; });
+  bindSearchInput('#supporter-search-input', (value) => { supporterSearch = value; listPages.supporters = 1; });
 
   document.querySelectorAll('[data-supporter-filter]').forEach((btn) => btn.addEventListener('click', () => {
     const nextFilter = btn.dataset.supporterFilter;
     if (nextFilter === supporterFilter) return;
     transitionView(() => {
       supporterFilter = nextFilter;
+      listPages.supporters = 1;
       render();
     }, { crossfade: true });
   }));
@@ -5202,6 +5267,7 @@ function bindSupportersEvents() {
   document.querySelectorAll('[data-reset-supporter-filters]').forEach((btn) => btn.addEventListener('click', () => {
     supporterFilter = 'all';
     supporterSearch = '';
+    listPages.supporters = 1;
     render();
   }));
 
@@ -5927,6 +5993,8 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
       .filter(Boolean)
       .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
   });
+  const pagedLogs = paginateItems(visibleLogs, listPages.audit, DEFAULT_PAGE_SIZE);
+  listPages.audit = pagedLogs.page;
 
   const filterChips = [
     { id: 'all', label: `Todos (${counts.all})` },
@@ -6037,7 +6105,7 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
               ${logs.length > 0 ? `<div class="empty-state-actions"><button class="button button-secondary button-sm" type="button" data-reset-audit-filters>Limpiar filtros</button></div>` : ''}
             </div>`
           : `<div class="campaign-list">
-              ${visibleLogs.map((log) => {
+              ${pagedLogs.items.map((log) => {
                 const em = auditEntityMeta(log.entityType);
                 const when = formatDateTimeCo(log.createdAt);
                 return renderDisclosureCard({
@@ -6067,7 +6135,8 @@ function renderAuditReportsSection({ municipalities, localities, coordinators, l
                   `,
                 });
               }).join('')}
-            </div>`}
+            </div>
+            ${renderPaginationBar('audit', pagedLogs)}`}
       </section>
     </div>
   `;
@@ -6082,15 +6151,17 @@ function bindAuditReportsEvents() {
     if (nextFilter === auditEntityFilter) return;
     transitionView(() => {
       auditEntityFilter = nextFilter;
+      listPages.audit = 1;
       render();
     }, { crossfade: true });
   }));
   document.querySelectorAll('[data-reset-audit-filters]').forEach((btn) => btn.addEventListener('click', () => {
     auditEntityFilter = 'all';
     auditSearch = '';
+    listPages.audit = 1;
     render();
   }));
-  bindSearchInput('#audit-search-input', (value) => { auditSearch = value; });
+  bindSearchInput('#audit-search-input', (value) => { auditSearch = value; listPages.audit = 1; });
 }
 
 function renderCoordinatorReportsDashboard() {
@@ -6180,6 +6251,8 @@ function renderSweepSection({ isScopedRole = false } = {}) {
       .filter(Boolean)
       .some((v) => String(v).toLocaleLowerCase('es-CO').includes(searchTerm));
   });
+  const pagedSweep = paginateItems(visible, listPages.sweep, DEFAULT_PAGE_SIZE);
+  listPages.sweep = pagedSweep.page;
 
   const filters = [
     { id: 'all', label: `Todos (${verified.length})` },
@@ -6297,7 +6370,7 @@ function renderSweepSection({ isScopedRole = false } = {}) {
               </div>
             </div>`
           : `<div class="campaign-list">
-              ${visible.map((s) => `
+              ${pagedSweep.items.map((s) => `
                 <article class="campaign-item sweep-voter-row ${s.voted ? 'is-voted' : ''}">
                   <div class="sweep-voter-main">
                     <span class="member-avatar ${s.voted ? 'is-voted' : ''}">${s.voted ? icon('check') : escapeHtml(initials(s.fullName))}</span>
@@ -6322,7 +6395,8 @@ function renderSweepSection({ isScopedRole = false } = {}) {
                   </div>
                 </article>
               `).join('')}
-            </div>`}
+            </div>
+            ${renderPaginationBar('sweep', pagedSweep)}`}
       </section>
     </div>
   `;
@@ -6334,11 +6408,12 @@ function bindSweepEvents() {
     if (nextFilter === sweepFilter) return;
     transitionView(() => {
       sweepFilter = nextFilter;
+      listPages.sweep = 1;
       render();
     }, { crossfade: true });
   }));
 
-  bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; });
+  bindSearchInput('#sweep-search-input', (value) => { sweepSearch = value; listPages.sweep = 1; });
 
   document.querySelectorAll('[data-sweep-go-supporters]').forEach((btn) => btn.addEventListener('click', () => {
     transitionView(() => {
@@ -6349,6 +6424,7 @@ function bindSweepEvents() {
   document.querySelectorAll('[data-reset-sweep-filters]').forEach((btn) => btn.addEventListener('click', () => {
     sweepFilter = 'all';
     sweepSearch = '';
+    listPages.sweep = 1;
     render();
   }));
 

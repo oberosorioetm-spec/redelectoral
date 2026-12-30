@@ -4,4 +4,4 @@ Allow: /privacidad.html
 Allow: /terminos.html
 Disallow: /api/
 Disallow: /?acceso=1
-Sitemap: https://redelectoral-production.up.railway.app/sitemap.xml
+Sitemap: https://redelectoral.oberosorio-etm.workers.dev/sitemap.xml
