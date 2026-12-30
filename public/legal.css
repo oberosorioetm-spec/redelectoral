@@ -20,6 +20,29 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.legal-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.legal-brand-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.legal-brand-center {
+  justify-content: center;
+  margin: 0 auto 10px;
+}
+.legal-brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+}
 .legal-back {
   min-height: 44px;
   padding: 0 18px;

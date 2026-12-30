@@ -88,10 +88,24 @@ test('public/site.js exposes centralized window.GOVENTIA_BRAND configuration and
     'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
   );
   assert.equal(brand.exportPrefix, 'goventia');
+  assert.ok(brand.assets, 'Expected window.GOVENTIA_BRAND.assets');
+  assert.equal(brand.assets.horizontal, './goventia-logo-horizontal.png');
+  assert.equal(brand.assets.vertical, './goventia-logo-vertical.png');
+  assert.equal(brand.assets.mark, './goventia-mark.png');
+  assert.equal(typeof brand.logoImg, 'function');
+  const hImg = brand.logoImg('horizontal', 'w-brand-logo', { alt: 'GOVENTIA' });
+  assert.match(hImg, /src="\.\/goventia-logo-horizontal\.png"/);
+  assert.match(hImg, /class="w-brand-logo"/);
+  assert.match(hImg, /width="640"/);
+  assert.match(hImg, /height="147"/);
+  assert.match(hImg, /decoding="async"/);
+  assert.match(hImg, /alt="GOVENTIA"/);
+  const mImg = brand.logoImg('mark', 'w-showcase-mark', { decorative: true });
+  assert.match(mImg, /alt=""/);
+  assert.match(mImg, /aria-hidden="true"/);
   assert.equal(typeof brand.logoSvg, 'function');
   const svg = brand.logoSvg('test-logo');
   assert.match(svg, /<svg[^>]*class="test-logo"[^>]*viewBox="0 0 32 32"/);
-  assert.match(svg, /M22\.75 10\.45A8\.75 8\.75/);
   assert.ok(siteJs.includes("const COOKIE_KEY = 'red_electoral_cookie_notice_v1';"), 'COOKIE_KEY must be preserved');
 });
 
@@ -127,29 +141,41 @@ test('landing page and auth UI in public/app.js use required GOVENTIA copy and p
   assert.ok(appJs.includes("new BroadcastChannel('red-electoral-session')"), 'BroadcastChannel name must be preserved');
 });
 
-test('geometric G emblem is present in favicon.svg, index.html and site.js', () => {
+test('official GOVENTIA logo assets are valid PNGs (<= 90KB) and referenced across HTML & app.js', () => {
+  for (const rel of [
+    'public/goventia-logo-horizontal.png',
+    'public/goventia-logo-vertical.png',
+    'public/goventia-mark.png',
+  ]) {
+    const full = join(ROOT, rel);
+    const size = statSync(full).size;
+    assert.ok(size > 1024 && size <= 90 * 1024, `${rel} size out of range: ${size}`);
+    const buf = readFileSync(full);
+    assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${rel} must be a valid PNG`);
+  }
   const favicon = readFileSync(join(ROOT, 'public', 'favicon.svg'), 'utf8');
+  assert.match(favicon, /data:image\/png;base64,/);
   const indexHtml = readFileSync(join(ROOT, 'public', 'index.html'), 'utf8');
-  const siteJs = readFileSync(join(ROOT, 'public', 'site.js'), 'utf8');
-  assert.match(favicon, /M45\.5 20\.9A17\.5 17\.5/);
-  assert.match(favicon, /#339cff/i);
-  assert.match(favicon, /#0066e6/i);
-  assert.match(indexHtml, /M22\.75 10\.45A8\.75 8\.75/);
-  assert.match(siteJs, /M22\.75 10\.45A8\.75 8\.75/);
+  assert.match(indexHtml, /goventia-logo-horizontal\.png/);
+  for (const rel of ['public/privacidad.html', 'public/terminos.html', 'public/403.html', 'public/404.html']) {
+    const html = readFileSync(join(ROOT, rel), 'utf8');
+    assert.match(html, /goventia-logo-horizontal\.png/, `Missing official logo in ${rel}`);
+  }
+  const appJs = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(appJs, /BRAND\.logoImg\('horizontal'/);
+  assert.match(appJs, /BRAND\.logoImg\('vertical'/);
+  assert.match(appJs, /BRAND\.logoImg\('mark'/);
 });
 
 test('original brand color palette tokens remain intact in styles.css, welcome.css, and favicon.svg', () => {
   const styles = readFileSync(join(ROOT, 'public', 'styles.css'), 'utf8');
   const welcome = readFileSync(join(ROOT, 'public', 'welcome.css'), 'utf8');
-  const favicon = readFileSync(join(ROOT, 'public', 'favicon.svg'), 'utf8');
   for (const token of ['#007aff', '#0066e6', '#339cff', '#0b132b', '#e8f1fb']) {
     assert.ok(styles.toLowerCase().includes(token), `Missing ${token} in public/styles.css`);
   }
   for (const token of ['#007aff', '#0058cc', '#0066e6', '#339cff', '#0a1429', '#eaf2fb']) {
     assert.ok(welcome.toLowerCase().includes(token), `Missing ${token} in public/welcome.css`);
   }
-  assert.ok(favicon.toLowerCase().includes('#339cff'));
-  assert.ok(favicon.toLowerCase().includes('#0066e6'));
 });
 
 test('public/og-image.jpg exists, is compact (<= 100KB), and has valid JPEG header', () => {
@@ -181,6 +207,12 @@ test('HTTP integration: pages, JSON-LD, exports, and MFA otpauth URI expose GOVE
     const jsonLd = JSON.parse(jsonLdMatch[1]);
     assert.equal(jsonLd.name, 'GOVENTIA');
     assert.equal(jsonLd.alternateName, 'GOVENTIA COLOMBIA');
+
+    for (const asset of ['/goventia-logo-horizontal.png', '/goventia-logo-vertical.png', '/goventia-mark.png']) {
+      const aRes = await req(port, asset);
+      assert.equal(aRes.status, 200, `Expected public 200 for ${asset}`);
+      assert.match(String(aRes.headers['content-type']), /^image\/png/, `Expected image/png for ${asset}`);
+    }
 
     for (const page of ['/privacidad.html', '/terminos.html', '/403.html']) {
       const res = await req(port, page);

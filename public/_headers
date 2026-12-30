@@ -15,5 +15,14 @@
 /favicon.svg
   Cache-Control: public, max-age=604800
 
+/goventia-logo-horizontal.png
+  Cache-Control: public, max-age=604800
+
+/goventia-logo-vertical.png
+  Cache-Control: public, max-age=604800
+
+/goventia-mark.png
+  Cache-Control: public, max-age=604800
+
 /colombia-info.json
   Cache-Control: public, max-age=86400

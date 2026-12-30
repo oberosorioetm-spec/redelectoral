@@ -195,6 +195,15 @@ body.has-sidebar .topbar-inner {
   width: min(1320px, 100%);
 }
 .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; min-height: 44px; min-width: 0; }
+.brand-logo {
+  display: block;
+  height: 38px;
+  width: auto;
+  max-width: 200px;
+  object-fit: contain;
+  transition: transform .22s var(--ease-ios);
+}
+.brand:hover .brand-logo { transform: translateY(-1px); }
 .brand-mark {
   width: 38px;
   height: 38px;
@@ -405,8 +414,14 @@ html[data-vt-mode="nav"]::view-transition-new(shell-view) {
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 2px 8px 10px;
+  padding: 4px 8px 12px;
+}
+.sidebar-brand-logo {
+  display: block;
+  height: 32px;
+  width: auto;
+  max-width: 185px;
+  object-fit: contain;
 }
 .sidebar-brand-mark {
   width: 26px;
@@ -2423,6 +2438,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .topbar { padding: max(10px, env(safe-area-inset-top, 0px)) max(var(--page-gutter), env(safe-area-inset-right, 0px)) 6px max(var(--page-gutter), env(safe-area-inset-left, 0px)); }
   .topbar-inner { min-height: 54px; padding: 6px 8px 6px 10px; gap: 8px; }
   .brand { gap: 8px; flex: 0 0 auto; }
+  .brand-logo { height: 30px; max-width: 156px; }
   .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
   .brand-mark svg { width: 18px; height: 18px; }
   .brand-wordmark strong { font-size: 14px; white-space: nowrap; }
@@ -2627,6 +2643,23 @@ body.auth-active .app-main {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+.auth-brand-lockup {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+.auth-brand-logo {
+  display: block;
+  width: min(210px, 72%);
+  height: auto;
+  object-fit: contain;
+}
+.auth-back-mark {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex: none;
 }
 .auth-logo {
   width: 86px;
@@ -3080,6 +3113,9 @@ body.auth-active .app-main {
   .auth-panel {
     padding: 28px 20px;
     border-radius: 28px;
+  }
+  .auth-brand-logo {
+    width: min(190px, 78%);
   }
   .auth-logo {
     width: 74px;

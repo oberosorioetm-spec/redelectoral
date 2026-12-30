@@ -11,6 +11,23 @@ const BRAND = window.GOVENTIA_BRAND || Object.freeze({
   description: 'GOVENTIA es una plataforma tecnológica integral diseñada para facilitar la administración, organización, supervisión y seguimiento de estructuras territoriales mediante herramientas digitales.',
   heroDescription: 'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
   exportPrefix: 'goventia',
+  assets: Object.freeze({
+    horizontal: './goventia-logo-horizontal.png',
+    vertical: './goventia-logo-vertical.png',
+    mark: './goventia-mark.png',
+  }),
+  logoImg(variant = 'horizontal', className = '', { alt = 'GOVENTIA', decorative = false, lazy = false } = {}) {
+    const meta = {
+      horizontal: { src: './goventia-logo-horizontal.png', width: 640, height: 147 },
+      vertical: { src: './goventia-logo-vertical.png', width: 560, height: 322 },
+      mark: { src: './goventia-mark.png', width: 192, height: 192 },
+    }[variant] || { src: './goventia-logo-horizontal.png', width: 640, height: 147 };
+    const cls = className ? ` class="${className}"` : '';
+    const safeAlt = String(decorative ? '' : alt).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const ariaHidden = decorative ? ' aria-hidden="true"' : '';
+    const loading = lazy ? ' loading="lazy"' : '';
+    return `<img${cls} src="${meta.src}" alt="${safeAlt}" width="${meta.width}" height="${meta.height}" decoding="async"${loading}${ariaHidden} />`;
+  },
   logoSvg(className = '') {
     const cls = className ? ` class="${className}"` : '';
     return `<svg${cls} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M22.75 10.45A8.75 8.75 0 1 0 24.75 16H16.4" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.4" cy="16" r="1.35" fill="currentColor"/></svg>`;
@@ -1648,8 +1665,7 @@ function renderWithSidebar(mainHtml) {
     <div class="app-shell">
       <aside class="sidebar ${openClass}" aria-label="Menú del rol">
         <div class="sidebar-brand">
-          <span class="sidebar-brand-mark" aria-hidden="true">${BRAND.logoSvg()}</span>
-          <strong>${escapeHtml(BRAND.name)}</strong>
+          ${BRAND.logoImg('horizontal', 'sidebar-brand-logo', { alt: BRAND.name })}
         </div>
         <div class="sidebar-role-head">
           ${state.user.role === 'global_admin' ? '' : `<div class="sidebar-role-kicker"><span class="context-dot"></span> ${escapeHtml(roleLabel(state.user.role))}</div>`}
@@ -1794,10 +1810,7 @@ function renderWelcome() {
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
         <a class="w-brand" href="#inicio" aria-label="${escapeHtml(BRAND.name)}, inicio">
-          <span class="w-brand-mark" aria-hidden="true">
-            ${BRAND.logoSvg()}
-          </span>
-          <span class="w-brand-text"><strong>${escapeHtml(BRAND.name)}</strong><small>${escapeHtml(BRAND.shortDescriptor)}</small></span>
+          ${BRAND.logoImg('horizontal', 'w-brand-logo', { alt: `${BRAND.name} · ${BRAND.slogan}` })}
         </a>
         <div class="w-nav-links">
           <a href="#inicio">Inicio</a>
@@ -1842,7 +1855,7 @@ function renderWelcome() {
         <div class="w-showcase" aria-label="Estructura real del panel de ${escapeHtml(BRAND.name)}">
           <div class="w-showcase-head">
             <span class="w-window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span class="w-showcase-title">Panel ${escapeHtml(BRAND.name)}</span>
+            <span class="w-showcase-title-group">${BRAND.logoImg('mark', 'w-showcase-mark', { decorative: true })}<span class="w-showcase-title">Panel ${escapeHtml(BRAND.name)}</span></span>
             <span class="w-showcase-badge">Acceso por rol</span>
           </div>
           <div class="w-mock-modules">
@@ -2057,10 +2070,7 @@ function renderWelcome() {
     <footer class="w-footer" id="contacto">
       <div class="w-footer-brand">
         <a class="w-brand" href="#inicio" aria-label="${escapeHtml(BRAND.name)}">
-          <span class="w-brand-mark" aria-hidden="true">
-            ${BRAND.logoSvg()}
-          </span>
-          <span class="w-brand-text"><strong>${escapeHtml(BRAND.name)}</strong><small>${escapeHtml(BRAND.institutionalName)} · ${escapeHtml(BRAND.shortDescriptor)}</small></span>
+          ${BRAND.logoImg('horizontal', 'w-brand-logo w-brand-logo-footer', { alt: BRAND.institutionalName, lazy: true })}
         </a>
         <p>${escapeHtml(BRAND.description)}</p>
       </div>
@@ -2482,10 +2492,10 @@ function renderLogin(error = '', suspended = null, usernameValue = '', mfaRequir
       : '';
   app.innerHTML = `<section class="auth-stage" aria-label="Inicio de sesión">
     ${renderBackdrop()}
-    <a class="auth-back-home" href="./" aria-label="Volver al inicio de ${escapeHtml(BRAND.name)}">${icon('back')}<span>${escapeHtml(BRAND.name)}</span></a>
+    <a class="auth-back-home" href="./" aria-label="Volver al inicio de ${escapeHtml(BRAND.name)}">${icon('back')}${BRAND.logoImg('mark', 'auth-back-mark', { decorative: true })}<span>${escapeHtml(BRAND.name)}</span></a>
     <div class="auth-wrapper">
       <div class="auth-panel auth-login-panel">
-        <div class="auth-logo" aria-hidden="true">${BRAND.logoSvg()}</div>
+        <div class="auth-brand-lockup">${BRAND.logoImg('vertical', 'auth-brand-logo', { alt: `${BRAND.name} · ${BRAND.slogan}` })}</div>
         <h1>Bienvenido</h1>
         <p class="auth-subtitle">Inicia sesión para continuar en ${escapeHtml(BRAND.name)}</p>
         ${staticNotice}
@@ -2590,7 +2600,7 @@ function renderPasswordChange(error = '') {
     ${renderBackdrop()}
     <div class="auth-wrapper">
       <div class="auth-panel auth-single-panel">
-        <div class="auth-logo" aria-hidden="true">${icon('shield')}</div>
+        <div class="auth-brand-lockup">${BRAND.logoImg('vertical', 'auth-brand-logo', { alt: `${BRAND.name} · ${BRAND.slogan}` })}</div>
         <h1>Elige tu contraseña</h1>
         <p class="auth-subtitle">Por seguridad, cambia la contraseña temporal antes de continuar.</p>
         <form id="change-password-form">

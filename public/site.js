@@ -8,6 +8,23 @@
     description: 'GOVENTIA es una plataforma tecnológica integral diseñada para facilitar la administración, organización, supervisión y seguimiento de estructuras territoriales mediante herramientas digitales.',
     heroDescription: 'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
     exportPrefix: 'goventia',
+    assets: Object.freeze({
+      horizontal: './goventia-logo-horizontal.png',
+      vertical: './goventia-logo-vertical.png',
+      mark: './goventia-mark.png',
+    }),
+    logoImg(variant = 'horizontal', className = '', { alt = 'GOVENTIA', decorative = false, lazy = false } = {}) {
+      const meta = {
+        horizontal: { src: './goventia-logo-horizontal.png', width: 640, height: 147 },
+        vertical: { src: './goventia-logo-vertical.png', width: 560, height: 322 },
+        mark: { src: './goventia-mark.png', width: 192, height: 192 },
+      }[variant] || { src: './goventia-logo-horizontal.png', width: 640, height: 147 };
+      const cls = className ? ` class="${className}"` : '';
+      const safeAlt = String(decorative ? '' : alt).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      const ariaHidden = decorative ? ' aria-hidden="true"' : '';
+      const loading = lazy ? ' loading="lazy"' : '';
+      return `<img${cls} src="${meta.src}" alt="${safeAlt}" width="${meta.width}" height="${meta.height}" decoding="async"${loading}${ariaHidden} />`;
+    },
     logoSvg(className = '') {
       const cls = className ? ` class="${className}"` : '';
       return `<svg${cls} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M22.75 10.45A8.75 8.75 0 1 0 24.75 16H16.4" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.4" cy="16" r="1.35" fill="currentColor"/></svg>`;
