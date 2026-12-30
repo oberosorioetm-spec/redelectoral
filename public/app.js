@@ -1887,7 +1887,7 @@ function renderWelcome() {
         </article>
         <article class="w-tool-card" data-reveal style="--delay:2">
           <div class="w-tool-head"><span class="w-tool-ico">${icon('globe')}</span><h3>Cobertura nacional DIVIPOLA</h3></div>
-          <p>Referencia territorial oficial con los 33 departamentos y 1.122 municipios de Colombia.</p>
+          <p>Referencia territorial DANE DIVIPOLA: 32 departamentos, Bogotá D.C. y 1.122 entidades (1.103 municipios, 18 áreas no municipalizadas y la isla de San Andrés).</p>
         </article>
         <article class="w-tool-card" data-reveal style="--delay:0">
           <div class="w-tool-head"><span class="w-tool-ico">${icon('pin')}</span><h3>Municipios y zonas</h3></div>
@@ -2160,6 +2160,20 @@ function renderWelcome() {
   const muniDescEl = document.querySelector('#w-muni-desc');
   let muniSwapTimer = null;
   let activeDept = 'Córdoba';
+  let activeMuni = 'Montería';
+
+  const loadColombiaInfo = () => {
+    if (window.__redColombiaInfo) return Promise.resolve(window.__redColombiaInfo);
+    if (window.__redColombiaInfoPromise) return window.__redColombiaInfoPromise;
+    window.__redColombiaInfoPromise = fetch('./colombia-info.json', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data === 'object') window.__redColombiaInfo = data;
+        return window.__redColombiaInfo || null;
+      })
+      .catch(() => null);
+    return window.__redColombiaInfoPromise;
+  };
 
   const getMuniDetail = (dept, muni) => {
     if (dept === 'Córdoba' && CORDOBA_INFO[muni]) {
@@ -2169,6 +2183,14 @@ function renderWelcome() {
       };
     }
     const dInfo = DEPT_INFO[dept];
+    const ext = window.__redColombiaInfo?.[dept]?.[muni];
+    if (Array.isArray(ext) && ext[0] && ext[1]) {
+      const capTag = dInfo && dInfo.capital === muni && dept !== 'Bogotá D.C.' ? ' · Capital' : '';
+      return {
+        meta: `${dept} · ${ext[0]}${capTag}`,
+        desc: ext[1],
+      };
+    }
     if (dInfo && dInfo.capital === muni) {
       return {
         meta: `${dept} · Región ${dInfo.region} · Capital`,
@@ -2176,12 +2198,15 @@ function renderWelcome() {
       };
     }
     return {
-      meta: `${dept} · Región ${dInfo?.region || 'Colombia'} · DIVIPOLA`,
-      desc: `Municipio oficial de ${dept} (capital: ${dInfo?.capital || dept}). Disponible en Red Electoral para asignar coordinadores, barrios o veredas y puestos de votación.`,
+      meta: `${dept} · Región ${dInfo?.region || 'Colombia'}`,
+      desc: window.__redColombiaInfo
+        ? `Localidad de la región ${dInfo?.region || 'colombiana'} en el departamento de ${dept}.`
+        : 'Cargando reseña cultural del municipio…',
     };
   };
 
   const selectMunicipality = (dept, muni, { animate = true } = {}) => {
+    activeMuni = muni;
     const info = getMuniDetail(dept, muni);
     muniGrid?.querySelectorAll('.w-muni-chip').forEach((el) => {
       const active = el.dataset.wMuni === muni;
@@ -2200,6 +2225,12 @@ function renderWelcome() {
     muniDetailEl.classList.add('is-swapping');
     muniSwapTimer = setTimeout(applyMuni, 140);
   };
+
+  // Precargar descripciones culturales en segundo plano para respuesta inmediata al cambiar departamento
+  loadColombiaInfo().then((data) => {
+    if (!data || activeDept === 'Córdoba' || !muniNameEl?.isConnected) return;
+    selectMunicipality(activeDept, activeMuni, { animate: false });
+  });
 
   const renderDepartmentMunis = (dept) => {
     activeDept = dept;
