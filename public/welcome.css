@@ -805,22 +805,54 @@ body.welcome-active .app-main {
   gap: 16px;
 }
 
-/* Sección 7: CTA final */
-.w-cta-banner {
-  padding: clamp(28px, 5vw, 52px);
-  border-radius: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
+/* Sección 7: Flujo operativo del software */
+.w-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.w-workflow-step {
+  padding: 22px;
+  border-radius: var(--w-radius-lg);
   background: rgba(255, 255, 255, .74);
-  box-shadow: inset 0 1px 1.5px #fff, inset 0 0 0 1px rgba(0, 122, 255, .14), var(--w-shadow);
+  box-shadow: inset 0 1px 1.5px #fff, inset 0 0 0 1px rgba(0, 122, 255, .14), var(--w-shadow-soft);
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  transition: transform 240ms var(--w-ease-ios), box-shadow 240ms var(--w-ease-ios);
 }
-.w-cta-banner h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 34px); font-weight: 690; letter-spacing: -.03em; max-width: 640px; }
-.w-cta-banner p { margin: 0; color: var(--w-subtle); font-size: 15px; max-width: 580px; line-height: 1.6; }
+.w-workflow-step:hover {
+  transform: translateY(-3px);
+  box-shadow: inset 0 1px 1.5px #fff, inset 0 0 0 1px rgba(0, 122, 255, .24), var(--w-shadow);
+}
+.w-workflow-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 760;
+  letter-spacing: -.02em;
+  color: #0058cc;
+  background: rgba(0, 122, 255, .12);
+}
+.w-workflow-step h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 680;
+  letter-spacing: -.02em;
+  color: var(--w-ink);
+}
+.w-workflow-step p {
+  margin: 0;
+  font-size: 13.8px;
+  line-height: 1.58;
+  color: var(--w-subtle);
+}
 
 /* Sección 8: Footer institucional */
 .w-footer {
@@ -866,6 +898,7 @@ body.welcome-active .app-main {
 /* Responsive */
 @media (max-width: 1040px) {
   .w-tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w-workflow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .w-territory-panel { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
@@ -886,8 +919,7 @@ body.welcome-active .app-main {
   .w-mock-modules { grid-template-columns: 1fr; }
   .w-mock-row { flex-wrap: wrap; align-items: flex-start; }
   .w-hero-actions .w-btn { width: 100%; justify-content: center; }
-  .w-cta-banner { flex-direction: column; align-items: flex-start; }
-  .w-cta-banner .w-btn { width: 100%; justify-content: center; }
+  .w-workflow-grid { grid-template-columns: 1fr; }
   .w-muni-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
@@ -901,5 +933,5 @@ body.welcome-active .app-main {
   .w-showcase { transform: none !important; }
   .w-mobile-menu, .w-menu-backdrop, .w-tab-panel, .w-territory-selected { transition: none !important; }
   [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .w-btn, .w-brand-logo-mark, .w-feature-card, .w-tool-card, .w-mock-row, .w-muni-chip, .w-tab { transition: none !important; filter: none !important; opacity: 1 !important; }
+  .w-btn, .w-brand-logo-mark, .w-feature-card, .w-tool-card, .w-workflow-step, .w-mock-row, .w-muni-chip, .w-tab { transition: none !important; filter: none !important; opacity: 1 !important; }
 }

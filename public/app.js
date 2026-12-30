@@ -2074,13 +2074,32 @@ function renderWelcome() {
       </div>
     </section>
 
-    <section class="w-section" data-reveal>
-      <div class="w-cta-banner">
-        <div>
-          <h2>LA ORGANIZACIÓN COMIENZA CON UNA BUENA HERRAMIENTA.</h2>
-          <p>Centraliza tu estructura territorial y administra tu organización desde una plataforma diseñada para facilitar el control y el seguimiento.</p>
-        </div>
-        <a class="w-btn w-btn-primary" href="./?acceso=1">INGRESAR A ${escapeHtml(BRAND.name)} ${icon('arrow')}</a>
+    <section class="w-section" id="flujo-operativo" aria-labelledby="flujo-title">
+      <div class="w-section-head" data-reveal>
+        <h2 id="flujo-title">CÓMO OPERA ${escapeHtml(BRAND.name)} EN TERRITORIO.</h2>
+        <p>Un flujo de trabajo estructurado para conectar la configuración territorial, los equipos de campo y los reportes ejecutivos en una sola sesión.</p>
+      </div>
+      <div class="w-workflow-grid">
+        <article class="w-workflow-step" data-reveal style="--delay:0">
+          <span class="w-workflow-num">01</span>
+          <h3>Configuración territorial</h3>
+          <p>Define el alcance departamental o municipal, registra localidades y vincula los puestos de votación oficiales.</p>
+        </article>
+        <article class="w-workflow-step" data-reveal style="--delay:1">
+          <span class="w-workflow-num">02</span>
+          <h3>Asignación de equipos</h3>
+          <p>Crea cuentas para jefes, coordinadores, líderes y testigos con metas individuales y alcance territorial delimitado.</p>
+        </article>
+        <article class="w-workflow-step" data-reveal style="--delay:2">
+          <span class="w-workflow-num">03</span>
+          <h3>Registro y control</h3>
+          <p>Captura simpatizantes validando documentos únicos en tiempo real y haz seguimiento al barrido en jornada.</p>
+        </article>
+        <article class="w-workflow-step" data-reveal style="--delay:3">
+          <span class="w-workflow-num">04</span>
+          <h3>Reportes y auditoría</h3>
+          <p>Consulta indicadores en vivo, revisa la bitácora de actividad y exporta consolidados en Excel (.xlsx) o CSV.</p>
+        </article>
       </div>
     </section>
 

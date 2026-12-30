@@ -128,7 +128,8 @@ test('landing page and auth UI in public/app.js use required GOVENTIA copy and p
   assert.match(appJs, /BRAND\.slogan\.toUpperCase\(\)/);
   assert.match(appJs, /BRAND\.heroDescription/);
   assert.match(appJs, /BRAND\.description/);
-  assert.match(appJs, /INGRESAR A \$\{escapeHtml\(BRAND\.name\)\}/);
+  assert.match(appJs, /CÓMO OPERA \$\{escapeHtml\(BRAND\.name\)\} EN TERRITORIO\./);
+  assert.doesNotMatch(appJs, /LA ORGANIZACIÓN COMIENZA CON UNA BUENA HERRAMIENTA/);
   assert.match(appJs, /class="sidebar-brand"/);
   assert.ok(appJs.includes("const REMEMBERED_USER_KEY = 'red_electoral_remembered_user';"), 'REMEMBERED_USER_KEY must be preserved');
   assert.ok(appJs.includes("new BroadcastChannel('red-electoral-session')"), 'BroadcastChannel name must be preserved');
