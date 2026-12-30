@@ -1754,6 +1754,20 @@ const renderBackdrop = () => `<div class="w-backdrop" aria-hidden="true">
 </div>`;
 
 function renderWelcome() {
+  const territoryCatalog = window.COLOMBIA_DIVIPOLA || { 'Amazonas': ['El Encanto'] };
+  const sortEs = (a, b) => a.localeCompare(b, 'es-CO');
+  const sortedDepts = Object.keys(territoryCatalog).sort(sortEs);
+  const initialDept = sortedDepts[0] || 'Amazonas';
+  const initialMunis = (territoryCatalog[initialDept] || [initialDept]).slice().sort(sortEs);
+  const initialMuni = initialMunis[0] || initialDept;
+  const cachedInitial = window.__redColombiaInfo?.[initialDept]?.[initialMuni];
+  const initialMeta = Array.isArray(cachedInitial) && cachedInitial[0]
+    ? `${initialDept} · ${cachedInitial[0]}`
+    : initialDept;
+  const initialDesc = Array.isArray(cachedInitial) && cachedInitial[1]
+    ? cachedInitial[1]
+    : 'Cargando reseña cultural del municipio…';
+
   app.innerHTML = `<div class="welcome-root">
     ${renderBackdrop()}
 
@@ -1925,28 +1939,28 @@ function renderWelcome() {
       <div class="w-territory-panel" data-reveal>
         <div class="w-territory-info">
           <div class="w-territory-selected" id="w-muni-detail" aria-live="polite">
-            <span id="w-muni-meta">Córdoba · Subregión Medio Sinú</span>
-            <strong id="w-muni-name">Montería</strong>
-            <p id="w-muni-desc">Capital de Córdoba, levantada a orillas del río Sinú; referente por la Ronda del Sinú, su vida universitaria y las ferias ganaderas del Caribe.</p>
+            <span id="w-muni-meta">${escapeHtml(initialMeta)}</span>
+            <strong id="w-muni-name">${escapeHtml(initialMuni)}</strong>
+            <p id="w-muni-desc">${escapeHtml(initialDesc)}</p>
           </div>
           <div class="w-territory-controls">
             <div>
               <label for="w-dept-select" class="w-section-kicker" style="margin-bottom:6px">Departamento</label>
               <select id="w-dept-select" class="w-territory-select" aria-label="Seleccionar departamento de Colombia">
-                ${Object.keys(window.COLOMBIA_DIVIPOLA || { 'Córdoba': ['Montería'] }).sort((a, b) => a.localeCompare(b, 'es-CO')).map((dept) => `
-                  <option value="${escapeHtml(dept)}" ${dept === 'Córdoba' ? 'selected' : ''}>${escapeHtml(dept)} (${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA[dept]) || []).length})</option>
+                ${sortedDepts.map((dept) => `
+                  <option value="${escapeHtml(dept)}" ${dept === initialDept ? 'selected' : ''}>${escapeHtml(dept)} (${(territoryCatalog[dept] || []).length})</option>
                 `).join('')}
               </select>
             </div>
             <div>
-              <label for="w-muni-search" class="w-section-kicker" id="w-muni-search-label" style="margin-bottom:6px">Buscar municipio de Córdoba</label>
+              <label for="w-muni-search" class="w-section-kicker" id="w-muni-search-label" style="margin-bottom:6px">Buscar municipio de ${escapeHtml(initialDept)}</label>
               <input type="search" id="w-muni-search" class="w-territory-search" placeholder="Filtrar municipios oficiales…" aria-label="Filtrar municipios oficiales" />
             </div>
           </div>
         </div>
         <div class="w-muni-grid" id="w-muni-grid" role="group" aria-label="Municipios oficiales del departamento seleccionado">
-          ${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA['Córdoba']) || []).map((name) => `
-            <button type="button" class="w-muni-chip ${name === 'Montería' ? 'is-active' : ''}" data-w-muni="${escapeHtml(name)}" aria-pressed="${name === 'Montería' ? 'true' : 'false'}">
+          ${initialMunis.map((name) => `
+            <button type="button" class="w-muni-chip ${name === initialMuni ? 'is-active' : ''}" data-w-muni="${escapeHtml(name)}" aria-pressed="${name === initialMuni ? 'true' : 'false'}">
               <span>${escapeHtml(name)}</span>
             </button>
           `).join('')}
@@ -2159,8 +2173,8 @@ function renderWelcome() {
   const muniNameEl = document.querySelector('#w-muni-name');
   const muniDescEl = document.querySelector('#w-muni-desc');
   let muniSwapTimer = null;
-  let activeDept = 'Córdoba';
-  let activeMuni = 'Montería';
+  let activeDept = initialDept;
+  let activeMuni = initialMuni;
 
   const loadColombiaInfo = () => {
     if (window.__redColombiaInfo) return Promise.resolve(window.__redColombiaInfo);
@@ -2226,17 +2240,17 @@ function renderWelcome() {
     muniSwapTimer = setTimeout(applyMuni, 140);
   };
 
-  // Precargar descripciones culturales en segundo plano para respuesta inmediata al cambiar departamento
+  // Precargar descripciones culturales en segundo plano para respuesta inmediata
   loadColombiaInfo().then((data) => {
-    if (!data || activeDept === 'Córdoba' || !muniNameEl?.isConnected) return;
+    if (!data || !muniNameEl?.isConnected) return;
+    if (activeDept === 'Córdoba' && CORDOBA_INFO[activeMuni]) return;
     selectMunicipality(activeDept, activeMuni, { animate: false });
   });
 
   const renderDepartmentMunis = (dept) => {
     activeDept = dept;
-    const list = ((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA[dept]) || []).slice();
-    const dInfo = DEPT_INFO[dept];
-    const defaultMuni = (dInfo?.capital && list.includes(dInfo.capital)) ? dInfo.capital : (list[0] || dept);
+    const list = ((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA[dept]) || []).slice().sort((a, b) => a.localeCompare(b, 'es-CO'));
+    const defaultMuni = list[0] || dept;
     if (muniSearchLabel) muniSearchLabel.textContent = `Buscar municipio de ${dept}`;
     if (muniSearch) muniSearch.value = '';
     if (muniGrid) {

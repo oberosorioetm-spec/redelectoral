@@ -81,3 +81,15 @@ test('GET /colombia-info.json is publicly accessible with application/json Conte
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('territory selector always defaults to and selects the first department and municipality alphabetically', () => {
+  const appJs = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.ok(!/let activeDept = 'Córdoba';/.test(appJs), 'Initial department must not be hardcoded to Córdoba');
+  assert.ok(!/let activeMuni = 'Montería';/.test(appJs), 'Initial municipality must not be hardcoded to Montería');
+  assert.ok(!/dInfo\?\.capital && list\.includes\(dInfo\.capital\)/.test(appJs), 'Department change must select first alphabetical municipality, not capital');
+  assert.match(appJs, /const initialDept = sortedDepts\[0\]/);
+  assert.match(appJs, /const initialMuni = initialMunis\[0\]/);
+  assert.match(appJs, /const defaultMuni = list\[0\]/);
+  assert.match(appJs, /\[dept\]\)\s*\|\|\s*\[\]\)\.slice\(\)\.sort\(\(a,\s*b\)\s*=>\s*a\.localeCompare\(b,\s*'es-CO'\)\)/);
+  assert.ok(!/activeDept === 'Córdoba' \|\| !muniNameEl\?\.isConnected/.test(appJs), 'colombia-info preload must update initial non-Córdoba department');
+});
