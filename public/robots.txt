@@ -4,4 +4,4 @@ Allow: /privacidad.html
 Allow: /terminos.html
 Disallow: /api/
 Disallow: /?acceso=1
-Sitemap: https://redelectoral.oberosorio-etm.workers.dev/sitemap.xml
+Sitemap: https://goventia.oberosorio-etm.workers.dev/sitemap.xml

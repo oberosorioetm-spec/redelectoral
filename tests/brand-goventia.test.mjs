@@ -41,7 +41,6 @@ function stripAllowedTechnicalIdentifiers(text) {
     .replace(/red_electoral_cookie_notice_v1/g, '')
     .replace(/red_electoral_remembered_user/g, '')
     .replace(/red-electoral-session/g, '')
-    .replace(/redelectoral\.oberosorio-etm\.workers\.dev/gi, '')
     .replace(/RED_ELECTORAL_DB/g, '')
     .replace(/window\.__redColombiaInfo/g, '');
 }
@@ -200,6 +199,7 @@ test('HTTP integration: pages, JSON-LD, exports, and MFA otpauth URI expose GOVE
     const jsonLd = JSON.parse(jsonLdMatch[1]);
     assert.equal(jsonLd.name, 'GOVENTIA');
     assert.equal(jsonLd.alternateName, 'GOVENTIA COLOMBIA');
+    assert.equal(jsonLd.url, 'https://goventia.oberosorio-etm.workers.dev/');
 
     const favPath = join(ROOT, 'public', 'favicon.png');
     const favSize = statSync(favPath).size;

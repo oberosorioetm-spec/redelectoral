@@ -32,7 +32,7 @@ test('wrangler.jsonc is valid and enables nodejs_compat, assets routing, logs, a
   const raw = readFileSync(join(ROOT_DIR, 'wrangler.jsonc'), 'utf8');
   const config = JSON.parse(stripJsonComments(raw));
 
-  assert.equal(config.name, 'redelectoral');
+  assert.equal(config.name, 'goventia');
   assert.equal(config.main, './worker.mjs');
   assert.ok(config.compatibility_date, 'compatibility_date is required');
   assert.ok(Array.isArray(config.compatibility_flags) && config.compatibility_flags.includes('nodejs_compat'));

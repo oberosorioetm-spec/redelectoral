@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "redelectoral",
+  "name": "goventia",
   "main": "./worker.mjs",
   "compatibility_date": "2026-12-27",
   "compatibility_flags": ["nodejs_compat"],
