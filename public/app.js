@@ -2351,6 +2351,33 @@ function renderWelcome() {
     });
   }
 
+  // Limpiar cualquier #hash de la URL y arrancar siempre arriba al refrescar la portada
+  if (typeof history !== 'undefined') {
+    try { history.scrollRestoration = 'manual'; } catch { /* noop */ }
+    if (window.location.hash) {
+      try { history.replaceState(null, '', `${window.location.pathname}${window.location.search}`); } catch { /* noop */ }
+    }
+  }
+  window.scrollTo(0, 0);
+
+  // Scroll suave sin añadir #hash a la barra de direcciones
+  document.querySelectorAll('.welcome-root a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (event) => {
+      const targetId = (anchor.getAttribute('href') || '').slice(1);
+      if (!targetId) return;
+      event.preventDefault();
+      if (targetId === 'inicio') {
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else {
+        const el = document.getElementById(targetId);
+        el?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+      if (window.location.hash) {
+        try { history.replaceState(null, '', `${window.location.pathname}${window.location.search}`); } catch { /* noop */ }
+      }
+    });
+  });
+
   bindScrollReveals();
 }
 
