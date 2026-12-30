@@ -1924,9 +1924,9 @@ function renderWelcome() {
       <div class="w-territory-panel" data-reveal>
         <div class="w-territory-info">
           <div class="w-territory-selected" id="w-muni-detail" aria-live="polite">
-            <span>Departamento de Córdoba · DIVIPOLA</span>
+            <span id="w-muni-meta">Departamento de Córdoba · Subregión Medio Sinú</span>
             <strong id="w-muni-name">Montería</strong>
-            <p id="w-muni-desc">Municipio oficial disponible para asignar coordinadores, barrios o veredas, puestos de votación y seguimiento interno de campaña.</p>
+            <p id="w-muni-desc">Capital de Córdoba, situada a orillas del río Sinú; principal centro administrativo, universitario, comercial y ganadero del departamento.</p>
           </div>
           <div>
             <label for="w-muni-search" class="w-section-kicker" style="margin-bottom:6px">Buscar municipio de Córdoba</label>
@@ -2049,10 +2049,43 @@ function renderWelcome() {
     menuToggle?.setAttribute('aria-expanded', 'false');
   }));
 
-  // Selector y filtro real de municipios de Córdoba (DIVIPOLA) con transición suave
+  // Selector y filtro real de municipios de Córdoba (DIVIPOLA) con descripción breve por municipio
+  const CORDOBA_INFO = {
+    'Ayapel': { subregion: 'San Jorge', desc: 'Ubicado al suroriente del departamento; reconocido por la ciénaga de Ayapel, su actividad agropecuaria y su patrimonio cultural del San Jorge.' },
+    'Buenavista': { subregion: 'San Jorge', desc: 'Municipio del sur de Córdoba con vocación ganadera y agrícola, integrado al corredor vial del San Jorge.' },
+    'Canalete': { subregion: 'Costanera', desc: 'Situado al noroccidente, cerca del límite con Antioquia, con economía principalmente agrícola y ganadera en zona rural.' },
+    'Cereté': { subregion: 'Medio Sinú', desc: 'Reconocido como la Capital del Oro Blanco por su tradición agrícola y algodonera, muy próximo a Montería.' },
+    'Chimá': { subregion: 'Bajo Sinú', desc: 'Ubicado junto a la ciénaga Grande del Bajo Sinú, con tradición pesquera, agropecuaria y legado cultural zenú.' },
+    'Chinú': { subregion: 'Sabanas', desc: 'Municipio de las Sabanas destacado por su producción artesanal de calzado, su comercio regional y su historia zenú.' },
+    'Ciénaga de Oro': { subregion: 'Medio Sinú', desc: 'Uno de los centros tradicionales del valle del Sinú, con fuerte identidad agrícola, cultural y religiosa.' },
+    'Cotorra': { subregion: 'Bajo Sinú', desc: 'Municipio del Bajo Sinú a orillas del río Sinú, de vocación agrícola y ganadera con amplia actividad rural.' },
+    'La Apartada': { subregion: 'San Jorge', desc: 'Puerta de entrada al sur de Córdoba sobre el río San Jorge, con relevancia comercial, vial y minera en la subregión.' },
+    'Lorica': { subregion: 'Bajo Sinú', desc: 'Santa Cruz de Lorica, patrimonio arquitectónico del Caribe a orillas del río Sinú; referente histórico, comercial y gastronómico.' },
+    'Los Córdobas': { subregion: 'Costanera', desc: 'Municipio costero del noroccidente sobre el mar Caribe, con vocación turística de playa, agrícola y pesquera.' },
+    'Momil': { subregion: 'Bajo Sinú', desc: 'Situado junto a la ciénaga Grande del Bajo Sinú; conocido por su riqueza arqueológica zenú, artesanías y pesca artesanal.' },
+    'Montelíbano': { subregion: 'San Jorge', desc: 'Principal centro urbano y económico del San Jorge, reconocido por la minería de ferroníquel, la ganadería y el comercio.' },
+    'Montería': { subregion: 'Medio Sinú', desc: 'Capital de Córdoba, situada a orillas del río Sinú; principal centro administrativo, universitario, comercial y ganadero del departamento.' },
+    'Moñitos': { subregion: 'Costanera', desc: 'Municipio costero del norte de Córdoba, destacado por sus playas sobre el Caribe, pesca artesanal y cultivos de plátano y ñame.' },
+    'Planeta Rica': { subregion: 'San Jorge', desc: 'Nudo vial estratégico que conecta a Montería con el sur y el interior del país; fuerte vocación ganadera y comercial.' },
+    'Pueblo Nuevo': { subregion: 'San Jorge', desc: 'Municipio del San Jorge con economía agropecuaria, forestal y comercio sobre el corredor de la Troncal de Occidente.' },
+    'Puerto Escondido': { subregion: 'Costanera', desc: 'Ubicado en el litoral Caribe de Córdoba, reconocido por sus playas, volcanes de lodo y tradición agrícola y folclórica.' },
+    'Puerto Libertador': { subregion: 'San Jorge', desc: 'Extenso municipio del sur de Córdoba, en la estribación de la serranía de San Jerónimo, con economía minera, agrícola y ganadera.' },
+    'Purísima de la Concepción': { subregion: 'Bajo Sinú', desc: 'Municipio del Bajo Sinú cercano a la ciénaga Grande, con tradición agrícola, ganadera y cultural en el norte del departamento.' },
+    'Sahagún': { subregion: 'Sabanas', desc: 'Principal centro urbano de la subregión de Sabanas, reconocido por su actividad comercial, ganadera, agrícola y cultural.' },
+    'San Andrés de Sotavento': { subregion: 'Sabanas', desc: 'Centro histórico del resguardo indígena zenú, célebre por el tejido del sombrero vueltiao y su patrimonio cultural.' },
+    'San Antero': { subregion: 'Costanera', desc: 'Municipio turístico sobre la bahía de Cispatá en el mar Caribe, con ecosistemas de manglar, playas y pesca artesanal.' },
+    'San Bernardo del Viento': { subregion: 'Costanera', desc: 'Ubicado en la desembocadura del río Sinú en el mar Caribe, destacado por sus playas, agricultura y pesca.' },
+    'San Carlos': { subregion: 'Medio Sinú', desc: 'Municipio del valle del Medio Sinú, vecino de Montería y Cereté, con economía agrícola y ganadera.' },
+    'San José de Uré': { subregion: 'San Jorge', desc: 'Municipio del sur de Córdoba en la serranía de Ayapel, de vocación minera, agrícola y gran biodiversidad rural.' },
+    'San Pelayo': { subregion: 'Medio Sinú', desc: 'Capital Mundial del Porro, famoso por el Festival Nacional del Porro y su arraigada tradición musical del Sinú.' },
+    'Tierralta': { subregion: 'Alto Sinú', desc: 'Municipio más extenso de Córdoba, en el Alto Sinú; alberga la central hidroeléctrica de Urrá y limita con el PNN Paramillo.' },
+    'Tuchín': { subregion: 'Sabanas', desc: 'Cuna del sombrero vueltiao en territorio zenú, reconocido nacionalmente por su maestría artesanal en caña flecha.' },
+    'Valencia': { subregion: 'Alto Sinú', desc: 'Ubicado en el Alto Sinú al suroccidente del departamento, con destacada producción agrícola y ganadera.' },
+  };
   const muniSearch = document.querySelector('#w-muni-search');
   const muniGrid = document.querySelector('#w-muni-grid');
   const muniDetailEl = document.querySelector('#w-muni-detail');
+  const muniMetaEl = document.querySelector('#w-muni-meta');
   const muniNameEl = document.querySelector('#w-muni-name');
   const muniDescEl = document.querySelector('#w-muni-desc');
   let muniSwapTimer = null;
@@ -2060,6 +2093,7 @@ function renderWelcome() {
     const btn = event.target instanceof Element ? event.target.closest('[data-w-muni]') : null;
     if (!btn) return;
     const name = btn.dataset.wMuni || '';
+    const info = CORDOBA_INFO[name];
     muniGrid.querySelectorAll('.w-muni-chip').forEach((el) => {
       const active = el === btn;
       el.classList.toggle('is-active', active);
@@ -2067,8 +2101,9 @@ function renderWelcome() {
     });
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const applyMuni = () => {
+      if (muniMetaEl) muniMetaEl.textContent = info ? `Departamento de Córdoba · Subregión ${info.subregion}` : 'Departamento de Córdoba · DIVIPOLA';
       if (muniNameEl) muniNameEl.textContent = name;
-      if (muniDescEl) muniDescEl.textContent = `Municipio oficial de Córdoba (${name}) disponible para asignar coordinadores, barrios o veredas, puestos de votación y seguimiento interno.`;
+      if (muniDescEl) muniDescEl.textContent = info ? info.desc : `Municipio oficial de Córdoba (${name}).`;
       muniDetailEl?.classList.remove('is-swapping');
     };
     if (reduced || !muniDetailEl) { applyMuni(); return; }

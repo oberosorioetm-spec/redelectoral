@@ -146,6 +146,18 @@ test('Structured data JSON-LD in index.html is valid Schema.org SoftwareApplicat
   assert.equal(data.url, 'https://redelectoral.oberosorio-etm.workers.dev/');
 });
 
+test('Córdoba territory selector includes subregion and description for all 30 DIVIPOLA municipalities', () => {
+  const col = readFileSync(join(ROOT, 'public', 'colombia.js'), 'utf8');
+  const match = col.match(/window\.COLOMBIA_DIVIPOLA\s*=\s*(\{[\s\S]*\});?/);
+  assert.ok(match);
+  const cordoba = JSON.parse(match[1])['Córdoba'];
+  assert.equal(cordoba.length, 30);
+  const appJs = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
+  for (const name of cordoba) {
+    assert.ok(appJs.includes(`'${name}': { subregion:`), `Missing description entry for ${name}`);
+  }
+});
+
 test('#21, #19, #10 Directory listing disabled, no stack traces exposed, cross-origin blocked', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'red-checklist-21-'));
   const app = createApp({
