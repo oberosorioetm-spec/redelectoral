@@ -146,15 +146,22 @@ test('Structured data JSON-LD in index.html is valid Schema.org SoftwareApplicat
   assert.equal(data.url, 'https://redelectoral.oberosorio-etm.workers.dev/');
 });
 
-test('Córdoba territory selector includes subregion and description for all 30 DIVIPOLA municipalities', () => {
+test('Territory selector covers all 33 departments and unique descriptions for all 30 Córdoba municipalities', () => {
   const col = readFileSync(join(ROOT, 'public', 'colombia.js'), 'utf8');
   const match = col.match(/window\.COLOMBIA_DIVIPOLA\s*=\s*(\{[\s\S]*\});?/);
   assert.ok(match);
-  const cordoba = JSON.parse(match[1])['Córdoba'];
+  const divipola = JSON.parse(match[1]);
+  const depts = Object.keys(divipola);
+  assert.equal(depts.length, 33);
+  const cordoba = divipola['Córdoba'];
   assert.equal(cordoba.length, 30);
   const appJs = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(appJs, /id="w-dept-select"/);
   for (const name of cordoba) {
     assert.ok(appJs.includes(`'${name}': { subregion:`), `Missing description entry for ${name}`);
+  }
+  for (const dept of depts) {
+    assert.ok(appJs.includes(`'${dept}': { region:`), `Missing department entry for ${dept}`);
   }
 });
 

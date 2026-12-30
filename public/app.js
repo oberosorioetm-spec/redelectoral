@@ -1886,8 +1886,8 @@ function renderWelcome() {
           <p>Organiza la jerarquía entre candidato, jefe de campaña, coordinadores, líderes y testigos.</p>
         </article>
         <article class="w-tool-card" data-reveal style="--delay:2">
-          <div class="w-tool-head"><span class="w-tool-ico">${icon('globe')}</span><h3>Cobertura de Córdoba</h3></div>
-          <p>Referencia territorial oficial DIVIPOLA con los municipios del departamento de Córdoba.</p>
+          <div class="w-tool-head"><span class="w-tool-ico">${icon('globe')}</span><h3>Cobertura nacional DIVIPOLA</h3></div>
+          <p>Referencia territorial oficial con los 33 departamentos y 1.122 municipios de Colombia.</p>
         </article>
         <article class="w-tool-card" data-reveal style="--delay:0">
           <div class="w-tool-head"><span class="w-tool-ico">${icon('pin')}</span><h3>Municipios y zonas</h3></div>
@@ -1925,17 +1925,27 @@ function renderWelcome() {
       <div class="w-territory-panel" data-reveal>
         <div class="w-territory-info">
           <div class="w-territory-selected" id="w-muni-detail" aria-live="polite">
-            <span id="w-muni-meta">Departamento de Córdoba · Subregión Medio Sinú</span>
+            <span id="w-muni-meta">Córdoba · Subregión Medio Sinú</span>
             <strong id="w-muni-name">Montería</strong>
-            <p id="w-muni-desc">Capital de Córdoba, situada a orillas del río Sinú; principal centro administrativo, universitario, comercial y ganadero del departamento.</p>
+            <p id="w-muni-desc">Capital de Córdoba, levantada a orillas del río Sinú; referente por la Ronda del Sinú, su vida universitaria y las ferias ganaderas del Caribe.</p>
           </div>
-          <div>
-            <label for="w-muni-search" class="w-section-kicker" style="margin-bottom:6px">Buscar municipio de Córdoba</label>
-            <input type="search" id="w-muni-search" class="w-territory-search" placeholder="Filtrar entre los municipios oficiales…" aria-label="Filtrar municipios de Córdoba" />
+          <div class="w-territory-controls">
+            <div>
+              <label for="w-dept-select" class="w-section-kicker" style="margin-bottom:6px">Departamento</label>
+              <select id="w-dept-select" class="w-territory-select" aria-label="Seleccionar departamento de Colombia">
+                ${Object.keys(window.COLOMBIA_DIVIPOLA || { 'Córdoba': ['Montería'] }).sort((a, b) => a.localeCompare(b, 'es-CO')).map((dept) => `
+                  <option value="${escapeHtml(dept)}" ${dept === 'Córdoba' ? 'selected' : ''}>${escapeHtml(dept)} (${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA[dept]) || []).length})</option>
+                `).join('')}
+              </select>
+            </div>
+            <div>
+              <label for="w-muni-search" class="w-section-kicker" id="w-muni-search-label" style="margin-bottom:6px">Buscar municipio de Córdoba</label>
+              <input type="search" id="w-muni-search" class="w-territory-search" placeholder="Filtrar municipios oficiales…" aria-label="Filtrar municipios oficiales" />
+            </div>
           </div>
         </div>
-        <div class="w-muni-grid" id="w-muni-grid" role="group" aria-label="Municipios oficiales del departamento de Córdoba">
-          ${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA['Córdoba']) || []).map((name, idx) => `
+        <div class="w-muni-grid" id="w-muni-grid" role="group" aria-label="Municipios oficiales del departamento seleccionado">
+          ${((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA['Córdoba']) || []).map((name) => `
             <button type="button" class="w-muni-chip ${name === 'Montería' ? 'is-active' : ''}" data-w-muni="${escapeHtml(name)}" aria-pressed="${name === 'Montería' ? 'true' : 'false'}">
               <span>${escapeHtml(name)}</span>
             </button>
@@ -2072,67 +2082,150 @@ function renderWelcome() {
   }, { signal: menuAc.signal });
   mobileMenu?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMobileMenuOpen(false)));
 
-  // Selector y filtro real de municipios de Córdoba (DIVIPOLA) con descripción breve por municipio
+  // Selector nacional de departamentos y municipios (DIVIPOLA) con descripciones propias
   const CORDOBA_INFO = {
-    'Ayapel': { subregion: 'San Jorge', desc: 'Ubicado al suroriente del departamento; reconocido por la ciénaga de Ayapel, su actividad agropecuaria y su patrimonio cultural del San Jorge.' },
-    'Buenavista': { subregion: 'San Jorge', desc: 'Municipio del sur de Córdoba con vocación ganadera y agrícola, integrado al corredor vial del San Jorge.' },
-    'Canalete': { subregion: 'Costanera', desc: 'Situado al noroccidente, cerca del límite con Antioquia, con economía principalmente agrícola y ganadera en zona rural.' },
-    'Cereté': { subregion: 'Medio Sinú', desc: 'Reconocido como la Capital del Oro Blanco por su tradición agrícola y algodonera, muy próximo a Montería.' },
-    'Chimá': { subregion: 'Bajo Sinú', desc: 'Ubicado junto a la ciénaga Grande del Bajo Sinú, con tradición pesquera, agropecuaria y legado cultural zenú.' },
-    'Chinú': { subregion: 'Sabanas', desc: 'Municipio de las Sabanas destacado por su producción artesanal de calzado, su comercio regional y su historia zenú.' },
-    'Ciénaga de Oro': { subregion: 'Medio Sinú', desc: 'Uno de los centros tradicionales del valle del Sinú, con fuerte identidad agrícola, cultural y religiosa.' },
-    'Cotorra': { subregion: 'Bajo Sinú', desc: 'Municipio del Bajo Sinú a orillas del río Sinú, de vocación agrícola y ganadera con amplia actividad rural.' },
-    'La Apartada': { subregion: 'San Jorge', desc: 'Puerta de entrada al sur de Córdoba sobre el río San Jorge, con relevancia comercial, vial y minera en la subregión.' },
-    'Lorica': { subregion: 'Bajo Sinú', desc: 'Santa Cruz de Lorica, patrimonio arquitectónico del Caribe a orillas del río Sinú; referente histórico, comercial y gastronómico.' },
-    'Los Córdobas': { subregion: 'Costanera', desc: 'Municipio costero del noroccidente sobre el mar Caribe, con vocación turística de playa, agrícola y pesquera.' },
-    'Momil': { subregion: 'Bajo Sinú', desc: 'Situado junto a la ciénaga Grande del Bajo Sinú; conocido por su riqueza arqueológica zenú, artesanías y pesca artesanal.' },
-    'Montelíbano': { subregion: 'San Jorge', desc: 'Principal centro urbano y económico del San Jorge, reconocido por la minería de ferroníquel, la ganadería y el comercio.' },
-    'Montería': { subregion: 'Medio Sinú', desc: 'Capital de Córdoba, situada a orillas del río Sinú; principal centro administrativo, universitario, comercial y ganadero del departamento.' },
-    'Moñitos': { subregion: 'Costanera', desc: 'Municipio costero del norte de Córdoba, destacado por sus playas sobre el Caribe, pesca artesanal y cultivos de plátano y ñame.' },
-    'Planeta Rica': { subregion: 'San Jorge', desc: 'Nudo vial estratégico que conecta a Montería con el sur y el interior del país; fuerte vocación ganadera y comercial.' },
-    'Pueblo Nuevo': { subregion: 'San Jorge', desc: 'Municipio del San Jorge con economía agropecuaria, forestal y comercio sobre el corredor de la Troncal de Occidente.' },
-    'Puerto Escondido': { subregion: 'Costanera', desc: 'Ubicado en el litoral Caribe de Córdoba, reconocido por sus playas, volcanes de lodo y tradición agrícola y folclórica.' },
-    'Puerto Libertador': { subregion: 'San Jorge', desc: 'Extenso municipio del sur de Córdoba, en la estribación de la serranía de San Jerónimo, con economía minera, agrícola y ganadera.' },
-    'Purísima de la Concepción': { subregion: 'Bajo Sinú', desc: 'Municipio del Bajo Sinú cercano a la ciénaga Grande, con tradición agrícola, ganadera y cultural en el norte del departamento.' },
-    'Sahagún': { subregion: 'Sabanas', desc: 'Principal centro urbano de la subregión de Sabanas, reconocido por su actividad comercial, ganadera, agrícola y cultural.' },
-    'San Andrés de Sotavento': { subregion: 'Sabanas', desc: 'Centro histórico del resguardo indígena zenú, célebre por el tejido del sombrero vueltiao y su patrimonio cultural.' },
-    'San Antero': { subregion: 'Costanera', desc: 'Municipio turístico sobre la bahía de Cispatá en el mar Caribe, con ecosistemas de manglar, playas y pesca artesanal.' },
-    'San Bernardo del Viento': { subregion: 'Costanera', desc: 'Ubicado en la desembocadura del río Sinú en el mar Caribe, destacado por sus playas, agricultura y pesca.' },
-    'San Carlos': { subregion: 'Medio Sinú', desc: 'Municipio del valle del Medio Sinú, vecino de Montería y Cereté, con economía agrícola y ganadera.' },
-    'San José de Uré': { subregion: 'San Jorge', desc: 'Municipio del sur de Córdoba en la serranía de Ayapel, de vocación minera, agrícola y gran biodiversidad rural.' },
-    'San Pelayo': { subregion: 'Medio Sinú', desc: 'Capital Mundial del Porro, famoso por el Festival Nacional del Porro y su arraigada tradición musical del Sinú.' },
-    'Tierralta': { subregion: 'Alto Sinú', desc: 'Municipio más extenso de Córdoba, en el Alto Sinú; alberga la central hidroeléctrica de Urrá y limita con el PNN Paramillo.' },
-    'Tuchín': { subregion: 'Sabanas', desc: 'Cuna del sombrero vueltiao en territorio zenú, reconocido nacionalmente por su maestría artesanal en caña flecha.' },
-    'Valencia': { subregion: 'Alto Sinú', desc: 'Ubicado en el Alto Sinú al suroccidente del departamento, con destacada producción agrícola y ganadera.' },
+    'Ayapel': { subregion: 'San Jorge', desc: 'Alberga uno de los complejos cenagosos más extensos de Colombia, clave para aves migratorias, pesca artesanal y la vida fluvial del San Jorge.' },
+    'Buenavista': { subregion: 'San Jorge', desc: 'Población tranquila al sur del río San Jorge conocida por sus extensiones de pastos, fincas tradicionales y cercanía con la Troncal de Occidente.' },
+    'Canalete': { subregion: 'Costanera', desc: 'Asentado entre colinas verdes que bajan hacia el límite con Antioquia; destaca por el cultivo de ñame, plátano y sus arroyos rurales.' },
+    'Cereté': { subregion: 'Medio Sinú', desc: 'Llamada la Capital del Oro Blanco por su historia algodonera y famosa además por su movimiento cultural literario y el caño Bugre.' },
+    'Chimá': { subregion: 'Bajo Sinú', desc: 'Tierra de arraigada fe popular en torno al beato Domingo de Vidal, rodeada por humedales y ciénagas donde vive la tradición zenú.' },
+    'Chinú': { subregion: 'Sabanas', desc: 'Reconocida en toda la región por sus talleres familiares de calzado, el dinamismo de su plaza comercial y el encuentro cultural sabanero.' },
+    'Ciénaga de Oro': { subregion: 'Medio Sinú', desc: 'Célebre por su Semana Santa patrimonial, el sonido de sus bandas de viento y los paisajes rurales de la margen derecha del Sinú.' },
+    'Cotorra': { subregion: 'Bajo Sinú', desc: 'Fundada como municipio independiente en 1997; su vida comunitaria gira alrededor del río Sinú, los cultivos de pancoger y sus corregimientos vecinos.' },
+    'La Apartada': { subregion: 'San Jorge', desc: 'Punto de encuentro vial entre Córdoba y el Bajo Cauca antioqueño, atravesada por el río San Jorge y muy activa en transporte y comercio.' },
+    'Lorica': { subregion: 'Bajo Sinú', desc: 'Santa Cruz de Lorica es monumento nacional: su centro histórico mezcla arquitectura republicana y libanesa frente al mercado público sobre el Sinú.' },
+    'Los Córdobas': { subregion: 'Costanera', desc: 'Mirador natural del litoral cordobés sobre el mar Caribe, con playas tranquilas, palmares de coco y atardeceres abiertos frente al golfo.' },
+    'Momil': { subregion: 'Bajo Sinú', desc: 'Enclave arqueológico fundamental del pueblo zenú junto a la ciénaga Grande, distinguido por sus piezas de barro cocido y cestería tradicional.' },
+    'Montelíbano': { subregion: 'San Jorge', desc: 'Epicentro económico del sur del departamento impulsado por la extracción de ferroníquel en Cerro Matoso y una amplia oferta de servicios urbanos.' },
+    'Montería': { subregion: 'Medio Sinú', desc: 'Capital de Córdoba, levantada a orillas del río Sinú; referente por la Ronda del Sinú, su vida universitaria y las ferias ganaderas del Caribe.' },
+    'Moñitos': { subregion: 'Costanera', desc: 'Balneario del Caribe cordobés famoso por su muelle peatonal sobre el mar, sus islas coralinas cercanas y la pesca de pargo y robalo.' },
+    'Planeta Rica': { subregion: 'San Jorge', desc: 'Cruce estratégico entre la Costa Caribe y el interior del país; conocida como la Ciudad Bella y Cordial por sus parques y tradición ferial.' },
+    'Pueblo Nuevo': { subregion: 'San Jorge', desc: 'Territorio de sabanas onduladas sobre la carretera Troncal, donde la siembra de arroz, palma y madera sostiene el ritmo comercial local.' },
+    'Puerto Escondido': { subregion: 'Costanera', desc: 'Cuna del bullerengue cordobés y sede de su festival nacional; combina playas amplias, tradición afrocaribeña y volcanes naturales de lodo.' },
+    'Puerto Libertador': { subregion: 'San Jorge', desc: 'Enclavado al pie de la serranía de San Jerónimo, reúne veredas cafeteras y cacaoteras, yacimientos de carbón y senderos hacia el sur montañoso.' },
+    'Purísima de la Concepción': { subregion: 'Bajo Sinú', desc: 'Pueblo de raíces históricas en la margen oriental de la ciénaga Grande, célebre por sus fiestas patronales y sus dulces tradicionales de Semana Santa.' },
+    'Sahagún': { subregion: 'Sabanas', desc: 'Llamada la Ciudad Cultural por sus colegios, bandas de música y escritores; articula buena parte del comercio y la educación de las Sabanas.' },
+    'San Andrés de Sotavento': { subregion: 'Sabanas', desc: 'Sede ancestral del resguardo indígena zenú, donde generaciones enteras preservan el trenzado de caña flecha y la organización comunitaria.' },
+    'San Antero': { subregion: 'Costanera', desc: 'Hogar de la bahía de Cispatá y sus bosques de manglar protegidos; punto clave para ecoturismo, avistamiento marino y playa Blanca.' },
+    'San Bernardo del Viento': { subregion: 'Costanera', desc: 'Donde el río Sinú abraza al mar Caribe en una delta fértil; conocido por el arroz, las cabañas frente a playa del Viento y los surfistas.' },
+    'San Carlos': { subregion: 'Medio Sinú', desc: 'Territorio llano y acogedor entre Montería y Planeta Rica, con fuerte arraigo familiar en fiestas en corraleja, maíz y frutales de patio.' },
+    'San José de Uré': { subregion: 'San Jorge', desc: 'Municipio joven nacido entre quebradas cristalinas de la serranía de Ayapel, rodeado de reservas naturales y comunidades afro y campesinas.' },
+    'San Pelayo': { subregion: 'Medio Sinú', desc: 'Capital Mundial del Porro: cada junio reúne a músicos y bailadores en el Festival Nacional del Porro al compás de trompetas y clarinetes.' },
+    'Tierralta': { subregion: 'Alto Sinú', desc: 'El municipio más extenso de Córdoba; resguarda el embalse hidroeléctrico de Urrá y sirve de puerta hacia el Parque Nacional Natural Paramillo.' },
+    'Tuchín': { subregion: 'Sabanas', desc: 'Corazón artesanal del sombrero vueltiao, símbolo cultural de Colombia elaborado a mano en fibra de caña flecha por familias zenúes.' },
+    'Valencia': { subregion: 'Alto Sinú', desc: 'Referente del Alto Sinú por sus cultivos extensivos de papaya, plátano y cacao, además de su relieve verde camino hacia Urabá.' },
   };
+  const DEPT_INFO = {
+    'Amazonas': { region: 'Amazonía', capital: 'Leticia', capitalDesc: 'Capital amazónica sobre el río Amazonas, en la triple frontera con Brasil y Perú; puerta al turismo de selva y biodiversidad.' },
+    'Antioquia': { region: 'Andina', capital: 'Medellín', capitalDesc: 'Capital industrial, tecnológica y de innovación del valle de Aburrá, rodeada de montañas y conectada por el Metro.' },
+    'Arauca': { region: 'Orinoquía', capital: 'Arauca', capitalDesc: 'Capital llanera a orillas del río Arauca, en frontera con Venezuela; marcada por el joropo y el paisaje de sabana.' },
+    'Atlántico': { region: 'Caribe', capital: 'Barranquilla', capitalDesc: 'Principal puerto fluvial y marítimo del Caribe colombiano, famosa por su Carnaval patrimonial y su dinámica industrial.' },
+    'Bogotá D.C.': { region: 'Andina', capital: 'Bogotá D.C.', capitalDesc: 'Capital de Colombia en la sabana cundiboyacense; centro político, financiero, cultural y universitario del país.' },
+    'Bolívar': { region: 'Caribe', capital: 'Cartagena de Indias', capitalDesc: 'Ciudad amurallada patrimonio de la humanidad sobre el mar Caribe; polo turístico, portuario e histórico.' },
+    'Boyacá': { region: 'Andina', capital: 'Tunja', capitalDesc: 'Capital de altura en el altiplano cundiboyacense, reconocida por su legado colonial, historia independentista y vida académica.' },
+    'Caldas': { region: 'Andina', capital: 'Manizales', capitalDesc: 'Ciudad universitaria asentada en la cordillera Central dentro del Paisaje Cultural Cafetero, frente al nevado del Ruiz.' },
+    'Caquetá': { region: 'Amazonía', capital: 'Florencia', capitalDesc: 'Puerta de entrada a la Amazonía colombiana desde el piedemonte andino, con intensa riqueza hídrica y natural.' },
+    'Casanare': { region: 'Orinoquía', capital: 'Yopal', capitalDesc: 'Capital del piedemonte llanero, centro agroindustrial, petrolero y cultural de la Orinoquía.' },
+    'Cauca': { region: 'Pacífica / Andina', capital: 'Popayán', capitalDesc: 'La Ciudad Blanca de Colombia, célebre por su arquitectura colonial, su Semana Santa y su tradición gastronómica.' },
+    'Cesar': { region: 'Caribe', capital: 'Valledupar', capitalDesc: 'Capital Mundial del Vallenato a orillas del río Guatapurí y al pie de la Sierra Nevada de Santa Marta.' },
+    'Chocó': { region: 'Pacífica', capital: 'Quibdó', capitalDesc: 'Capital pluvial a orillas del río Atrato, centro cultural del Pacífico colombiano y sede de las fiestas de San Pacho.' },
+    'Córdoba': { region: 'Caribe', capital: 'Montería', capitalDesc: CORDOBA_INFO['Montería'].desc },
+    'Cundinamarca': { region: 'Andina', capital: 'Bogotá D.C.', capitalDesc: 'Departamento andino que rodea la capital del país, con municipios de vocación agroindustrial, turística y residencial.' },
+    'Guainía': { region: 'Amazonía', capital: 'Inírida', capitalDesc: 'Capital de la estrella fluvial del oriente, cercana a los cerros de Mavecure y a ríos de selva y sabana.' },
+    'Guaviare': { region: 'Amazonía', capital: 'San José del Guaviare', capitalDesc: 'Enclave de transición entre llanura y selva amazónica, famoso por las pinturas rupestres de la serranía de La Lindosa.' },
+    'Huila': { region: 'Andina', capital: 'Neiva', capitalDesc: 'Capital opita junto al río Magdalena, reconocida por el Festival del Bambuco y su cercanía al desierto de la Tatacoa.' },
+    'La Guajira': { region: 'Caribe', capital: 'Riohacha', capitalDesc: 'Capital frente al mar Caribe en el extremo norte, tierra del pueblo wayúu, los flamencos y los paisajes desérticos.' },
+    'Magdalena': { region: 'Caribe', capital: 'Santa Marta', capitalDesc: 'Bahía histórica junto a la Sierra Nevada y puerta al Parque Tayrona; la ciudad más antigua de Colombia.' },
+    'Meta': { region: 'Orinoquía', capital: 'Villavicencio', capitalDesc: 'Puerta al Llano desde Bogotá; dinamiza el comercio, el turismo llanero y la producción agropecuaria del oriente.' },
+    'Nariño': { region: 'Pacífica / Andina', capital: 'Pasto', capitalDesc: 'Ciudad sorpresa al pie del volcán Galeras, famosa por el Carnaval de Negros y Blancos y sus artesanías en barniz.' },
+    'Norte de Santander': { region: 'Andina', capital: 'Cúcuta', capitalDesc: 'Principal paso fronterizo terrestre con Venezuela; importante centro comercial e histórico en el nororiente del país.' },
+    'Putumayo': { region: 'Amazonía', capital: 'Mocoa', capitalDesc: 'Capital en el piedemonte amazónico rodeada de cascadas, selva húmeda y caminos hacia el sur del país.' },
+    'Quindío': { region: 'Andina', capital: 'Armenia', capitalDesc: 'Corazón del Eje Cafetero, distinguido por sus fincas de café, parques temáticos y arquitectura de bahareque.' },
+    'Risaralda': { region: 'Andina', capital: 'Pereira', capitalDesc: 'Querendona, trasnochadora y morena: centro comercial, cafetero y de servicios clave del occidente andino.' },
+    'San Andrés y Providencia': { region: 'Insular', capital: 'San Andrés', capitalDesc: 'Archipiélago caribeño reserva de biósfera Seaflower, célebre por su mar de siete colores y la cultura raizal.' },
+    'Santander': { region: 'Andina', capital: 'Bucaramanga', capitalDesc: 'La Ciudad de los Parques en la cordillera Oriental; centro universitario, empresarial y de deportes de aventura.' },
+    'Sucre': { region: 'Caribe', capital: 'Sincelejo', capitalDesc: 'Capital de las Sabanas de Sucre, cercana al golfo de Morrosquillo y referente ganadero y cultural del Caribe.' },
+    'Tolima': { region: 'Andina', capital: 'Ibagué', capitalDesc: 'Capital Musical de Colombia al pie de los nevados del Tolima, sede del Festival Folclórico Colombiano.' },
+    'Valle del Cauca': { region: 'Pacífica / Andina', capital: 'Cali', capitalDesc: 'Capital Mundial de la Salsa y polo económico del suroccidente colombiano, con fuerte industria y cultura deportiva.' },
+    'Vaupés': { region: 'Amazonía', capital: 'Mitú', capitalDesc: 'Capital selvática sobre el río Vaupés, rodeada de bosques primarios y comunidades indígenas de gran riqueza lingüística.' },
+    'Vichada': { region: 'Orinoquía', capital: 'Puerto Carreño', capitalDesc: 'Capital en la confluencia de los ríos Meta y Orinoco, en frontera con Venezuela, con paisajes de sabana y piedra.' },
+  };
+  const deptSelect = document.querySelector('#w-dept-select');
   const muniSearch = document.querySelector('#w-muni-search');
+  const muniSearchLabel = document.querySelector('#w-muni-search-label');
   const muniGrid = document.querySelector('#w-muni-grid');
   const muniDetailEl = document.querySelector('#w-muni-detail');
   const muniMetaEl = document.querySelector('#w-muni-meta');
   const muniNameEl = document.querySelector('#w-muni-name');
   const muniDescEl = document.querySelector('#w-muni-desc');
   let muniSwapTimer = null;
-  muniGrid?.addEventListener('click', (event) => {
-    const btn = event.target instanceof Element ? event.target.closest('[data-w-muni]') : null;
-    if (!btn) return;
-    const name = btn.dataset.wMuni || '';
-    const info = CORDOBA_INFO[name];
-    muniGrid.querySelectorAll('.w-muni-chip').forEach((el) => {
-      const active = el === btn;
+  let activeDept = 'Córdoba';
+
+  const getMuniDetail = (dept, muni) => {
+    if (dept === 'Córdoba' && CORDOBA_INFO[muni]) {
+      return {
+        meta: `Córdoba · Subregión ${CORDOBA_INFO[muni].subregion}`,
+        desc: CORDOBA_INFO[muni].desc,
+      };
+    }
+    const dInfo = DEPT_INFO[dept];
+    if (dInfo && dInfo.capital === muni) {
+      return {
+        meta: `${dept} · Región ${dInfo.region} · Capital`,
+        desc: dInfo.capitalDesc,
+      };
+    }
+    return {
+      meta: `${dept} · Región ${dInfo?.region || 'Colombia'} · DIVIPOLA`,
+      desc: `Municipio oficial de ${dept} (capital: ${dInfo?.capital || dept}). Disponible en Red Electoral para asignar coordinadores, barrios o veredas y puestos de votación.`,
+    };
+  };
+
+  const selectMunicipality = (dept, muni, { animate = true } = {}) => {
+    const info = getMuniDetail(dept, muni);
+    muniGrid?.querySelectorAll('.w-muni-chip').forEach((el) => {
+      const active = el.dataset.wMuni === muni;
       el.classList.toggle('is-active', active);
       el.setAttribute('aria-pressed', String(active));
     });
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const applyMuni = () => {
-      if (muniMetaEl) muniMetaEl.textContent = info ? `Departamento de Córdoba · Subregión ${info.subregion}` : 'Departamento de Córdoba · DIVIPOLA';
-      if (muniNameEl) muniNameEl.textContent = name;
-      if (muniDescEl) muniDescEl.textContent = info ? info.desc : `Municipio oficial de Córdoba (${name}).`;
+      if (muniMetaEl) muniMetaEl.textContent = info.meta;
+      if (muniNameEl) muniNameEl.textContent = muni;
+      if (muniDescEl) muniDescEl.textContent = info.desc;
       muniDetailEl?.classList.remove('is-swapping');
     };
-    if (reduced || !muniDetailEl) { applyMuni(); return; }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduced || !muniDetailEl) { applyMuni(); return; }
     clearTimeout(muniSwapTimer);
     muniDetailEl.classList.add('is-swapping');
     muniSwapTimer = setTimeout(applyMuni, 140);
+  };
+
+  const renderDepartmentMunis = (dept) => {
+    activeDept = dept;
+    const list = ((window.COLOMBIA_DIVIPOLA && window.COLOMBIA_DIVIPOLA[dept]) || []).slice();
+    const dInfo = DEPT_INFO[dept];
+    const defaultMuni = (dInfo?.capital && list.includes(dInfo.capital)) ? dInfo.capital : (list[0] || dept);
+    if (muniSearchLabel) muniSearchLabel.textContent = `Buscar municipio de ${dept}`;
+    if (muniSearch) muniSearch.value = '';
+    if (muniGrid) {
+      muniGrid.innerHTML = list.map((name) => `
+        <button type="button" class="w-muni-chip ${name === defaultMuni ? 'is-active' : ''}" data-w-muni="${escapeHtml(name)}" aria-pressed="${name === defaultMuni ? 'true' : 'false'}">
+          <span>${escapeHtml(name)}</span>
+        </button>
+      `).join('');
+      muniGrid.scrollTop = 0;
+    }
+    selectMunicipality(dept, defaultMuni, { animate: true });
+  };
+
+  deptSelect?.addEventListener('change', () => {
+    renderDepartmentMunis(deptSelect.value);
+  });
+  muniGrid?.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-w-muni]') : null;
+    if (!btn) return;
+    selectMunicipality(activeDept, btn.dataset.wMuni || '', { animate: true });
   });
   muniSearch?.addEventListener('input', () => {
     const q = muniSearch.value.trim().toLocaleLowerCase('es-CO');

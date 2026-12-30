@@ -633,17 +633,23 @@ body.welcome-active .app-main {
 .w-territory-selected span { display: block; font-size: 12px; font-weight: 650; color: var(--w-blue-deep); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
 .w-territory-selected strong { display: block; font-size: 22px; font-weight: 690; letter-spacing: -.025em; margin-bottom: 6px; }
 .w-territory-selected p { margin: 0; font-size: 14px; color: var(--w-subtle); line-height: 1.55; }
+.w-territory-controls {
+  display: grid;
+  gap: 14px;
+}
+.w-territory-select,
 .w-territory-search {
   width: 100%;
   min-height: 44px;
   padding: 0 14px;
   border-radius: 14px;
   border: 1px solid rgba(10, 20, 41, .14);
-  background: rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, .92);
   font: inherit;
   font-size: 15px;
   color: var(--w-ink);
 }
+.w-territory-select:focus-visible,
 .w-territory-search:focus-visible {
   outline: 2.5px solid rgba(0, 122, 255, .45);
   outline-offset: 2px;
@@ -653,6 +659,10 @@ body.welcome-active .app-main {
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 8px;
   align-content: start;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
 }
 .w-muni-chip {
   min-height: 44px;
