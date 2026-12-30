@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
@@ -88,24 +88,18 @@ test('public/site.js exposes centralized window.GOVENTIA_BRAND configuration and
     'Centraliza la administración de tu estructura territorial, organiza equipos de trabajo y facilita el seguimiento de la información desde una plataforma integral.',
   );
   assert.equal(brand.exportPrefix, 'goventia');
-  assert.ok(brand.assets, 'Expected window.GOVENTIA_BRAND.assets');
-  assert.equal(brand.assets.horizontal, './goventia-logo-horizontal.png');
-  assert.equal(brand.assets.vertical, './goventia-logo-vertical.png');
-  assert.equal(brand.assets.mark, './goventia-mark.png');
+  assert.equal(brand.logoSrc, './goventia-logo.png');
   assert.equal(typeof brand.logoImg, 'function');
-  const hImg = brand.logoImg('horizontal', 'w-brand-logo', { alt: 'GOVENTIA' });
-  assert.match(hImg, /src="\.\/goventia-logo-horizontal\.png"/);
-  assert.match(hImg, /class="w-brand-logo"/);
-  assert.match(hImg, /width="640"/);
-  assert.match(hImg, /height="147"/);
-  assert.match(hImg, /decoding="async"/);
-  assert.match(hImg, /alt="GOVENTIA"/);
-  const mImg = brand.logoImg('mark', 'w-showcase-mark', { decorative: true });
-  assert.match(mImg, /alt=""/);
-  assert.match(mImg, /aria-hidden="true"/);
-  assert.equal(typeof brand.logoSvg, 'function');
-  const svg = brand.logoSvg('test-logo');
-  assert.match(svg, /<svg[^>]*class="test-logo"[^>]*viewBox="0 0 32 32"/);
+  const img = brand.logoImg('w-brand-logo-mark', { alt: 'GOVENTIA' });
+  assert.match(img, /src="\.\/goventia-logo\.png"/);
+  assert.match(img, /class="w-brand-logo-mark"/);
+  assert.match(img, /width="320"/);
+  assert.match(img, /height="212"/);
+  assert.match(img, /decoding="async"/);
+  assert.match(img, /alt="GOVENTIA"/);
+  const decImg = brand.logoImg('w-showcase-mark', { decorative: true });
+  assert.match(decImg, /alt=""/);
+  assert.match(decImg, /aria-hidden="true"/);
   assert.ok(siteJs.includes("const COOKIE_KEY = 'red_electoral_cookie_notice_v1';"), 'COOKIE_KEY must be preserved');
 });
 
@@ -141,30 +135,27 @@ test('landing page and auth UI in public/app.js use required GOVENTIA copy and p
   assert.ok(appJs.includes("new BroadcastChannel('red-electoral-session')"), 'BroadcastChannel name must be preserved');
 });
 
-test('official GOVENTIA logo assets are valid PNGs (<= 90KB) and referenced across HTML & app.js', () => {
-  for (const rel of [
-    'public/goventia-logo-horizontal.png',
-    'public/goventia-logo-vertical.png',
-    'public/goventia-mark.png',
-  ]) {
-    const full = join(ROOT, rel);
-    const size = statSync(full).size;
-    assert.ok(size > 1024 && size <= 90 * 1024, `${rel} size out of range: ${size}`);
-    const buf = readFileSync(full);
-    assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${rel} must be a valid PNG`);
+test('definitive GOVENTIA logo PNG is valid (<= 70KB), old PNGs removed, and referenced everywhere', () => {
+  const full = join(ROOT, 'public', 'goventia-logo.png');
+  const size = statSync(full).size;
+  assert.ok(size > 1024 && size <= 70 * 1024, `goventia-logo.png size out of range: ${size}`);
+  const buf = readFileSync(full);
+  assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'goventia-logo.png must be a valid PNG');
+  for (const old of ['goventia-logo-horizontal.png', 'goventia-logo-vertical.png', 'goventia-mark.png']) {
+    assert.equal(existsSync(join(ROOT, 'public', old)), false, `Obsolete asset should be removed: ${old}`);
   }
   const favicon = readFileSync(join(ROOT, 'public', 'favicon.svg'), 'utf8');
   assert.match(favicon, /data:image\/png;base64,/);
-  const indexHtml = readFileSync(join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.match(indexHtml, /goventia-logo-horizontal\.png/);
-  for (const rel of ['public/privacidad.html', 'public/terminos.html', 'public/403.html', 'public/404.html']) {
+  for (const rel of ['public/index.html', 'public/privacidad.html', 'public/terminos.html', 'public/403.html', 'public/404.html']) {
     const html = readFileSync(join(ROOT, rel), 'utf8');
-    assert.match(html, /goventia-logo-horizontal\.png/, `Missing official logo in ${rel}`);
+    assert.match(html, /goventia-logo\.png/, `Missing definitive logo in ${rel}`);
+    assert.doesNotMatch(html, /goventia-logo-(?:horizontal|vertical)\.png|goventia-mark\.png/, `Obsolete logo ref in ${rel}`);
   }
   const appJs = readFileSync(join(ROOT, 'public', 'app.js'), 'utf8');
-  assert.match(appJs, /BRAND\.logoImg\('horizontal'/);
-  assert.match(appJs, /BRAND\.logoImg\('vertical'/);
-  assert.match(appJs, /BRAND\.logoImg\('mark'/);
+  assert.match(appJs, /BRAND\.logoImg\('w-brand-logo-mark'/);
+  assert.match(appJs, /BRAND\.logoImg\('auth-brand-logo'/);
+  assert.match(appJs, /BRAND\.logoImg\('sidebar-brand-mark-img'/);
+  assert.doesNotMatch(appJs, /goventia-logo-(?:horizontal|vertical)\.png|goventia-mark\.png/);
 });
 
 test('original brand color palette tokens remain intact in styles.css, welcome.css, and favicon.svg', () => {
@@ -208,11 +199,9 @@ test('HTTP integration: pages, JSON-LD, exports, and MFA otpauth URI expose GOVE
     assert.equal(jsonLd.name, 'GOVENTIA');
     assert.equal(jsonLd.alternateName, 'GOVENTIA COLOMBIA');
 
-    for (const asset of ['/goventia-logo-horizontal.png', '/goventia-logo-vertical.png', '/goventia-mark.png']) {
-      const aRes = await req(port, asset);
-      assert.equal(aRes.status, 200, `Expected public 200 for ${asset}`);
-      assert.match(String(aRes.headers['content-type']), /^image\/png/, `Expected image/png for ${asset}`);
-    }
+    const logoRes = await req(port, '/goventia-logo.png');
+    assert.equal(logoRes.status, 200, 'Expected public 200 for /goventia-logo.png');
+    assert.match(String(logoRes.headers['content-type']), /^image\/png/, 'Expected image/png for /goventia-logo.png');
 
     for (const page of ['/privacidad.html', '/terminos.html', '/403.html']) {
       const res = await req(port, page);

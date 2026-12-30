@@ -430,18 +430,18 @@ body.welcome-active .app-main {
   border-radius: 50%;
   background: rgba(10, 20, 41, .16);
 }
-.w-brand-logo {
+.w-brand-logo-mark {
   display: block;
-  height: 42px;
+  height: 38px;
   width: auto;
-  max-width: 220px;
+  flex: none;
   object-fit: contain;
   transition: transform var(--w-dur-hover) var(--w-ease-ios);
 }
-.w-brand:hover .w-brand-logo { transform: translateY(-1px); }
-.w-brand-logo-footer { height: 48px; max-width: 250px; }
+.w-brand:hover .w-brand-logo-mark { transform: scale(1.04); }
+.w-brand-logo-mark-lg { height: 44px; }
 .w-showcase-title-group { display: inline-flex; align-items: center; gap: 7px; }
-.w-showcase-mark { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.w-showcase-mark { height: 20px; width: auto; object-fit: contain; flex: none; }
 .w-showcase-title { font-size: 13px; font-weight: 640; color: var(--w-subtle); }
 .w-showcase-badge {
   padding: 4px 11px;
@@ -880,8 +880,8 @@ body.welcome-active .app-main {
   .w-menu-toggle { display: inline-flex; }
 }
 @media (max-width: 640px) {
-  .w-brand-logo { height: 32px; max-width: 158px; }
-  .w-brand-logo-footer { height: 42px; max-width: 220px; }
+  .w-brand-logo-mark { height: 32px; }
+  .w-brand-logo-mark-lg { height: 40px; }
   .w-tools-grid { grid-template-columns: 1fr; }
   .w-mock-modules { grid-template-columns: 1fr; }
   .w-mock-row { flex-wrap: wrap; align-items: flex-start; }
@@ -901,5 +901,5 @@ body.welcome-active .app-main {
   .w-showcase { transform: none !important; }
   .w-mobile-menu, .w-menu-backdrop, .w-tab-panel, .w-territory-selected { transition: none !important; }
   [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .w-btn, .w-brand-logo, .w-feature-card, .w-tool-card, .w-mock-row, .w-muni-chip, .w-tab { transition: none !important; filter: none !important; opacity: 1 !important; }
+  .w-btn, .w-brand-logo-mark, .w-feature-card, .w-tool-card, .w-mock-row, .w-muni-chip, .w-tab { transition: none !important; filter: none !important; opacity: 1 !important; }
 }

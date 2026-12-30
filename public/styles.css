@@ -195,15 +195,15 @@ body.has-sidebar .topbar-inner {
   width: min(1320px, 100%);
 }
 .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; min-height: 44px; min-width: 0; }
-.brand-logo {
+.brand-logo-mark {
   display: block;
-  height: 38px;
+  height: 36px;
   width: auto;
-  max-width: 200px;
+  flex: none;
   object-fit: contain;
   transition: transform .22s var(--ease-ios);
 }
-.brand:hover .brand-logo { transform: translateY(-1px); }
+.brand:hover .brand-logo-mark { transform: scale(1.04); }
 .brand-mark {
   width: 38px;
   height: 38px;
@@ -414,14 +414,21 @@ html[data-vt-mode="nav"]::view-transition-new(shell-view) {
 .sidebar-brand {
   display: flex;
   align-items: center;
+  gap: 9px;
   padding: 4px 8px 12px;
 }
-.sidebar-brand-logo {
+.sidebar-brand-mark-img {
   display: block;
-  height: 32px;
+  height: 28px;
   width: auto;
-  max-width: 185px;
+  flex: none;
   object-fit: contain;
+}
+.sidebar-brand strong {
+  font-size: 14.5px;
+  font-weight: 720;
+  letter-spacing: .01em;
+  color: var(--ink);
 }
 .sidebar-brand-mark {
   width: 26px;
@@ -2438,7 +2445,7 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
   .topbar { padding: max(10px, env(safe-area-inset-top, 0px)) max(var(--page-gutter), env(safe-area-inset-right, 0px)) 6px max(var(--page-gutter), env(safe-area-inset-left, 0px)); }
   .topbar-inner { min-height: 54px; padding: 6px 8px 6px 10px; gap: 8px; }
   .brand { gap: 8px; flex: 0 0 auto; }
-  .brand-logo { height: 30px; max-width: 156px; }
+  .brand-logo-mark { height: 30px; }
   .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
   .brand-mark svg { width: 18px; height: 18px; }
   .brand-wordmark strong { font-size: 14px; white-space: nowrap; }
@@ -2646,18 +2653,26 @@ body.auth-active .app-main {
 }
 .auth-brand-lockup {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   margin: 0 auto 14px;
 }
 .auth-brand-logo {
   display: block;
-  width: min(210px, 72%);
+  width: min(116px, 40%);
   height: auto;
   object-fit: contain;
 }
+.auth-brand-name {
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: .16em;
+  color: #0058cc;
+}
 .auth-back-mark {
-  width: 22px;
-  height: 22px;
+  height: 20px;
+  width: auto;
   object-fit: contain;
   flex: none;
 }
@@ -3115,7 +3130,7 @@ body.auth-active .app-main {
     border-radius: 28px;
   }
   .auth-brand-logo {
-    width: min(190px, 78%);
+    width: min(104px, 38%);
   }
   .auth-logo {
     width: 74px;

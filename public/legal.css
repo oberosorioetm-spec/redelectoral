@@ -29,18 +29,25 @@
 .legal-brand-link {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-height: 44px;
   text-decoration: none;
+  color: #0a1429;
+}
+.legal-brand-link strong {
+  font-size: 17px;
+  font-weight: 740;
+  letter-spacing: -.015em;
 }
 .legal-brand-center {
   justify-content: center;
   margin: 0 auto 10px;
 }
-.legal-brand-logo {
+.legal-brand-mark {
   display: block;
-  height: 36px;
+  height: 34px;
   width: auto;
-  max-width: 190px;
+  flex: none;
   object-fit: contain;
 }
 .legal-back {
