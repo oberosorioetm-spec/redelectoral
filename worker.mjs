@@ -1,19 +1,26 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createAppCore } from './lib/app-core.mjs';
 import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath, patchInitialHtml, PUBLIC_PAGE_FILES } from './lib/route-guard.mjs';
+import { inspectUrlWaf, isAllowedHttpMethod, isBadBotUserAgent } from './lib/security.mjs';
 
 const WORKER_PORT = 8787;
 
 let cachedApp = null;
 let cachedConfig = null;
 
-function jsonResponse(payload, status = 200) {
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'X-Frame-Options': 'DENY',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin',
+      'X-Permitted-Cross-Domain-Policies': 'none',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+      ...extraHeaders,
     },
   });
 }
@@ -28,6 +35,8 @@ async function getOrCreateApp(env) {
   const trustProxy = String(env.TRUST_PROXY || 'cloudflare');
   const turnstileSecretKey = String(env.TURNSTILE_SECRET_KEY || '');
   const allowPrivateApiUrls = env.ALLOW_PRIVATE_API_URLS === '1';
+  const requireAdminMfa = env.REQUIRE_ADMIN_MFA === '1';
+  const allowedOrigins = String(env.ALLOWED_ORIGINS || '');
 
   const sameConfig = cachedApp && cachedConfig
     && cachedConfig.supabaseUrl === supabaseUrl
@@ -38,7 +47,9 @@ async function getOrCreateApp(env) {
     && cachedConfig.enforceHttps === enforceHttps
     && cachedConfig.trustProxy === trustProxy
     && cachedConfig.turnstileSecretKey === turnstileSecretKey
-    && cachedConfig.allowPrivateApiUrls === allowPrivateApiUrls;
+    && cachedConfig.allowPrivateApiUrls === allowPrivateApiUrls
+    && cachedConfig.requireAdminMfa === requireAdminMfa
+    && cachedConfig.allowedOrigins === allowedOrigins;
 
   if (sameConfig) return cachedApp;
 
@@ -59,6 +70,7 @@ async function getOrCreateApp(env) {
     trustProxy,
     turnstileSecretKey,
     allowPrivateApiUrls,
+    requireAdminMfa,
     lazyBootstrap: true,
     enableSseHeartbeat: false,
     enablePruneTimer: false,
@@ -78,6 +90,8 @@ async function getOrCreateApp(env) {
     trustProxy,
     turnstileSecretKey,
     allowPrivateApiUrls,
+    requireAdminMfa,
+    allowedOrigins,
   };
   return app;
 }
@@ -85,6 +99,18 @@ async function getOrCreateApp(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (!isAllowedHttpMethod(request.method)) {
+      return jsonResponse({ error: 'Método HTTP no permitido.' }, 405);
+    }
+    if (url.pathname !== '/api/health') {
+      if (isBadBotUserAgent(request.headers.get('user-agent') || '')) {
+        return jsonResponse({ error: 'Acceso bloqueado por protección antibots.' }, 403);
+      }
+      const waf = inspectUrlWaf(request.url, url.pathname, url.search);
+      if (waf.blocked) {
+        return jsonResponse({ error: waf.message }, waf.status);
+      }
+    }
     const normalizedPath = normalizeRoutePath(url.pathname);
     const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
 

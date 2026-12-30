@@ -20,15 +20,15 @@ pg_dump "$DATABASE_URL" \
   --no-owner \
   --no-privileges \
   --schema=public \
-  --file="redelectoral-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  --file="goventia-$(date -u +%Y%m%dT%H%M%SZ).dump"
 ```
 
 ### Restauración y verificación en entorno de pruebas
 1. Restaura **primero** en un proyecto/base de pruebas (nunca directamente sobre producción sin verificar):
    ```bash
-   pg_restore --clean --if-exists --no-owner --no-privileges --dbname="$STAGING_DATABASE_URL" redelectoral-YYYYMMDDTHHMMSSZ.dump
+   pg_restore --clean --if-exists --no-owner --no-privileges --dbname="$STAGING_DATABASE_URL" goventia-YYYYMMDDTHHMMSSZ.dump
    ```
-2. Ejecuta todas las migraciones idempotentes pendientes, especialmente `supabase/migrations/014_rls_user_isolation.sql`.
+2. Ejecuta todas las migraciones idempotentes pendientes, especialmente `014_rls_user_isolation.sql`, `015_zero_trust_mfa_sessions.sql`, `016_rls_defense_in_depth.sql` y `019_security_audit_hardening.sql`.
 3. Comprueba el conteo de filas por tabla (`campaigns`, `users`, `supporters`, `audit_logs`, `polling_stations`, `witness_assignments`).
 4. Verifica que RLS esté activo en las 13 tablas públicas:
    ```sql

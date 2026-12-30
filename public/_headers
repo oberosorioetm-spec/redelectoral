@@ -8,6 +8,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   X-DNS-Prefetch-Control: off
+  X-Permitted-Cross-Domain-Policies: none
 
 /og-image.jpg
   Cache-Control: public, max-age=604800

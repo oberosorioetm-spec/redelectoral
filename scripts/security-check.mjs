@@ -152,6 +152,29 @@ for (let i = 0; i < lines.length; i += 1) {
   check(/requireSession\s*\(/.test(block), `lib/app-core.mjs route "${routeKey}" must call requireSession()`);
 }
 
+// 6. Additional GOVENTIA defense-in-depth static gates
+const workerSrc = readFileSync(join(ROOT_DIR, 'worker.mjs'), 'utf8');
+const wafIdx = workerSrc.indexOf('inspectUrlWaf(');
+const botIdx = workerSrc.indexOf('isBadBotUserAgent(');
+const firstAssetsIdx = workerSrc.indexOf('env.ASSETS.fetch(');
+check(wafIdx > 0 && botIdx > 0 && firstAssetsIdx > 0 && wafIdx < firstAssetsIdx && botIdx < firstAssetsIdx, 'worker.mjs: inspectUrlWaf and isBadBotUserAgent must run before env.ASSETS.fetch');
+
+const storeSrc = readFileSync(join(ROOT_DIR, 'lib/store.mjs'), 'utf8');
+check(/audit_logs_no_update/.test(storeSrc) && /audit_logs_no_delete/.test(storeSrc), 'lib/store.mjs: audit_logs append-only triggers are required');
+
+const migration019 = readFileSync(join(ROOT_DIR, 'supabase/migrations/019_security_audit_hardening.sql'), 'utf8');
+check(/prevent_audit_log_tampering/.test(migration019) && /REVOKE UPDATE, DELETE ON TABLE public\.audit_logs/i.test(migration019), 'supabase/migrations/019_security_audit_hardening.sql: immutable audit_logs guard and REVOKE are required');
+
+const pkgJson = JSON.parse(readFileSync(join(ROOT_DIR, 'package.json'), 'utf8'));
+check(Object.keys(pkgJson.dependencies || {}).length === 0, 'package.json: unexpected runtime dependencies detected (audit required)');
+
+for (const pubJs of ['public/app.js', 'public/site.js']) {
+  const content = readFileSync(join(ROOT_DIR, pubJs), 'utf8');
+  check(!/\beval\s*\(/.test(content), `${pubJs}: eval() is forbidden`);
+  check(!/\bnew\s+Function\s*\(/.test(content), `${pubJs}: new Function() is forbidden`);
+  check(!/\bdocument\.write\s*\(/.test(content), `${pubJs}: document.write() is forbidden`);
+}
+
 if (failures.length) {
   console.error('SECURITY CHECK FAILED:');
   for (const f of failures) console.error(`  - ${f}`);

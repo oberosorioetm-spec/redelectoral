@@ -7,7 +7,7 @@ Este documento define el protocolo operativo de detección, contención, erradic
 ## 1. Plan de Respuesta ante Incidentes
 
 ### Fase 1 — Detección y Triage
-- Revisar `GET /api/admin/security-events` (requiere `global_admin`):
+- Revisar `GET /api/admin/audit` (auditoría persistente inmutable en BD, solo `global_admin`) y `GET /api/admin/security-events` (telemetría en vivo, solo `global_admin`):
   - `session_hijack_suspected`: reutilización de cookie desde otro `User-Agent` (sesión ya revocada automáticamente).
   - `suspicious_login_anomaly`: acceso exitoso desde red (`/24` o `/48`) o dispositivo distinto al último ingreso.
   - `mfa_failed` / `mfa_recovery_used`: fallos o consumo de códigos de recuperación TOTP.
@@ -45,9 +45,9 @@ Este documento define el protocolo operativo de detección, contención, erradic
 | MFA TOTP (RFC 6238) + códigos de recuperación + anti-replay | Verificado localmente | `lib/mfa.mjs`, `/api/mfa/setup`, `/api/mfa/enable`, `/api/mfa/disable`, `REQUIRE_ADMIN_MFA=1` |
 | Expiración por inactividad y detección de secuestro de sesión (UA binding) | Verificado localmente | `getSession()` en `lib/app-core.mjs`, `SESSION_IDLE_MINUTES=30` |
 | Reautenticación obligatoria y rotación de sesión en operaciones críticas | Verificado localmente | `/api/auth/reauthenticate`, `REAUTH_WINDOW_MINUTES=15` (`DELETE` campaña/equipo, `PUT api-config`, `POST mfa/disable`) |
-| Auditoría de exportaciones sensibles y lecturas de auditoría | Verificado localmente | `GET /api/reports/export`, `GET /api/audit` |
-| Protección CORS, CSP, HSTS, WAF app, rate limit IP + usuario, bloqueo temporal proporcional | Verificado localmente | `lib/security.mjs`, `public/_headers` |
-| RLS en todas las tablas de Supabase | Migraciones listas | `014_rls_user_isolation.sql`, `015_zero_trust_mfa_sessions.sql` *(requiere aplicar `015` en Supabase remoto)* |
+| Auditoría de exportaciones sensibles y lecturas de auditoría | Verificado localmente | `GET /api/reports/export`, `GET /api/audit`, `GET /api/admin/audit` (persistente e inmutable vía triggers) |
+| Protección CORS, CSP, HSTS, WAF app y borde Worker, rate limit IP + usuario, bloqueo temporal proporcional | Verificado localmente | `lib/security.mjs`, `worker.mjs`, `public/_headers` (`X-Permitted-Cross-Domain-Policies: none`) |
+| RLS e inmutabilidad de logs en Supabase | Migraciones listas | `014_rls_user_isolation.sql`, `015_zero_trust_mfa_sessions.sql`, `016_rls_defense_in_depth.sql`, `019_security_audit_hardening.sql` *(verificar/aplicar migraciones pendientes en Supabase SQL Editor)* |
 | Gate de seguridad CI/CD y SAST | Creado localmente | `scripts/security-check.mjs`, `.github/workflows/security-gate.yml` |
 | **Passkeys / WebAuthn** | Pendiente | Requiere UI de registro/login + librería o implementación CBOR/COSE WebAuthn dedicada |
 | **Cloudflare Zone WAF / DDoS avanzado / Rate Limiting distribuido** | Pendiente (manual/plan) | Configurar en dashboard de Cloudflare (ideal con dominio propio en zona Cloudflare) |
