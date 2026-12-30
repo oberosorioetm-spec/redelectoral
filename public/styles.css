@@ -604,20 +604,30 @@ html[data-vt-mode="nav"]::view-transition-new(shell-view) {
   margin-bottom: 16px;
 }
 .mobile-nav-trigger {
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 46px;
+  padding: 0 20px;
   border: 0;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  background: rgba(255, 255, 255, .82);
-  box-shadow: var(--glass-inset), 0 8px 18px -10px rgba(11, 38, 84, .22);
-  font-size: 14px;
-  font-weight: 620;
+  gap: 9px;
+  color: #fff;
+  background: linear-gradient(180deg, #1a88ff 0%, #0062e0 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .42), 0 10px 22px -8px rgba(0, 98, 224, .65);
+  font-size: 14.5px;
+  font-weight: 660;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  transition: transform var(--motion-micro) var(--ease-ios), background var(--motion-hover) var(--ease-ios), box-shadow var(--motion-hover) var(--ease-ios);
 }
-.mobile-nav-trigger svg { width: 17px; height: 17px; color: var(--blue); }
+.mobile-nav-trigger:hover {
+  background: linear-gradient(180deg, #0d7ef5 0%, #0054c2 100%);
+}
+.mobile-nav-trigger[aria-expanded="true"] {
+  background: linear-gradient(180deg, #14223d 0%, #0a1429 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .24), 0 10px 22px -8px rgba(10, 20, 41, .55);
+}
+.mobile-nav-trigger svg { width: 18px; height: 18px; color: #fff; flex: none; }
 .sidebar-backdrop { display: none; }
 
 /* Diálogos de formulario */
@@ -2399,12 +2409,12 @@ h1, h2, h3, .modal-card h1, .team-list-empty strong { text-wrap: balance; }
     gap: 10px;
     width: auto;
     max-width: calc(100vw - 24px);
-    padding: 4px;
+    padding: 5px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, .72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: var(--glass-inset), 0 12px 28px -12px rgba(11, 38, 84, .32);
+    background: rgba(255, 255, 255, .92);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: inset 0 1px 1px #fff, 0 0 0 1px rgba(0, 102, 230, .22), 0 16px 36px -10px rgba(10, 20, 41, .34);
   }
   body.has-sidebar .toast {
     bottom: max(80px, calc(70px + env(safe-area-inset-bottom, 0px)));
