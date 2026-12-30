@@ -4,4 +4,4 @@ Allow: /privacidad.html
 Allow: /terminos.html
 Disallow: /api/
 Disallow: /?acceso=1
-Sitemap: https://goventia.goventia.workers.dev/sitemap.xml
+Sitemap: https://app.goventia.workers.dev/sitemap.xml

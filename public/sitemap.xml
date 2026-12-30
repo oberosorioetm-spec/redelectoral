@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://goventia.goventia.workers.dev/</loc>
+    <loc>https://app.goventia.workers.dev/</loc>
     <lastmod>2026-12-23</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://goventia.goventia.workers.dev/privacidad.html</loc>
+    <loc>https://app.goventia.workers.dev/privacidad.html</loc>
     <lastmod>2026-12-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://goventia.goventia.workers.dev/terminos.html</loc>
+    <loc>https://app.goventia.workers.dev/terminos.html</loc>
     <lastmod>2026-12-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

@@ -58,7 +58,7 @@ Para restaurar:
 
 ## 3. Gestión y rotación de secretos
 
-Secretos configurados actualmente en Cloudflare Workers (`goventia`):
+Secretos configurados actualmente en Cloudflare Workers (`app`):
 - `SUPABASE_URL` — URL del proyecto Supabase (solo servidor).
 - `SUPABASE_SECRET_KEY` — clave secreta (`service_role` / `sb_secret_`), **nunca** en `public/`.
 - `APP_ENCRYPTION_KEY` — clave dedicada AES-256-GCM para cifrar tokens de API electoral en reposo.
