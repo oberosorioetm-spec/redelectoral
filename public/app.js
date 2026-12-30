@@ -1758,6 +1758,7 @@ function renderWelcome() {
     ${renderBackdrop()}
 
     <div class="w-scroll-progress" id="w-scroll-progress" aria-hidden="true"></div>
+    <div class="w-menu-backdrop" id="w-menu-backdrop" aria-hidden="true"></div>
     <div class="w-nav-shell">
       <nav class="w-nav" aria-label="Navegación principal">
         <a class="w-brand" href="#inicio" aria-label="Red Electoral, inicio">
@@ -2035,19 +2036,41 @@ function renderWelcome() {
     </footer>
   </div>`;
 
-  // Menú móvil
+  // Menú móvil con fondo difuminado y cierre al tocar fuera o pulsar Escape
   const menuToggle = document.querySelector('#w-menu-toggle');
   const mobileMenu = document.querySelector('#w-mobile-menu');
-  menuToggle?.addEventListener('click', () => {
+  const menuBackdrop = document.querySelector('#w-menu-backdrop');
+  const welcomeRoot = document.querySelector('.welcome-root');
+  const setMobileMenuOpen = (open) => {
     if (!mobileMenu) return;
-    const willOpen = !mobileMenu.classList.contains('is-open');
-    mobileMenu.classList.toggle('is-open', willOpen);
-    menuToggle.setAttribute('aria-expanded', String(willOpen));
+    mobileMenu.classList.toggle('is-open', open);
+    menuBackdrop?.classList.toggle('is-open', open);
+    welcomeRoot?.classList.toggle('is-menu-open', open);
+    menuToggle?.setAttribute('aria-expanded', String(open));
+  };
+  menuToggle?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!mobileMenu) return;
+    setMobileMenuOpen(!mobileMenu.classList.contains('is-open'));
   });
-  mobileMenu?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-    mobileMenu.classList.remove('is-open');
-    menuToggle?.setAttribute('aria-expanded', 'false');
-  }));
+  menuBackdrop?.addEventListener('click', () => setMobileMenuOpen(false));
+  if (window.__redWelcomeMenuAbort) window.__redWelcomeMenuAbort.abort();
+  const menuAc = new AbortController();
+  window.__redWelcomeMenuAbort = menuAc;
+  document.addEventListener('pointerdown', (event) => {
+    if (!mobileMenu?.classList.contains('is-open')) return;
+    const target = event.target;
+    if (target instanceof Node && !mobileMenu.contains(target) && !menuToggle?.contains(target)) {
+      setMobileMenuOpen(false);
+    }
+  }, { signal: menuAc.signal });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && mobileMenu?.classList.contains('is-open')) {
+      setMobileMenuOpen(false);
+      menuToggle?.focus();
+    }
+  }, { signal: menuAc.signal });
+  mobileMenu?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMobileMenuOpen(false)));
 
   // Selector y filtro real de municipios de Córdoba (DIVIPOLA) con descripción breve por municipio
   const CORDOBA_INFO = {
