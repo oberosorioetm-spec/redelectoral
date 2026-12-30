@@ -72,7 +72,7 @@ test('Launch readiness: legal pages, SEO assets, 404, cache headers, and cookiel
     assert.match(home.body, /name="description"/);
     assert.match(home.body, /property="og:image"/);
     assert.match(home.body, /property="og:image:alt"/);
-    assert.match(home.body, /href="\.\/favicon\.svg"/);
+    assert.match(home.body, /href="\.\/favicon\.svg(?:\?v=\d+)?"/);
 
     // Deny-by-default: unauthenticated unknown paths redirect to login
     for (const missing of ['/ruta-inexistente', '/carpeta/no-existe']) {

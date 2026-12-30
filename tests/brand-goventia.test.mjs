@@ -192,12 +192,23 @@ test('HTTP integration: pages, JSON-LD, exports, and MFA otpauth URI expose GOVE
   try {
     const home = await req(port, '/');
     assert.equal(home.status, 200);
-    assert.match(home.body, /<title>GOVENTIA\b/);
+    assert.match(home.body, /<title>GOVENTIA<\/title>/);
+    assert.match(home.body, /href="\.\/favicon\.png\?v=3"/);
+    assert.match(home.body, /href="\.\/favicon\.svg\?v=3"/);
     const jsonLdMatch = home.body.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
     assert.ok(jsonLdMatch);
     const jsonLd = JSON.parse(jsonLdMatch[1]);
     assert.equal(jsonLd.name, 'GOVENTIA');
     assert.equal(jsonLd.alternateName, 'GOVENTIA COLOMBIA');
+
+    const favPath = join(ROOT, 'public', 'favicon.png');
+    const favSize = statSync(favPath).size;
+    assert.ok(favSize > 512 && favSize <= 15 * 1024, `favicon.png size out of range: ${favSize}`);
+    assert.deepEqual([...readFileSync(favPath).subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+
+    const favRes = await req(port, '/favicon.png');
+    assert.equal(favRes.status, 200, 'Expected public 200 for /favicon.png');
+    assert.match(String(favRes.headers['content-type']), /^image\/png/, 'Expected image/png for /favicon.png');
 
     const logoRes = await req(port, '/goventia-logo.png');
     assert.equal(logoRes.status, 200, 'Expected public 200 for /goventia-logo.png');
