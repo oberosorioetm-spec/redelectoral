@@ -4,6 +4,29 @@ import { isPublicAssetPath, isPublicPagePath, normalizeRoutePath, patchInitialHt
 import { inspectUrlWaf, isAllowedHttpMethod, isBadBotUserAgent } from './lib/security.mjs';
 
 const WORKER_PORT = 8787;
+const EDGE_AUTH_RATE_LIMIT_PATHS = new Set(['/api/login', '/api/auth/reauthenticate', '/api/change-password']);
+
+async function enforceDistributedEdgeRateLimit(request, env, url, normalizedPath) {
+  if (!normalizedPath.startsWith('/api/') || normalizedPath === '/api/health') return null;
+  const isAuthRoute = EDGE_AUTH_RATE_LIMIT_PATHS.has(normalizedPath);
+  const limiter = isAuthRoute ? env.EDGE_LOGIN_RL : env.EDGE_API_RL;
+  if (!limiter || typeof limiter.limit !== 'function') return null;
+  const rawIp = String(request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || 'unknown').split(',')[0].trim().slice(0, 64);
+  const key = `${isAuthRoute ? 'auth' : 'api'}:${rawIp}`;
+  try {
+    const result = await limiter.limit({ key });
+    if (result && result.success === false) {
+      return jsonResponse({
+        error: isAuthRoute
+          ? 'Demasiados intentos de autenticación desde tu conexión. Espera un minuto.'
+          : 'Límite distribuido de solicitudes excedido. Intenta de nuevo en un minuto.',
+      }, 429, { 'Retry-After': '60' });
+    }
+  } catch (err) {
+    console.warn(JSON.stringify({ ts: new Date().toISOString(), level: 'warn', event: 'edge_ratelimit_error', message: err instanceof Error ? err.message : String(err) }));
+  }
+  return null;
+}
 
 let cachedApp = null;
 let cachedConfig = null;
@@ -112,6 +135,8 @@ export default {
       }
     }
     const normalizedPath = normalizeRoutePath(url.pathname);
+    const edgeRateLimitRes = await enforceDistributedEdgeRateLimit(request, env, url, normalizedPath);
+    if (edgeRateLimitRes) return edgeRateLimitRes;
     const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
 
     if (isReadMethod && (normalizedPath === '/' || normalizedPath === '/index.html' || normalizedPath === '/acceso')) {

@@ -542,3 +542,54 @@ test('13-scenario pentest simulation: isolation, RBAC, IDOR, SQLi, XSS, CSRF, SS
     await env.close();
   }
 });
+
+test('Distributed edge rate limit bindings and REQUIRE_ADMIN_MFA configuration are enforced', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { evaluateApiGuard } = await import('../lib/route-guard.mjs');
+  const wrangler = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+
+  assert.equal(wrangler.vars?.REQUIRE_ADMIN_MFA, '1');
+  const rlNames = new Set((wrangler.ratelimits || []).map((r) => r.name));
+  assert.ok(rlNames.has('EDGE_LOGIN_RL'));
+  assert.ok(rlNames.has('EDGE_API_RL'));
+
+  const seenKeys = [];
+  const blockedLogin = await worker.fetch(new Request('https://app.goventia.workers.dev/api/login', {
+    method: 'POST',
+    headers: { 'cf-connecting-ip': '198.51.100.77', 'user-agent': 'Mozilla/5.0' },
+  }), {
+    EDGE_LOGIN_RL: {
+      async limit({ key }) {
+        seenKeys.push(key);
+        return { success: false };
+      },
+    },
+  });
+  assert.equal(blockedLogin.status, 429);
+  assert.equal(blockedLogin.headers.get('retry-after'), '60');
+  assert.deepEqual(seenKeys, ['auth:198.51.100.77']);
+
+  const blockedApi = await worker.fetch(new Request('https://app.goventia.workers.dev/api/state', {
+    method: 'GET',
+    headers: { 'cf-connecting-ip': '198.51.100.78', 'user-agent': 'Mozilla/5.0' },
+  }), {
+    EDGE_API_RL: {
+      async limit({ key }) {
+        seenKeys.push(key);
+        return { success: false };
+      },
+    },
+  });
+  assert.equal(blockedApi.status, 429);
+  assert.equal(seenKeys[1], 'api:198.51.100.78');
+
+  // global_admin with must_change_password can still change password before enrolling MFA
+  const pwdCheck = evaluateApiGuard({
+    method: 'POST',
+    pathname: '/api/change-password',
+    session: { csrf: 'tok', user: { role: 'global_admin', mfa_enabled: false, must_change_password: true } },
+    csrfHeader: 'tok',
+    requireAdminMfa: true,
+  });
+  assert.equal(pwdCheck.action, 'allow');
+});
