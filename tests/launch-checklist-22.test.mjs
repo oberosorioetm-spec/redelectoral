@@ -79,12 +79,12 @@ test('#14 SEO and OpenGraph URLs point to production Cloudflare Workers domain a
     const content = readFileSync(join(ROOT, rel), 'utf8');
     assert.doesNotMatch(
       content,
-      /redelectoral-production\.up\.railway\.app|redelectoral\.oberosorio-etm\.workers\.dev/i,
+      /redelectoral-production\.up\.railway\.app|oberosorio-etm\.workers\.dev/i,
       `Stale domain found in ${rel}`,
     );
     assert.match(
       content,
-      /goventia\.oberosorio-etm\.workers\.dev/i,
+      /goventia\.goventia\.workers\.dev/i,
       `Expected production Cloudflare Workers domain in ${rel}`,
     );
   }
@@ -153,7 +153,7 @@ test('Structured data JSON-LD in index.html is valid Schema.org SoftwareApplicat
   assert.equal(data['@context'], 'https://schema.org');
   assert.equal(data['@type'], 'SoftwareApplication');
   assert.equal(data.name, 'GOVENTIA');
-  assert.equal(data.url, 'https://goventia.oberosorio-etm.workers.dev/');
+  assert.equal(data.url, 'https://goventia.goventia.workers.dev/');
 });
 
 test('Territory selector covers all 33 departments and unique descriptions for all 30 Córdoba municipalities', () => {

@@ -4,4 +4,4 @@ Allow: /privacidad.html
 Allow: /terminos.html
 Disallow: /api/
 Disallow: /?acceso=1
-Sitemap: https://goventia.oberosorio-etm.workers.dev/sitemap.xml
+Sitemap: https://goventia.goventia.workers.dev/sitemap.xml

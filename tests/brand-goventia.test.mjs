@@ -199,7 +199,7 @@ test('HTTP integration: pages, JSON-LD, exports, and MFA otpauth URI expose GOVE
     const jsonLd = JSON.parse(jsonLdMatch[1]);
     assert.equal(jsonLd.name, 'GOVENTIA');
     assert.equal(jsonLd.alternateName, 'GOVENTIA COLOMBIA');
-    assert.equal(jsonLd.url, 'https://goventia.oberosorio-etm.workers.dev/');
+    assert.equal(jsonLd.url, 'https://goventia.goventia.workers.dev/');
 
     const favPath = join(ROOT, 'public', 'favicon.png');
     const favSize = statSync(favPath).size;
