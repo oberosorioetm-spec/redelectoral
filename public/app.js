@@ -1825,7 +1825,6 @@ function renderWelcome() {
 
     <section class="w-hero" id="inicio" aria-labelledby="welcome-title">
       <div class="w-hero-copy">
-        <span class="w-eyebrow" data-reveal style="--delay:0">${icon('shield')} ${escapeHtml(BRAND.institutionalName)} · ${escapeHtml(BRAND.descriptor)}</span>
         <h1 id="welcome-title" data-reveal style="--delay:1">${escapeHtml(BRAND.name)}</h1>
         <p class="w-hero-subtitle" data-reveal style="--delay:1">${escapeHtml(BRAND.slogan.toUpperCase())}</p>
         <p class="w-hero-lead" data-reveal style="--delay:2">${escapeHtml(BRAND.heroDescription)}</p>
@@ -1882,7 +1881,6 @@ function renderWelcome() {
 
     <section class="w-section" id="plataforma" aria-labelledby="plataforma-title">
       <div class="w-section-head" data-reveal>
-        <span class="w-section-kicker">Confianza y transparencia</span>
         <h2 id="plataforma-title">Diseñada para operar con orden y claridad.</h2>
         <p>${escapeHtml(BRAND.description)}</p>
       </div>
@@ -1907,7 +1905,6 @@ function renderWelcome() {
 
     <section class="w-section" id="herramientas" aria-labelledby="herramientas-title">
       <div class="w-section-head" data-reveal>
-        <span class="w-section-kicker">Herramientas de la plataforma</span>
         <h2 id="herramientas-title">Módulos integrados para toda la organización.</h2>
         <p>Solo herramientas reales disponibles dentro del sistema, separadas por campaña y por nivel de permiso.</p>
       </div>
@@ -1953,7 +1950,6 @@ function renderWelcome() {
 
     <section class="w-section" id="territorio" aria-labelledby="territorio-title">
       <div class="w-section-head" data-reveal>
-        <span class="w-section-kicker">Organización territorial</span>
         <h2 id="territorio-title">UNA VISIÓN COMPLETA DEL TERRITORIO.</h2>
         <p>Organiza la estructura territorial, visualiza su distribución y facilita el seguimiento de los equipos desde una plataforma centralizada.</p>
       </div>
@@ -1991,7 +1987,6 @@ function renderWelcome() {
 
     <section class="w-section" aria-labelledby="seguimiento-title">
       <div class="w-section-head" data-reveal>
-        <span class="w-section-kicker">Información y seguimiento</span>
         <h2 id="seguimiento-title">INFORMACIÓN QUE FACILITA LAS DECISIONES.</h2>
         <p>Explora cómo el panel interno organiza cada frente operativo de la campaña sin saturar la pantalla.</p>
       </div>
@@ -2018,7 +2013,6 @@ function renderWelcome() {
 
     <section class="w-section" id="seguridad" aria-labelledby="seguridad-title">
       <div class="w-section-head" data-reveal>
-        <span class="w-section-kicker">Privacidad y administración</span>
         <h2 id="seguridad-title">TU INFORMACIÓN, BAJO CONTROL.</h2>
         <p>${escapeHtml(BRAND.name)} incorpora mecanismos de administración de usuarios y permisos para facilitar el control de acceso a la información y la gestión responsable de los datos.</p>
       </div>
